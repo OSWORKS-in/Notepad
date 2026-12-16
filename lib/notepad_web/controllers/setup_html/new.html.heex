@@ -1,0 +1,37 @@
+<Layouts.auth
+  flash={@flash}
+  title="Set up Notepad"
+  subtitle="First, create the Admin account. The Admin adds everyone else."
+>
+  <.form for={@form} id="setup-form" action={~p"/setup"}>
+    <.input
+      field={@form[:username]}
+      label="Admin username"
+      hint="3 to 32 letters or numbers, for example admin or priya"
+      autocomplete="username"
+      spellcheck="false"
+      autofocus
+      required
+    />
+    <.input
+      field={@form[:password]}
+      type="password"
+      label="Password"
+      hint="At least 8 characters. Write it down somewhere safe."
+      value=""
+      autocomplete="new-password"
+      required
+    />
+    <.input
+      field={@form[:password_confirmation]}
+      type="password"
+      label="Type the password again"
+      value=""
+      autocomplete="new-password"
+      required
+    />
+    <.button variant="primary" type="submit" class="btn-block mt-1" phx-disable-with="Creating…">
+      Create Admin and sign in
+    </.button>
+  </.form>
+</Layouts.auth>

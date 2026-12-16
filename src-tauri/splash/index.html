@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notepad</title>
+  <style>
+    :root { color-scheme: light; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid; place-items: center;
+      background: #f7f6f4; color: #44403c;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    .card { display: grid; justify-items: center; gap: 18px; }
+    .logo { width: 72px; height: 72px; }
+    .bar { width: 160px; height: 4px; border-radius: 2px; background: #e7e5e4; overflow: hidden; }
+    .bar::after {
+      content: ""; display: block; width: 40%; height: 100%; border-radius: 2px; background: #3d63d8;
+      animation: slide 1.1s ease-in-out infinite;
+    }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { .bar::after { animation: none; width: 100%; opacity: .5; } }
+    p { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="card" role="status" aria-live="polite">
+    <svg class="logo" viewBox="0 0 1024 1024" aria-hidden="true">
+      <rect x="64" y="64" width="896" height="896" rx="200" fill="#3352c4"/>
+      <path d="M300 220h300l140 140v420a24 24 0 0 1-24 24H300a24 24 0 0 1-24-24V244a24 24 0 0 1 24-24z" fill="#fff"/>
+      <path d="M600 220v116a24 24 0 0 0 24 24h116z" fill="#c9d5fb"/>
+      <rect x="352" y="460" width="320" height="36" rx="18" fill="#2a45a8"/>
+      <rect x="352" y="560" width="320" height="36" rx="18" fill="#9db0ee"/>
+      <rect x="352" y="660" width="200" height="36" rx="18" fill="#9db0ee"/>
+    </svg>
+    <p>Starting Notepad…</p>
+    <div class="bar"></div>
+  </div>
+</body>
+</html>

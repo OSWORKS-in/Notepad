@@ -1,0 +1,176 @@
+defmodule NotepadWeb.UserAuth do
+  @moduledoc """
+  Signing in and out, and the checks that every page and live screen runs.
+
+  The session cookie holds a random token; the session itself lives in the
+  database (`Notepad.Accounts`), so signing out, deactivating a user or a
+  restore ends it everywhere at once. Live screens re-check the session on
+  every action and every 30 seconds, so an idle screen signs itself out after
+  15 minutes (FR-04) even if the window sends nothing.
+  """
+
+  use NotepadWeb, :verified_routes
+
+  import Plug.Conn
+  import Phoenix.Controller
+
+  alias Notepad.{Accounts, Authz}
+  alias NotepadWeb.DesktopGuard
+
+  @token_key "user_token"
+  @check_every_ms 30_000
+
+  @idle_message "You were signed out after 15 minutes without activity."
+
+  ## Controller helpers
+
+  @doc "Starts a session for `user` and goes to the notes list."
+  def sign_in(conn, user) do
+    token = Accounts.create_session(user)
+    window = get_session(conn, DesktopGuard.session_key())
+
+    conn
+    |> configure_session(renew: true)
+    |> clear_session()
+    |> put_session(DesktopGuard.session_key(), window)
+    |> put_session(@token_key, token)
+    |> put_session(:live_socket_id, Accounts.live_socket_id(token))
+    |> redirect(to: ~p"/")
+  end
+
+  @doc "Ends the session, closes its live screens and goes to the sign-in page."
+  def sign_out(conn) do
+    token = get_session(conn, @token_key)
+    if user = conn.assigns[:current_user], do: Notepad.Audit.log(user, "sign_out")
+    Accounts.delete_session(token)
+    window = get_session(conn, DesktopGuard.session_key())
+
+    conn
+    |> configure_session(renew: true)
+    |> clear_session()
+    |> put_session(DesktopGuard.session_key(), window)
+    |> redirect(to: ~p"/login")
+  end
+
+  ## Plugs
+
+  @doc "Loads the signed-in user, if any, into `:current_user`."
+  def fetch_current_user(conn, _opts) do
+    token = get_session(conn, @token_key)
+
+    case token && Accounts.session_user(token, touch: true) do
+      {:ok, user} ->
+        conn |> assign(:current_user, user) |> assign(:session_token, token)
+
+      {:error, :expired} ->
+        conn
+        |> delete_session(@token_key)
+        |> put_flash(:info, @idle_message)
+        |> assign(:current_user, nil)
+
+      _ ->
+        conn |> delete_session(@token_key) |> assign(:current_user, nil)
+    end
+  end
+
+  @doc "Sends visitors who are not signed in to set-up or sign-in."
+  def require_user(conn, _opts) do
+    cond do
+      conn.assigns[:current_user] -> conn
+      Accounts.first_run?() -> conn |> redirect(to: ~p"/setup") |> halt()
+      true -> conn |> redirect(to: ~p"/login") |> halt()
+    end
+  end
+
+  @doc "Sends signed-in users away from the sign-in and set-up pages."
+  def redirect_if_signed_in(conn, _opts) do
+    if conn.assigns[:current_user], do: conn |> redirect(to: ~p"/") |> halt(), else: conn
+  end
+
+  ## LiveView
+
+  @doc """
+  `on_mount` checks for live screens.
+
+    * `:require_user` - a signed-in, active user from the app's own window.
+    * `:require_admin` - the same, and an Admin.
+  """
+  def on_mount(:require_user, _params, session, socket) do
+    with true <- DesktopGuard.window_session?(session),
+         token when is_binary(token) <- session[@token_key],
+         {:ok, user} <- Accounts.session_user(token, touch: true) do
+      socket =
+        socket
+        |> Phoenix.Component.assign(current_user: user, session_token: token)
+        |> Phoenix.LiveView.attach_hook(:session_check, :handle_event, &check_on_event/3)
+        |> Phoenix.LiveView.attach_hook(:idle_check, :handle_info, &check_on_timer/2)
+
+      if Phoenix.LiveView.connected?(socket), do: schedule_check()
+      {:cont, socket}
+    else
+      {:error, :expired} -> {:halt, to_login(socket, @idle_message)}
+      _ -> {:halt, to_login(socket, nil)}
+    end
+  end
+
+  def on_mount(:require_admin, params, session, socket) do
+    case on_mount(:require_user, params, session, socket) do
+      {:cont, socket} ->
+        if Authz.admin?(socket.assigns.current_user) do
+          {:cont, socket}
+        else
+          {:halt,
+           socket
+           |> Phoenix.LiveView.put_flash(:error, "That page is for Admins only.")
+           |> Phoenix.LiveView.redirect(to: ~p"/")}
+        end
+
+      halt ->
+        halt
+    end
+  end
+
+  # Every action re-checks the session; "activity" (sent by the IdleTimer hook
+  # while the user types, scrolls or moves the mouse) only keeps it alive.
+  defp check_on_event(event, _params, socket) do
+    case Accounts.session_user(socket.assigns.session_token, touch: true) do
+      {:ok, user} when event == "activity" ->
+        {:halt, Phoenix.Component.assign(socket, :current_user, user)}
+
+      {:ok, user} ->
+        {:cont, Phoenix.Component.assign(socket, :current_user, user)}
+
+      {:error, :expired} ->
+        {:halt, to_login(socket, @idle_message)}
+
+      {:error, _} ->
+        {:halt, to_login(socket, "Your session has ended. Please sign in again.")}
+    end
+  end
+
+  defp check_on_timer(:session_check, socket) do
+    case Accounts.session_user(socket.assigns.session_token) do
+      {:ok, _user} ->
+        schedule_check()
+        {:halt, socket}
+
+      {:error, :expired} ->
+        {:halt, to_login(socket, @idle_message)}
+
+      {:error, _} ->
+        {:halt, to_login(socket, "Your session has ended. Please sign in again.")}
+    end
+  end
+
+  defp check_on_timer(_message, socket), do: {:cont, socket}
+
+  defp schedule_check, do: Process.send_after(self(), :session_check, @check_every_ms)
+
+  defp to_login(socket, nil), do: Phoenix.LiveView.redirect(socket, to: ~p"/login")
+
+  defp to_login(socket, message) do
+    socket
+    |> Phoenix.LiveView.put_flash(:info, message)
+    |> Phoenix.LiveView.redirect(to: ~p"/login")
+  end
+end
