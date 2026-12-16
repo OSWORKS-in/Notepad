@@ -1,0 +1,45 @@
+#!/bin/sh
+# notepad-poc postinst: group, data folder, secret, setgid helper.
+# Safe to run again (upgrades, dpkg-reconfigure).
+set -e
+
+HELPER=/usr/lib/notepad-poc/notepad-poc-backend
+DATA=/var/lib/notepad-poc
+ETC=/etc/notepad-poc
+SECRET=$ETC/secret_key_base
+
+case "$1" in
+  configure)
+    # Only the backend runs with this group; no person is ever added to it.
+    if ! getent group notepad >/dev/null; then
+      groupadd --system notepad
+    fi
+
+    # The database lives here (NFR-06): readable by the notepad group only.
+    # The setgid bit on the folder gives new files the notepad group.
+    install -d -o root -g notepad -m 2770 "$DATA"
+    # Tighten files left by an earlier version, if any.
+    find "$DATA" -xdev \( -type d -exec chgrp notepad {} + -exec chmod 2770 {} + \) \
+      -o \( -type f -exec chgrp notepad {} + -exec chmod g+rw,o-rwx {} + \)
+
+    # A secret made on this PC at install time, never shipped (NFR-09).
+    install -d -o root -g root -m 0755 "$ETC"
+    if [ ! -s "$SECRET" ]; then
+      ( umask 077 && head -c 64 /dev/urandom | base64 -w 0 > "$SECRET.new" )
+      chown root:notepad "$SECRET.new"
+      chmod 0640 "$SECRET.new"
+      mv -f "$SECRET.new" "$SECRET"
+    fi
+
+    # The helper is the only setgid part. Registered with dpkg-statoverride so
+    # the mode survives upgrades and an admin can see or change it.
+    if ! dpkg-statoverride --list "$HELPER" >/dev/null 2>&1; then
+      dpkg-statoverride --update --add root notepad 2755 "$HELPER"
+    fi
+    ;;
+
+  abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+esac
+
+exit 0

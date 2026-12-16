@@ -1,0 +1,384 @@
+//! The Notepad desktop window (Tauri v2 + ElixirKit).
+//!
+//! On start it:
+//!
+//! 1. opens an ElixirKit PubSub channel on 127.0.0.1 (random port);
+//! 2. makes a one-time launch token (32 random bytes);
+//! 3. starts the backend: in a release build through the setgid helper
+//!    `notepad-poc-backend`, in a debug build with `mix phx.server`;
+//! 4. shows a "Starting…" page until the backend says "ready" with the port it
+//!    listens on and our token (so no other program can redirect the window);
+//! 5. opens `http://127.0.0.1:<port>/desktop/auth?t=<token>`.
+//!
+//! When the window closes it asks the backend to stop ("shutdown"), waits a
+//! few seconds, and only then kills it.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+
+const WINDOW: &str = "main";
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+
+/// State shared by the window, the PubSub callback and the watcher thread.
+struct Shell {
+    pubsub: elixirkit::PubSub,
+    token: String,
+    backend: Mutex<Option<Child>>,
+    /// The backend's port once it said "ready" (0 before).
+    port: AtomicU16,
+    stopping: AtomicBool,
+}
+
+#[derive(Deserialize)]
+struct Ready {
+    port: u16,
+    token: String,
+}
+
+fn main() {
+    // Draw pages with Skia on the CPU instead of through the GPU path. On the
+    // target PC (4 GB, Xfce, no GPU driver to speak of) this lowers the web
+    // process's memory by 20-45 MB and looks the same (NFR-05; see
+    // docs/findings-report.md). Set before any thread starts, so WebKit's
+    // child processes inherit it; a value already in the environment wins.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_SKIA_ENABLE_CPU_RENDERING").is_none() {
+        std::env::set_var("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
+    }
+
+    let pubsub =
+        elixirkit::PubSub::listen("tcp://127.0.0.1:0").expect("cannot open the backend channel");
+
+    let shell = Arc::new(Shell {
+        pubsub,
+        token: launch_token(),
+        backend: Mutex::new(None),
+        port: AtomicU16::new(0),
+        stopping: AtomicBool::new(false),
+    });
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup({
+            let shell = shell.clone();
+            move |app| {
+                open_window(app.handle(), &shell)?;
+                start_backend(app.handle(), &shell);
+                Ok(())
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building the Notepad window");
+
+    app.run(move |_app, event| {
+        if let RunEvent::Exit = event {
+            stop_backend(&shell);
+        }
+    });
+}
+
+/// Opens the window on the local "Starting…" page. It may only ever show that
+/// page or our own backend.
+fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
+    let allowed = shell.clone();
+
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+        .title("Notepad")
+        .inner_size(WIDTH, HEIGHT)
+        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
+        .visible(false)
+        .on_navigation(move |url| allowed_url(url, allowed.port.load(Ordering::SeqCst)))
+        .build()?;
+
+    if let Err(e) = fit_to_screen(&window) {
+        eprintln!("notepad-poc: could not fit the window to the screen: {e}");
+    }
+    window.show()?;
+
+    // One window showing one live page needs no back/forward page cache and
+    // only a small memory cache: tell WebKit it is a document viewer.
+    #[cfg(target_os = "linux")]
+    window.with_webview(|webview| {
+        use webkit2gtk::{CacheModel, WebContextExt, WebViewExt};
+        if let Some(context) = webview.inner().context() {
+            context.set_cache_model(CacheModel::DocumentViewer);
+        }
+    })?;
+
+    Ok(())
+}
+
+const WIDTH: f64 = 1180.0;
+const HEIGHT: f64 = 780.0;
+const MIN_WIDTH: f64 = 720.0;
+const MIN_HEIGHT: f64 = 520.0;
+
+/// Shrinks the window to fit the screen's free area, leaving room for the
+/// title bar, so a 1366×768 laptop (or a 1280×800 one with a panel) shows the
+/// editor's footer. Then centres it.
+fn fit_to_screen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let monitor = match window.current_monitor()? {
+        Some(monitor) => Some(monitor),
+        None => window.primary_monitor()?,
+    };
+    if let Some(monitor) = monitor {
+        let area: tauri::LogicalSize<f64> =
+            monitor.work_area().size.to_logical(monitor.scale_factor());
+        let width = WIDTH.min(area.width - 16.0).max(MIN_WIDTH);
+        let height = HEIGHT.min(area.height - 48.0).max(MIN_HEIGHT);
+        window.set_size(tauri::LogicalSize::new(width, height))?;
+    }
+    window.center()
+}
+
+/// The window may show its bundled pages and the backend on our port.
+fn allowed_url(url: &Url, port: u16) -> bool {
+    match url.scheme() {
+        "tauri" => true,
+        "http" if url.host_str() == Some("tauri.localhost") => true,
+        "http" => port != 0 && url.host_str() == Some("127.0.0.1") && url.port() == Some(port),
+        _ => false,
+    }
+}
+
+fn start_backend(app: &AppHandle, shell: &Arc<Shell>) {
+    {
+        let app = app.clone();
+        let shell_ref = shell.clone();
+        shell
+            .pubsub
+            .subscribe("ready", move |payload| on_ready(&app, &shell_ref, payload));
+    }
+
+    let mut command = backend_command(app);
+    command
+        .env("ELIXIRKIT_PUBSUB", shell.pubsub.url())
+        .env("NOTEPAD_LAUNCH_TOKEN", &shell.token);
+
+    match command.spawn() {
+        Ok(child) => *shell.backend.lock().unwrap() = Some(child),
+        Err(error) => {
+            fail(
+                app,
+                shell,
+                format!("The Notepad backend could not be started.\n\n{error}"),
+            );
+            return;
+        }
+    }
+
+    let app = app.clone();
+    let shell = shell.clone();
+    thread::Builder::new()
+        .name("backend-watch".into())
+        .spawn(move || watch_backend(&app, &shell))
+        .expect("cannot start the watcher thread");
+}
+
+/// The backend says it listens on `port`. Only believed when it also carries
+/// our launch token: another local program could have reached our PubSub port
+/// first, and must not be able to point the window at its own server.
+fn on_ready(app: &AppHandle, shell: &Shell, payload: &[u8]) {
+    let Ok(ready) = serde_json::from_slice::<Ready>(payload) else {
+        eprintln!("notepad-poc: ignored a malformed \"ready\" message");
+        return;
+    };
+
+    if ready.port == 0 || !same_secret(ready.token.as_bytes(), shell.token.as_bytes()) {
+        eprintln!("notepad-poc: ignored a \"ready\" message without our launch token");
+        return;
+    }
+
+    if shell
+        .port
+        .compare_exchange(0, ready.port, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+
+    let url = format!(
+        "http://127.0.0.1:{}/desktop/auth?t={}",
+        ready.port, shell.token
+    );
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        if let Err(error) = window.navigate(url.parse().expect("valid URL")) {
+            eprintln!("notepad-poc: could not open the app page: {error}");
+        }
+    }
+}
+
+/// Watches for the backend stopping on its own or never becoming ready.
+fn watch_backend(app: &AppHandle, shell: &Shell) {
+    let started = Instant::now();
+
+    loop {
+        thread::sleep(Duration::from_millis(250));
+
+        if shell.stopping.load(Ordering::SeqCst) {
+            return;
+        }
+
+        let status = {
+            let mut guard = shell.backend.lock().unwrap();
+            match guard.as_mut().map(Child::try_wait) {
+                Some(Ok(Some(status))) => Some(status),
+                _ => None,
+            }
+        };
+
+        if let Some(status) = status {
+            fail(
+                app,
+                shell,
+                format!("The Notepad backend stopped unexpectedly ({status}).\n\nPlease start Notepad again."),
+            );
+            return;
+        }
+
+        if shell.port.load(Ordering::SeqCst) == 0 && started.elapsed() > STARTUP_TIMEOUT {
+            fail(
+                app,
+                shell,
+                format!(
+                    "The Notepad backend did not start within {} seconds.\n\nPlease start Notepad again.",
+                    STARTUP_TIMEOUT.as_secs()
+                ),
+            );
+            return;
+        }
+    }
+}
+
+/// Shows an error and closes the app. Never called on the main thread with a
+/// blocking dialog: the dialog runs on its own thread.
+fn fail(app: &AppHandle, shell: &Shell, message: String) {
+    eprintln!("notepad-poc: {}", message.replace("\n\n", " "));
+    if shell.stopping.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    kill_backend(shell);
+
+    let app = app.clone();
+    thread::spawn(move || {
+        app.dialog()
+            .message(message)
+            .title("Notepad")
+            .kind(MessageDialogKind::Error)
+            .blocking_show();
+        app.exit(1);
+    });
+}
+
+/// Asks the backend to stop, then waits; kills it only if it does not.
+fn stop_backend(shell: &Shell) {
+    shell.stopping.store(true, Ordering::SeqCst);
+
+    // Before "ready" the channel may not be connected and a broadcast would
+    // wait for it forever.
+    if shell.port.load(Ordering::SeqCst) != 0 {
+        let _ = shell.pubsub.broadcast("shutdown", b"shutdown");
+    }
+
+    let deadline = Instant::now() + SHUTDOWN_GRACE;
+    while Instant::now() < deadline {
+        let mut guard = shell.backend.lock().unwrap();
+        match guard.as_mut().map(Child::try_wait) {
+            None | Some(Ok(Some(_))) | Some(Err(_)) => {
+                *guard = None;
+                return;
+            }
+            Some(Ok(None)) => {}
+        }
+        drop(guard);
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    kill_backend(shell);
+}
+
+fn kill_backend(shell: &Shell) {
+    if let Some(mut child) = shell.backend.lock().unwrap().take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// In a release build: the setgid helper installed next to the bundled
+/// release. In a debug build (`cargo tauri dev`): `mix phx.server` in the
+/// Phoenix project, using the developer's database.
+fn backend_command(app: &AppHandle) -> Command {
+    if cfg!(debug_assertions) {
+        let mut command = elixirkit::mix("phx.server", &[]);
+        command
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
+            .env("PORT", "0");
+        command
+    } else {
+        let dir = app
+            .path()
+            .resource_dir()
+            .unwrap_or_else(|_| "/usr/lib/notepad-poc".into());
+        let mut command = Command::new(dir.join("notepad-poc-backend"));
+        // The helper clears the environment itself; clear it here too so
+        // nothing of ours leaks into its error messages.
+        command.env_clear();
+        command
+    }
+}
+
+/// 32 random bytes from the OS, as 64 lowercase hex characters.
+fn launch_token() -> String {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).expect("the OS random number generator failed");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Compares two secrets in time that does not depend on where they differ.
+fn same_secret(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_token_is_64_hex_characters_and_random() {
+        let a = launch_token();
+        assert_eq!(a.len(), 64);
+        assert!(a
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+        assert_ne!(a, launch_token());
+    }
+
+    #[test]
+    fn secrets_compare_by_content() {
+        assert!(same_secret(b"abc", b"abc"));
+        assert!(!same_secret(b"abc", b"abd"));
+        assert!(!same_secret(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn window_stays_on_its_own_pages() {
+        let url = |s: &str| Url::parse(s).unwrap();
+        assert!(allowed_url(&url("tauri://localhost/index.html"), 0));
+        assert!(!allowed_url(&url("http://127.0.0.1:4100/"), 0));
+        assert!(allowed_url(&url("http://127.0.0.1:4100/notes"), 4100));
+        assert!(!allowed_url(&url("http://127.0.0.1:4101/"), 4100));
+        assert!(!allowed_url(&url("http://localhost:4100/"), 4100));
+        assert!(!allowed_url(&url("https://example.com/"), 4100));
+        assert!(!allowed_url(&url("file:///etc/passwd"), 4100));
+    }
+}
