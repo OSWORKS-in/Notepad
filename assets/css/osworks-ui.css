@@ -286,6 +286,9 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+    /* Keep the scrollbar's room so the page never shifts sideways when it
+       grows or shrinks past the window height. */
+    scrollbar-gutter: stable;
   }
 
   .page {
@@ -402,7 +405,6 @@
 
   .btn:active {
     background: var(--color-press);
-    transform: translateY(0.5px);
   }
 
   .btn:focus-visible {
@@ -496,6 +498,11 @@
   .btn-icon {
     width: 32px;
     padding: 0;
+  }
+
+  /* Icon-only buttons: a light tint on hover and press, never a solid box. */
+  .btn-ghost.btn-icon:active {
+    background: var(--color-hover);
   }
 
   .btn-sm {
@@ -1486,50 +1493,6 @@
     .toast {
       width: 100%;
     }
-  }
-
-  /* ── Segmented control (theme switch) ────────────────────────────────── */
-
-  .seg {
-    display: inline-flex;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 8px;
-    background: var(--color-press);
-  }
-
-  .seg-btn {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 24px;
-    border-radius: 6px;
-    color: var(--color-ink-3);
-    cursor: pointer;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
-  }
-
-  .seg-btn > [class*="hero-"] {
-    width: 15px;
-    height: 15px;
-  }
-
-  .seg-btn:hover {
-    color: var(--color-ink);
-  }
-
-  /* The active choice comes from <html data-theme>, so it is right before the
-     page connects and needs no server state. */
-  :root[data-theme="light"] .seg-btn[data-choice="light"],
-  :root[data-theme="dark"] .seg-btn[data-choice="dark"],
-  :root[data-theme="system"] .seg-btn[data-choice="system"] {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    box-shadow:
-      0 0 0 1px var(--color-line),
-      var(--ta-shadow-xs);
   }
 
   /* ── Notes: list pane and editor ─────────────────────────────────────── */

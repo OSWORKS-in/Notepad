@@ -168,20 +168,25 @@ defmodule Notepad.NotesAutosaveTest do
   end
 
   describe "pins and stars" do
-    test "are personal, pinned notes come first, and starred ones can be listed",
+    test "are personal, and pinned then starred notes come first",
          %{admin: admin, anu: anu, note: note} do
-      other = note_fixture(anu, title: "Newer")
+      starred = note_fixture(anu, title: "Starred")
+      note_fixture(anu, title: "Newest")
 
-      assert {:ok, %{entries: [%{title: "Newer"}, %{title: "Rent"}]}} = Notes.list_notes(anu)
-
-      assert {:ok, true} = Notes.toggle_pin(anu, note.id)
-      assert {:ok, true} = Notes.toggle_star(anu, other.id)
-
-      assert {:ok, %{entries: [%{title: "Rent", pinned: true}, %{title: "Newer", starred: true}]}} =
+      assert {:ok, %{entries: [%{title: "Newest"}, %{title: "Starred"}, %{title: "Rent"}]}} =
                Notes.list_notes(anu)
 
-      assert {:ok, %{entries: [%{title: "Newer"}], total_count: 1}} =
-               Notes.list_notes(anu, %{"filter" => "starred"})
+      assert {:ok, true} = Notes.toggle_pin(anu, note.id)
+      assert {:ok, true} = Notes.toggle_star(anu, starred.id)
+
+      assert {:ok,
+              %{
+                entries: [
+                  %{title: "Rent", pinned: true},
+                  %{title: "Starred", starred: true},
+                  %{title: "Newest", pinned: false, starred: false}
+                ]
+              }} = Notes.list_notes(anu)
 
       # The Admin sees the same notes, but not anu's pin or star.
       assert {:ok, %{entries: entries}} = Notes.list_notes(admin)

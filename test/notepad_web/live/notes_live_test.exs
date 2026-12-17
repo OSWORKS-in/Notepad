@@ -49,6 +49,8 @@ defmodule NotepadWeb.NotesLiveTest do
     test "shows the empty state", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
       assert has_element?(view, "#notes-empty")
+      assert has_element?(view, "#editor-empty-wrap #editor-empty")
+      refute has_element?(view, "#theme-switch")
     end
 
     test "search narrows the list (FR-10)", %{conn: conn, user: user} do
@@ -349,9 +351,10 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#note-panel[hidden]")
     end
 
-    test "pins and stars are personal and drive the Starred list", %{conn: conn, user: user} do
+    test "pins and stars are personal and move the note to the top", %{conn: conn, user: user} do
       a = note_fixture(user, title: "Alpha")
       b = note_fixture(user, title: "Beta")
+      c = note_fixture(user, title: "Gamma")
 
       {:ok, view, _html} = live(conn, ~p"/notes/#{a.id}")
       view |> element("#pin-note") |> render_click()
@@ -363,10 +366,22 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#star-note.is-on")
       assert has_element?(view, "#notes-#{a.id} .note-row-star")
 
-      {:ok, view, _html} = live(conn, ~p"/?filter=starred")
-      assert has_element?(view, "#nav-starred[aria-current]")
-      assert has_element?(view, "#notes-#{a.id}")
-      refute has_element?(view, "#notes-#{b.id}")
+      # Pinned first, then starred, then the rest newest first. No Starred
+      # list or filter any more.
+      {:ok, view, _html} = live(conn, ~p"/notes/#{b.id}")
+      view |> element("#star-note") |> render_click()
+      {:ok, view, _html} = live(conn, ~p"/")
+      refute has_element?(view, "#nav-starred")
+      refute has_element?(view, "#filter-starred")
+
+      ids =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#notes > [id^='notes-']:not(#notes-empty)")
+        |> LazyHTML.attribute("id")
+
+      assert ids == ["notes-#{a.id}", "notes-#{b.id}", "notes-#{c.id}"]
 
       # Someone else (an Admin who can open the note) does not see these marks.
       admin = admin_fixture()
