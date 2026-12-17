@@ -1,11 +1,17 @@
 defmodule NotepadWeb.NotesLive do
   @moduledoc """
-  The notes screen: the list of notes (FR-09) beside the open note (FR-06).
+  The notes screen: the list of notes (FR-09) beside the open note (FR-06)
+  and its side panel.
 
-  The list has search (FR-10), paging, the totals of the amounts and CSV
-  export (FR-18). An Admin sees every note; a User sees their own. Which notes
-  are shown, and who may open, change or delete one, is decided by
-  `Notepad.Notes`, not here (FR-07, FR-08).
+  The list has search (FR-10), a Starred filter, paging, the totals of the
+  amounts and CSV export (FR-18). An Admin sees every note; a User sees their
+  own. Which notes are shown, and who may open, change or delete one, is
+  decided by `Notepad.Notes`, not here (FR-07, FR-08).
+
+  The open note saves itself: the `RichEditor` hook sends `"autosave"` a
+  moment after typing stops and before the user leaves the note. Each visit
+  to a note is one edit session, logged once when the user leaves it
+  (`Notepad.Notes.close_edits/2`).
 
   The address holds the whole state, so Back, Forward and reloading work:
 
@@ -13,14 +19,17 @@ defmodule NotepadWeb.NotesLive do
     * `/notes/new` – the list and a new note
     * `/notes/:id` – the list and that note
 
-  each with `?q=` (the search) and `?page=`. The editor pane is drawn by
-  `NotepadWeb.NotesLive.Editor`.
+  each with `?q=` (the search), `?filter=starred` and `?page=`. The editor is
+  drawn by `NotepadWeb.NotesLive.Editor`, the side panel by
+  `NotepadWeb.NotesLive.Panel`.
   """
   use NotepadWeb, :live_view
 
-  alias Notepad.{Authz, Drives, Export, LocalTime, Money, Notes, Repo}
-  alias Notepad.Notes.Note
-  alias NotepadWeb.NotesLive.Editor
+  alias Notepad.{Authz, Drives, Export, LocalTime, Money, Notes}
+  alias Notepad.Notes.{Content, Note}
+  alias NotepadWeb.NotesLive.{Editor, Panel}
+
+  @panel_tabs ~w(outline info history assets)
 
   @impl true
   def render(assigns) do
@@ -28,8 +37,8 @@ defmodule NotepadWeb.NotesLive do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
-      active={:notes}
-      title={if @admin?, do: "All notes", else: "My notes"}
+      active={if @filter == "starred", do: :starred, else: :notes}
+      title={screen_title(@admin?, @filter)}
       note_count={@note_total}
       bare
     >
@@ -47,7 +56,7 @@ defmodule NotepadWeb.NotesLive do
           id="new-note"
           variant="primary"
           icon="hero-plus"
-          patch={new_path(@q, @page.page)}
+          patch={new_path(@q, @filter, @page.page)}
           title="New note (Ctrl+N)"
         >
           New note
@@ -58,6 +67,7 @@ defmodule NotepadWeb.NotesLive do
         id="notes-screen"
         class="notes-layout"
         data-editor-open={@note_key && "true"}
+        data-panel={if @panel_open, do: "open", else: "closed"}
         phx-hook=".Shortcuts"
       >
         <section class="list-pane" aria-label="Notes">
@@ -76,7 +86,9 @@ defmodule NotepadWeb.NotesLive do
                 id="search-q"
                 value={@q}
                 class="input"
-                placeholder="Search notes"
+                placeholder={
+                  if @filter == "starred", do: "Search starred notes", else: "Search notes"
+                }
                 aria-label="Search titles and text"
                 phx-debounce="300"
                 autocomplete="off"
@@ -97,28 +109,50 @@ defmodule NotepadWeb.NotesLive do
               <% end %>
               <span :if={@q != ""}>found</span>
             </span>
-            <span>Newest first</span>
+            <span class="list-filters" role="group" aria-label="Show">
+              <.link
+                id="filter-all"
+                patch={list_path(@q, nil, 1)}
+                class="list-filter"
+                aria-current={@filter != "starred" && "true"}
+              >
+                All
+              </.link>
+              <.link
+                id="filter-starred"
+                patch={list_path(@q, "starred", 1)}
+                class="list-filter"
+                aria-current={@filter == "starred" && "true"}
+              >
+                <.icon name="hero-star-mini" class="size-3.5" /> Starred
+              </.link>
+            </span>
           </div>
 
           <div id="notes" class="note-list" phx-update="stream">
             <div id="notes-empty" class="hidden only:block">
-              <.empty_state
-                icon={if @q == "", do: "hero-document-text", else: "hero-magnifying-glass"}
-                title={if @q == "", do: "No notes yet", else: "Nothing matches “#{@q}”"}
-              >
-                {if @q == "",
-                  do: "Press New note to write the first one.",
-                  else: "Try fewer or different words."}
+              <.empty_state icon={empty_icon(@q, @filter)} title={empty_title(@q, @filter)}>
+                {empty_text(@q, @filter)}
               </.empty_state>
             </div>
             <.link
               :for={{dom_id, note} <- @streams.notes}
               id={dom_id}
-              patch={note_path(note.id, @q, @page.page)}
+              patch={note_path(note.id, @q, @filter, @page.page)}
               class="note-row"
               aria-current={note.id == @selected_id && "true"}
             >
-              <span class="note-row-title">{note.title}</span>
+              <span class="note-row-title">
+                <span :if={note.pinned} class="note-row-mark" title="Pinned">
+                  <.icon name="hero-map-pin-solid" class="note-row-pin" />
+                  <span class="sr-only">Pinned:</span>
+                </span>
+                <span class="truncate">{note.title}</span>
+                <span :if={note.starred} class="note-row-mark" title="Starred">
+                  <.icon name="hero-star-solid" class="note-row-star" />
+                  <span class="sr-only">(starred)</span>
+                </span>
+              </span>
               <span class="note-row-amount">{Money.format(note.amount_paise)}</span>
               <span class="note-row-preview">{preview(note.body)}</span>
               <span class="note-row-time" title={LocalTime.format(note.updated_at)}>
@@ -151,7 +185,7 @@ defmodule NotepadWeb.NotesLive do
               :if={@page.total_pages > 1}
               page={@page.page}
               total_pages={@page.total_pages}
-              path={&self_path(@note_key, @q, &1)}
+              path={&self_path(@note_key, @q, @filter, &1)}
             >
               <span class="text-[12px] text-ink-3">
                 {first_row(@page)}–{last_row(@page)} of {group(@page.total_count)}
@@ -162,7 +196,7 @@ defmodule NotepadWeb.NotesLive do
 
         <.link
           :if={@note_key}
-          patch={list_path(@q, @page.page)}
+          patch={list_path(@q, @filter, @page.page)}
           class="scrim editor-scrim"
           aria-label="Close the note"
           tabindex="-1"
@@ -170,22 +204,44 @@ defmodule NotepadWeb.NotesLive do
 
         <section class="editor-pane" aria-label="Note">
           <%= if @note_key do %>
-            <Editor.pane
-              form={@form}
+            <div class="editor-main">
+              <Editor.pane
+                note={@note}
+                editor_key={@editor_key}
+                close_path={list_path(@q, @filter, @page.page)}
+                confirm_delete={@confirm_delete}
+                conflict={@conflict}
+                title_error={@title_error}
+                amount_error={@amount_error}
+                panel_open={@panel_open}
+                uploads={@uploads}
+                can_delete={@can_delete}
+              />
+            </div>
+            <button
+              :if={@panel_open}
+              type="button"
+              class="panel-scrim"
+              aria-label="Close the panel"
+              tabindex="-1"
+              phx-click={JS.dispatch("click", to: "#panel-toggle")}
+            ></button>
+            <Panel.panel
               note={@note}
-              live_action={@live_action}
-              dirty?={@dirty?}
-              saved_at={@saved_at}
-              confirm_delete={@confirm_delete}
-              close_path={list_path(@q, @page.page)}
+              tab={@panel_tab}
+              open={@panel_open}
+              versions={@streams.versions}
+              assets={@streams.assets}
             />
           <% else %>
-            <Editor.empty new_path={new_path(@q, @page.page)} />
+            <Editor.empty new_path={new_path(@q, @filter, @page.page)} />
           <% end %>
         </section>
       </div>
 
       <Editor.unsaved_dialog />
+
+      <Panel.version_sheet :if={@preview} preview={@preview} can_restore={@can_edit} />
 
       <.sheet :if={@export_form} id="export-panel" title="Export to CSV" on_close="toggle_export">
         <:desc>
@@ -214,15 +270,18 @@ defmodule NotepadWeb.NotesLive do
         // Keyboard shortcuts on the notes screen:
         //   Ctrl/⌘-K or /   search
         //   Ctrl/⌘-N        new note
-        //   Ctrl/⌘-S        save the open note
+        //   Ctrl/⌘-.        show or hide the side panel
         //   Esc             close the note (when it is drawn over the list)
+        // Ctrl/⌘-S (save now) is handled by the editor itself.
         export default {
           mounted() {
             this.onKey = (e) => {
               const mod = e.ctrlKey || e.metaKey
               const key = e.key.toLowerCase()
               const typing = e.target.closest("input, textarea, select, [contenteditable]")
-              const overlay = document.querySelector(".dialog-wrap:not([hidden]), .sheet")
+              const overlay = document.querySelector(
+                ".dialog-wrap:not([hidden]), .sheet, .rt-menu:not([hidden]), .rt-slash:not([hidden])"
+              )
 
               if ((mod && key === "k") || (key === "/" && !typing && !mod)) {
                 if (overlay) return
@@ -233,13 +292,13 @@ defmodule NotepadWeb.NotesLive do
               } else if (mod && key === "n" && !e.shiftKey) {
                 if (overlay) return
                 e.preventDefault()
-                // Leave the field first: LiveView keeps a focused field's text.
-                document.activeElement && document.activeElement.blur()
                 document.getElementById("new-note").click()
-              } else if (mod && key === "s") {
-                e.preventDefault()
-                const form = document.getElementById("note-form")
-                if (form && !overlay) form.requestSubmit()
+              } else if (mod && key === ".") {
+                const toggle = document.getElementById("panel-toggle")
+                if (toggle && !overlay) {
+                  e.preventDefault()
+                  toggle.click()
+                }
               } else if (key === "escape" && !overlay) {
                 const close = document.getElementById("close-editor")
                 if (close && close.offsetParent !== null) {
@@ -260,32 +319,60 @@ defmodule NotepadWeb.NotesLive do
   end
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
+    user = socket.assigns.current_user
+
     {:ok,
      socket
-     |> assign(:admin?, Authz.admin?(socket.assigns.current_user))
+     |> assign(:admin?, Authz.admin?(user))
      |> assign(:list_key, nil)
-     |> assign(:visible_ids, MapSet.new())
+     |> assign(:rows, [])
      |> assign(:note_total, nil)
      |> assign(:selected_id, nil)
      |> assign(:note_key, nil)
      |> assign(:note, nil)
-     |> assign(:form, nil)
-     |> assign(:dirty?, false)
-     |> assign(:saved_at, nil)
+     |> assign(:editor_key, nil)
+     |> assign(:reloads, 0)
+     |> assign(:conflict, nil)
+     |> assign(title_error: nil, amount_error: nil)
+     |> assign(can_edit: false, can_delete: false)
      |> assign(:confirm_delete, false)
+     |> assign(:panel_open, panel_open?(socket, session))
+     |> assign(:panel_tab, "outline")
+     |> assign(:preview, nil)
      |> assign(:export_form, nil)
      |> assign(:exporting, false)
-     |> assign(:drives, [])}
+     |> assign(:drives, [])
+     |> stream(:versions, [])
+     |> stream(:assets, [])
+     |> allow_upload(:image,
+       accept: ~w(.png .jpg .jpeg .gif .webp),
+       max_entries: 1,
+       max_file_size: Notes.asset_max_bytes(),
+       auto_upload: true,
+       progress: &handle_progress/3
+     )}
+  end
+
+  # The side panel stays as the user left it: a cookie, sent with each join
+  # (and copied into the session for the first, static render).
+  defp panel_open?(socket, session) do
+    # The browser sends its current choice when it connects; the session
+    # copy (from the cookie) draws the first page the same way.
+    value =
+      (connected?(socket) && get_connect_params(socket)["panel"]) || session["note_panel"]
+
+    value != "closed"
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
     q = params |> Map.get("q", "") |> to_string() |> String.slice(0, 200)
+    filter = if params["filter"] == "starred", do: "starred", else: nil
     page = parse_page(params["page"])
-    socket = assign(socket, q: q, search_form: to_form(%{"q" => q}))
+    socket = assign(socket, q: q, filter: filter, search_form: to_form(%{"q" => q}))
 
-    with {:ok, socket} <- maybe_load_list(socket, {q, page}),
+    with {:ok, socket} <- maybe_load_list(socket, {q, filter, page}),
          {:ok, socket} <- open(socket, socket.assigns.live_action, params) do
       {:noreply, socket}
     else
@@ -298,28 +385,34 @@ defmodule NotepadWeb.NotesLive do
          socket
          |> put_flash(:error, refusal(reason))
          |> close_note()
-         |> push_navigate(to: list_path(q, page))}
+         |> push_navigate(to: list_path(q, filter, page))}
     end
+  end
+
+  @impl true
+  def terminate(_reason, socket) do
+    end_session(socket)
+    :ok
   end
 
   # ── The list ──────────────────────────────────────────────────────────
 
   defp maybe_load_list(%{assigns: %{list_key: key}} = socket, key), do: {:ok, socket}
-  defp maybe_load_list(socket, {q, page}), do: load_list(socket, q, page)
+  defp maybe_load_list(socket, {q, filter, page}), do: load_list(socket, q, filter, page)
 
-  # Loads one page of the list. Called when the search or the page changes,
-  # and after a save or delete, since the order and the totals change.
-  defp load_list(socket, q, page) do
+  # Loads one page of the list. Called when the search, filter or page
+  # changes, and after a save that moves the note or changes the totals.
+  defp load_list(socket, q, filter, page) do
     user = socket.assigns.current_user
 
-    case Notes.list_notes(user, %{"q" => q, "page" => page}) do
+    case Notes.list_notes(user, %{"q" => q, "filter" => filter, "page" => page}) do
       {:ok, result} ->
         {:ok,
          socket
-         |> assign(:list_key, {q, page})
+         |> assign(:list_key, {q, filter, page})
          |> assign(:page, Map.delete(result, :entries))
-         |> assign(:visible_ids, MapSet.new(result.entries, & &1.id))
-         |> assign(:note_total, note_total(socket, q, result))
+         |> assign(:rows, Enum.map(result.entries, &{&1.id, &1.pinned}))
+         |> assign(:note_total, note_total(socket, q, filter, result))
          |> stream(:notes, result.entries, reset: true)}
 
       {:error, :forbidden} ->
@@ -328,24 +421,36 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp reload_list(socket) do
-    {q, page} = socket.assigns.list_key || {socket.assigns.q, 1}
+    {q, filter, page} = socket.assigns.list_key || {socket.assigns.q, socket.assigns.filter, 1}
 
-    case load_list(assign(socket, :note_total, nil), q, page) do
+    case load_list(assign(socket, :note_total, nil), q, filter, page) do
       {:ok, socket} -> socket
       {:error, _} -> socket
     end
   end
 
   # The number beside Notes in the sidebar: every note the user can see,
-  # whatever the search.
-  defp note_total(_socket, "", result), do: result.total_count
-  defp note_total(%{assigns: %{note_total: n}}, _q, _result) when is_integer(n), do: n
+  # whatever the search or filter.
+  defp note_total(_socket, "", nil, result), do: result.total_count
+  defp note_total(%{assigns: %{note_total: n}}, _q, _f, _result) when is_integer(n), do: n
 
-  defp note_total(socket, _q, _result) do
+  defp note_total(socket, _q, _f, _result) do
     case Notes.list_notes(socket.assigns.current_user, %{}, per_page: 1) do
       {:ok, %{total_count: n}} -> n
       {:error, _} -> nil
     end
+  end
+
+  # After a save the note moves to the top of the list (below the pinned
+  # notes). If it is already there, only its row is drawn again.
+  defp refresh_row(socket, note, totals_changed?) do
+    rows = socket.assigns.rows
+    expected = if note.pinned, do: 0, else: Enum.count(rows, &elem(&1, 1))
+    index = Enum.find_index(rows, fn {id, _} -> id == note.id end)
+
+    if not totals_changed? and socket.assigns.page.page == 1 and index == expected,
+      do: stream_insert(socket, :notes, note),
+      else: reload_list(socket)
   end
 
   # ── The open note ─────────────────────────────────────────────────────
@@ -356,34 +461,53 @@ defmodule NotepadWeb.NotesLive do
   defp open(%{assigns: %{note_key: "new"}} = socket, :new, _params), do: {:ok, socket}
 
   defp open(socket, :new, _params) do
-    {:ok, show_note(socket, %Note{}, "New note")}
+    {:ok, show_note(socket, %Note{pinned: false, starred: false}, "New note", "new")}
   end
 
   defp open(%{assigns: %{note_key: key}} = socket, :edit, %{"id" => key}), do: {:ok, socket}
 
   defp open(socket, :edit, %{"id" => id}) do
     with {:ok, note} <- Notes.get_note(socket.assigns.current_user, id) do
-      {:ok, show_note(socket, note, note.title)}
+      {:ok, show_note(socket, note, note.title, to_string(note.id))}
     end
   end
 
-  defp show_note(socket, note, title) do
+  defp show_note(socket, note, title, editor_key) do
+    user = socket.assigns.current_user
+    socket = end_session(socket)
+
     socket
     |> assign(:page_title, title)
     |> assign(:note, note)
     |> assign(:note_key, if(note.id, do: to_string(note.id), else: "new"))
-    |> assign(:form, to_form(Notes.change_note(note)))
-    |> assign(dirty?: false, saved_at: nil, confirm_delete: false)
+    |> assign(:editor_key, editor_key)
+    |> assign(:can_edit, note.id == nil or Authz.can?(user, :edit_note, note))
+    |> assign(:can_delete, note.id != nil and Authz.can?(user, :delete_note, note))
+    |> assign(conflict: nil, title_error: nil, amount_error: nil)
+    |> assign(confirm_delete: false, preview: nil)
+    |> load_tab()
     |> select(note.id)
   end
 
   defp close_note(socket) do
     socket
+    |> end_session()
     |> assign(:page_title, "Notes")
-    |> assign(note: nil, note_key: nil, form: nil)
-    |> assign(dirty?: false, saved_at: nil, confirm_delete: false)
+    |> assign(note: nil, note_key: nil, editor_key: nil)
+    |> assign(conflict: nil, title_error: nil, amount_error: nil, preview: nil)
+    |> assign(:confirm_delete, false)
     |> select(nil)
   end
+
+  # Leaving a note ends the user's edit session on it: its one activity log
+  # entry is written now.
+  defp end_session(%{assigns: %{note: %Note{id: id}, current_user: user}} = socket)
+       when not is_nil(id) do
+    Notes.close_edits(id, user.id)
+    socket
+  end
+
+  defp end_session(socket), do: socket
 
   # Moves the highlight in the list: the rows that change are drawn again.
   defp select(%{assigns: %{selected_id: id}} = socket, id), do: socket
@@ -391,9 +515,10 @@ defmodule NotepadWeb.NotesLive do
   defp select(socket, id) do
     old = socket.assigns.selected_id
     socket = assign(socket, :selected_id, id)
+    visible = MapSet.new(socket.assigns.rows, &elem(&1, 0))
 
     Enum.reduce([old, id], socket, fn row_id, socket ->
-      with true <- row_id != nil and MapSet.member?(socket.assigns.visible_ids, row_id),
+      with true <- row_id != nil and MapSet.member?(visible, row_id),
            {:ok, note} <- Notes.get_note(socket.assigns.current_user, row_id) do
         stream_insert(socket, :notes, note)
       else
@@ -402,38 +527,62 @@ defmodule NotepadWeb.NotesLive do
     end)
   end
 
-  # ── Events ────────────────────────────────────────────────────────────
+  # Draws the open note afresh in the editor (after a restore, or to show
+  # someone else's change): a new key makes the editor start over.
+  defp reopen(socket, note) do
+    n = socket.assigns.reloads + 1
+
+    socket
+    |> assign(:reloads, n)
+    |> assign(:note, note)
+    |> assign(:page_title, note.title)
+    |> assign(:editor_key, "#{note.id}-r#{n}")
+    |> assign(conflict: nil, title_error: nil, amount_error: nil, preview: nil)
+    |> load_tab()
+  end
+
+  # ── Autosave ──────────────────────────────────────────────────────────
 
   @impl true
-  def handle_event("search", %{"q" => q}, socket) do
-    q = q |> to_string() |> String.slice(0, 200)
-    {:noreply, push_patch(socket, to: self_path(socket.assigns.note_key, q, 1), replace: true)}
-  end
+  def handle_event("autosave", %{"key" => key} = params, %{assigns: %{editor_key: key}} = socket)
+      when is_binary(key) do
+    attrs = Map.take(params, ["title", "amount", "content"])
+    title = attrs |> Map.get("title") |> to_string() |> String.trim()
 
-  def handle_event("validate", %{"note" => params}, socket) do
-    changeset = Notes.change_note(socket.assigns.note, params)
-
-    {:noreply,
-     socket
-     |> assign(:form, to_form(changeset, action: :validate))
-     |> assign(:dirty?, dirty?(changeset))}
-  end
-
-  def handle_event("save", %{"note" => params}, socket) do
-    params = Map.take(params, ["title", "body", "amount"])
-    user = socket.assigns.current_user
-
-    case socket.assigns.live_action do
-      :new ->
-        saved(socket, Notes.create_note(user, params), "Note saved.")
-
-      :edit ->
-        saved(socket, Notes.update_note(user, socket.assigns.note.id, params), "Changes saved.")
-
-      :index ->
-        {:noreply, socket}
+    cond do
+      not socket.assigns.can_edit -> {:reply, %{status: "gone"}, socket}
+      title == "" -> {:reply, %{status: "needs_title"}, socket}
+      socket.assigns.note.id == nil -> create(socket, attrs)
+      true -> save_existing(socket, attrs)
     end
   end
+
+  def handle_event("autosave", _params, socket), do: {:reply, %{status: "stale"}, socket}
+
+  def handle_event("keep_mine", _params, socket) do
+    case Notes.get_note(socket.assigns.current_user, socket.assigns.note.id) do
+      {:ok, note} ->
+        {:noreply,
+         socket
+         |> assign(note: note, conflict: nil)
+         |> push_event("editor:resave", %{key: socket.assigns.editor_key})}
+
+      {:error, reason} ->
+        {:noreply, refuse(socket, reason)}
+    end
+  end
+
+  def handle_event("load_theirs", _params, socket) do
+    case Notes.get_note(socket.assigns.current_user, socket.assigns.note.id) do
+      {:ok, note} ->
+        {:noreply, socket |> reopen(note) |> put_flash(:info, "Showing the latest version.")}
+
+      {:error, reason} ->
+        {:noreply, refuse(socket, reason)}
+    end
+  end
+
+  # ── Delete ────────────────────────────────────────────────────────────
 
   def handle_event("ask_delete", _params, socket),
     do: {:noreply, assign(socket, :confirm_delete, true)}
@@ -446,14 +595,98 @@ defmodule NotepadWeb.NotesLive do
       {:ok, note} ->
         {:noreply,
          socket
+         |> assign(:note, nil)
          |> put_flash(:info, "Deleted “#{note.title}”.")
          |> close_note()
          |> reload_list()
-         |> push_patch(to: list_path(socket.assigns.q, socket.assigns.page.page))}
+         |> push_patch(to: current_list_path(socket))}
 
       {:error, reason} ->
         {:noreply, refuse(socket, reason)}
     end
+  end
+
+  # ── The side panel ────────────────────────────────────────────────────
+
+  def handle_event("toggle_panel", _params, socket) do
+    {:noreply, socket |> update(:panel_open, &(!&1)) |> load_tab()}
+  end
+
+  def handle_event("panel_tab", %{"tab" => tab}, socket) when tab in @panel_tabs do
+    {:noreply, socket |> assign(:panel_tab, tab) |> load_tab()}
+  end
+
+  def handle_event("panel_tab", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_pin", _params, socket), do: toggle_mark(socket, :pinned)
+  def handle_event("toggle_star", _params, socket), do: toggle_mark(socket, :starred)
+
+  def handle_event("show_version", %{"id" => id}, socket) do
+    with %Note{id: note_id} when not is_nil(note_id) <- socket.assigns.note,
+         {:ok, version} <- Notes.get_version(socket.assigns.current_user, id),
+         true <- version.note_id == note_id do
+      current? = latest_version_id(socket) == version.id
+      {:noreply, assign(socket, :preview, Panel.preview(version, current?))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "That version is no longer there.")}
+    end
+  end
+
+  def handle_event("close_version", _params, socket),
+    do: {:noreply, assign(socket, :preview, nil)}
+
+  def handle_event("restore_version", %{"id" => id}, socket) do
+    user = socket.assigns.current_user
+
+    with {:ok, _note} <- Notes.restore_version(user, id),
+         {:ok, note} <- Notes.get_note(user, socket.assigns.note.id) do
+      {:noreply,
+       socket
+       |> reopen(note)
+       |> refresh_row(note, true)
+       |> put_flash(:info, "Restored. The version you replaced is still in the history.")}
+    else
+      {:error, %Ecto.Changeset{}} ->
+        {:noreply, put_flash(socket, :error, "That version could not be restored.")}
+
+      {:error, reason} ->
+        {:noreply, refuse(socket, reason)}
+    end
+  end
+
+  # ── Images ────────────────────────────────────────────────────────────
+
+  def handle_event("upload_change", _params, socket) do
+    case socket.assigns.uploads.image.entries do
+      [entry | _] ->
+        case upload_errors(socket.assigns.uploads.image, entry) do
+          [] ->
+            {:noreply, socket}
+
+          [error | _] ->
+            {:noreply,
+             socket
+             |> cancel_upload(:image, entry.ref)
+             |> upload_failed(upload_error_text(error))}
+        end
+
+      [] ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("noop", _params, socket), do: {:noreply, socket}
+
+  # ── Search and export ─────────────────────────────────────────────────
+
+  def handle_event("search", %{"q" => q}, socket) do
+    q = q |> to_string() |> String.slice(0, 200)
+
+    {:noreply,
+     push_patch(socket,
+       to: self_path(socket.assigns.note_key, q, socket.assigns.filter, 1),
+       replace: true
+     )}
   end
 
   def handle_event("toggle_export", _params, socket) do
@@ -479,44 +712,241 @@ defmodule NotepadWeb.NotesLive do
      |> start_async(:export, fn -> Export.export_notes(user, folder) end)}
   end
 
-  defp saved(socket, {:ok, note}, message) do
-    note = Repo.preload(note, :owner, force: true)
-    new? = socket.assigns.live_action == :new
+  # ── Saving ────────────────────────────────────────────────────────────
 
-    socket =
-      socket
-      |> put_flash(:info, message)
-      |> assign(:note, note)
-      |> assign(:note_key, to_string(note.id))
-      |> assign(:page_title, note.title)
-      |> assign(:form, to_form(Notes.change_note(note)))
-      |> assign(dirty?: false, saved_at: DateTime.utc_now(), confirm_delete: false)
-      |> reload_list()
-      |> assign(:selected_id, note.id)
+  # A new note is saved as soon as it has a title; the address then names it.
+  defp create(socket, attrs) do
+    user = socket.assigns.current_user
 
-    socket =
-      if new?,
-        do:
-          push_patch(socket, to: note_path(note.id, socket.assigns.q, socket.assigns.page.page)),
-        else: socket
+    with {:ok, created} <- Notes.create_note(user, attrs),
+         {:ok, note} <- Notes.get_note(user, created.id) do
+      socket =
+        socket
+        |> assign(:note, note)
+        |> assign(:note_key, to_string(note.id))
+        |> assign(:page_title, note.title)
+        |> assign(:can_delete, Authz.can?(user, :delete_note, note))
+        |> assign(title_error: nil, amount_error: nil)
+        |> assign(:selected_id, note.id)
+        |> reload_list()
+        |> load_tab()
+        |> push_patch(
+          to:
+            note_path(note.id, socket.assigns.q, socket.assigns.filter, socket.assigns.page.page),
+          replace: true
+        )
 
-    {:noreply, socket}
+      {:reply, saved_reply(note), socket}
+    else
+      {:error, %Ecto.Changeset{} = changeset} -> invalid(socket, changeset)
+      {:error, reason} -> gone(socket, reason)
+    end
   end
 
-  defp saved(socket, {:error, %Ecto.Changeset{} = changeset}, _message) do
-    {:noreply, assign(socket, :form, to_form(changeset))}
+  defp save_existing(socket, attrs) do
+    user = socket.assigns.current_user
+    before = socket.assigns.note
+
+    case Notes.autosave(user, before.id, attrs, before.lock_version) do
+      {:ok, %Note{lock_version: same}} when same == before.lock_version ->
+        {:reply, saved_reply(before),
+         assign(socket, conflict: nil, title_error: nil, amount_error: nil)}
+
+      {:ok, updated} ->
+        note = %{
+          updated
+          | owner: before.owner,
+            updated_by: user,
+            pinned: before.pinned,
+            starred: before.starred
+        }
+
+        socket =
+          socket
+          |> assign(:note, note)
+          |> assign(:page_title, note.title)
+          |> assign(conflict: nil, title_error: nil, amount_error: nil)
+          |> refresh_row(note, note.amount_paise != before.amount_paise)
+          |> refresh_tab()
+
+        {:reply, saved_reply(note), socket}
+
+      {:error, {:conflict, by}} ->
+        {:reply, %{status: "conflict", by: by}, assign(socket, :conflict, by)}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        invalid(socket, changeset)
+
+      {:error, reason} ->
+        gone(socket, reason)
+    end
   end
 
-  defp saved(socket, {:error, reason}, _message), do: {:noreply, refuse(socket, reason)}
+  defp saved_reply(note) do
+    %{status: "saved", saved_at: LocalTime.short(note.updated_at)}
+  end
+
+  defp invalid(socket, changeset) do
+    title_error = field_error(changeset, :title)
+    amount_error = field_error(changeset, :amount)
+    other = field_error(changeset, :content) || field_error(changeset, :body)
+
+    message =
+      cond do
+        title_error -> "Title: " <> title_error
+        amount_error -> "Amount: " <> amount_error
+        other -> "Not saved: " <> other
+        true -> "Not saved: please check the note."
+      end
+
+    {:reply, %{status: "invalid", message: message},
+     assign(socket, title_error: title_error, amount_error: amount_error)}
+  end
+
+  defp field_error(changeset, field) do
+    case Keyword.get_values(changeset.errors, field) do
+      [{message, opts} | _] ->
+        Regex.replace(~r"%{(\w+)}", message, fn _, key ->
+          opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
+        end)
+
+      [] ->
+        nil
+    end
+  end
+
+  defp gone(socket, reason) do
+    {:reply, %{status: "gone"}, refuse(socket, reason)}
+  end
 
   # The note was deleted or taken away meanwhile: say so and show the list.
   defp refuse(socket, reason) do
     socket
+    |> assign(:note, nil)
     |> put_flash(:error, refusal(reason))
     |> close_note()
     |> reload_list()
-    |> push_patch(to: list_path(socket.assigns.q, socket.assigns.page.page))
+    |> push_patch(to: current_list_path(socket))
   end
+
+  # ── Panel data ────────────────────────────────────────────────────────
+
+  # The history and the images are read only while their tab is showing.
+  defp load_tab(%{assigns: %{panel_open: true, panel_tab: tab, note: %Note{id: id}}} = socket)
+       when tab in ["history", "assets"] and not is_nil(id) do
+    user = socket.assigns.current_user
+
+    case tab do
+      "history" ->
+        case Notes.list_versions(user, id) do
+          {:ok, versions} -> stream(socket, :versions, Panel.version_rows(versions), reset: true)
+          {:error, _} -> socket
+        end
+
+      "assets" ->
+        case Notes.list_assets(user, id) do
+          {:ok, assets} ->
+            used = Content.image_ids(socket.assigns.note.content)
+            stream(socket, :assets, Panel.asset_rows(assets, used), reset: true)
+
+          {:error, _} ->
+            socket
+        end
+    end
+  end
+
+  defp load_tab(socket), do: socket
+
+  defp refresh_tab(socket), do: load_tab(socket)
+
+  defp latest_version_id(socket) do
+    case Notes.list_versions(socket.assigns.current_user, socket.assigns.note.id) do
+      {:ok, [latest | _]} -> latest.id
+      _ -> nil
+    end
+  end
+
+  defp toggle_mark(%{assigns: %{note: %Note{id: id} = note}} = socket, field)
+       when not is_nil(id) do
+    user = socket.assigns.current_user
+
+    result =
+      if field == :pinned, do: Notes.toggle_pin(user, id), else: Notes.toggle_star(user, id)
+
+    case result do
+      {:ok, on?} ->
+        note = Map.put(note, field, on?)
+        socket = assign(socket, :note, note)
+
+        # Pinning moves the note; starring may take it out of the Starred list.
+        socket =
+          if field == :pinned or socket.assigns.filter == "starred",
+            do: reload_list(socket),
+            else: stream_insert(socket, :notes, note)
+
+        {:noreply, socket}
+
+      {:error, reason} ->
+        {:noreply, refuse(socket, reason)}
+    end
+  end
+
+  defp toggle_mark(socket, _field), do: {:noreply, socket}
+
+  # ── Uploads ───────────────────────────────────────────────────────────
+
+  defp handle_progress(:image, entry, socket) do
+    if entry.done? do
+      note = socket.assigns.note
+      user = socket.assigns.current_user
+
+      result =
+        consume_uploaded_entry(socket, entry, fn %{path: path} ->
+          data = File.read!(path)
+
+          case note do
+            %Note{id: id} when not is_nil(id) ->
+              {:ok, Notes.add_asset(user, id, %{filename: entry.client_name, data: data})}
+
+            _ ->
+              {:ok, {:error, "Give the note a title first, then add images."}}
+          end
+        end)
+
+      case result do
+        {:ok, asset} ->
+          {:noreply,
+           socket
+           |> push_event("editor:insert-image", %{
+             key: socket.assigns.editor_key,
+             src: "/notes/#{asset.note_id}/assets/#{asset.id}",
+             alt: asset.filename |> Path.rootname() |> String.slice(0, 200)
+           })
+           |> load_tab()}
+
+        {:error, reason} when is_binary(reason) ->
+          {:noreply, upload_failed(socket, reason)}
+
+        {:error, reason} ->
+          {:noreply, refuse(socket, reason)}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  defp upload_failed(socket, message) do
+    socket
+    |> put_flash(:error, message)
+    |> push_event("editor:upload-failed", %{key: socket.assigns.editor_key})
+  end
+
+  defp upload_error_text(:too_large), do: "Images can be at most 5 MB."
+  defp upload_error_text(:not_accepted), do: "Only PNG, JPEG, GIF and WebP images can be added."
+  defp upload_error_text(:too_many_files), do: "Add one image at a time."
+  defp upload_error_text(_), do: "The image could not be added."
+
+  # ── Export results ────────────────────────────────────────────────────
 
   @impl true
   def handle_async(:export, {:ok, {:ok, %{path: path, count: count}}}, socket) do
@@ -542,9 +972,21 @@ defmodule NotepadWeb.NotesLive do
 
   # ── Helpers ───────────────────────────────────────────────────────────
 
-  defp dirty?(changeset) do
-    changeset.changes |> Map.take([:title, :body, :amount]) |> map_size() > 0
-  end
+  defp screen_title(_admin?, "starred"), do: "Starred"
+  defp screen_title(true, _), do: "All notes"
+  defp screen_title(false, _), do: "My notes"
+
+  defp empty_icon("", "starred"), do: "hero-star"
+  defp empty_icon("", _), do: "hero-document-text"
+  defp empty_icon(_, _), do: "hero-magnifying-glass"
+
+  defp empty_title("", "starred"), do: "No starred notes"
+  defp empty_title("", _), do: "No notes yet"
+  defp empty_title(q, _), do: "Nothing matches “#{q}”"
+
+  defp empty_text("", "starred"), do: "Open a note and press the star in its side panel."
+  defp empty_text("", _), do: "Press New note to write the first one."
+  defp empty_text(_, _), do: "Try fewer or different words."
 
   defp refusal(:forbidden), do: "You are not allowed to open that note."
   defp refusal(:not_found), do: "That note no longer exists."
@@ -568,35 +1010,47 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  defp query(q, page) do
-    Enum.filter([q != "" && {"q", q}, page > 1 && {"page", page}], & &1)
+  defp query(q, filter, page) do
+    Enum.filter(
+      [
+        q != "" && {"q", q},
+        filter == "starred" && {"filter", "starred"},
+        page > 1 && {"page", page}
+      ],
+      & &1
+    )
   end
 
-  defp list_path(q, page) do
-    case query(q, page) do
+  defp current_list_path(socket) do
+    page = if socket.assigns[:page], do: socket.assigns.page.page, else: 1
+    list_path(socket.assigns.q, socket.assigns.filter, page)
+  end
+
+  defp list_path(q, filter, page) do
+    case query(q, filter, page) do
       [] -> ~p"/"
       query -> ~p"/?#{query}"
     end
   end
 
-  defp new_path(q, page) do
-    case query(q, page) do
+  defp new_path(q, filter, page) do
+    case query(q, filter, page) do
       [] -> ~p"/notes/new"
       query -> ~p"/notes/new?#{query}"
     end
   end
 
-  defp note_path(id, q, page) do
-    case query(q, page) do
+  defp note_path(id, q, filter, page) do
+    case query(q, filter, page) do
       [] -> ~p"/notes/#{id}"
       query -> ~p"/notes/#{id}?#{query}"
     end
   end
 
   # The current screen with another search or page: the open note stays open.
-  defp self_path("new", q, page), do: new_path(q, page)
-  defp self_path(nil, q, page), do: list_path(q, page)
-  defp self_path(id, q, page), do: note_path(id, q, page)
+  defp self_path("new", q, filter, page), do: new_path(q, filter, page)
+  defp self_path(nil, q, filter, page), do: list_path(q, filter, page)
+  defp self_path(id, q, filter, page), do: note_path(id, q, filter, page)
 
   defp first_row(%{total_count: 0}), do: 0
   defp first_row(page), do: (page.page - 1) * page.per_page + 1

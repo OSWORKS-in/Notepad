@@ -13,6 +13,7 @@ defmodule NotepadWeb.AdminLiveTest do
     test "adds a user", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/admin/users")
       view |> element("#add-user") |> render_click()
+      assert has_element?(view, "#new-user-form [data-reveal]")
 
       view
       |> form("#new-user-form", user: %{username: "x", password: "short"})
@@ -63,6 +64,7 @@ defmodule NotepadWeb.AdminLiveTest do
       user = user_fixture(username: "gopi")
       {:ok, view, _html} = live(conn, ~p"/admin/users")
       view |> element("#reset-#{user.id}") |> render_click()
+      assert has_element?(view, "#reset-form [data-reveal]")
 
       view
       |> form("#reset-form",
@@ -129,6 +131,22 @@ defmodule NotepadWeb.AdminLiveTest do
 
       view |> form("#filter-form", filter: %{from: "2026-12-01"}) |> render_change()
       refute has_element?(view, "#filter_from.input-empty")
+    end
+
+    test "shows an autosave session as one entry with its times", %{conn: conn} do
+      user = user_fixture()
+      note = note_fixture(user, title: "Rent", body: "first")
+
+      {:ok, n} =
+        Notepad.Notes.autosave(user, note.id, %{"title" => "Rent Dec"}, note.lock_version)
+
+      {:ok, _} = Notepad.Notes.autosave(user, note.id, %{"title" => "Rent Jan"}, n.lock_version)
+      :ok = Notepad.Notes.close_edits(note.id, user.id)
+
+      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
+      assert has_element?(view, "#entries .log-session", "Edit")
+      assert has_element?(view, "#entries", "Rent Jan")
+      refute has_element?(view, "#entries", "Rent Dec")
     end
 
     test "shows old and new values of an edit", %{conn: conn} do

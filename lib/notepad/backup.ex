@@ -17,7 +17,12 @@ defmodule Notepad.Backup do
   all data in one transaction. If anything fails, nothing changes. Everyone is
   signed out afterwards.
 
-  Sessions and failed sign-in counters are not backed up.
+  Sessions and failed sign-in counters are not backed up. Images are stored
+  in the file as base64 text.
+
+  A backup made by an older version of the app (from data version
+  20261216000004, release 0.1.0, on) can still be restored: tables and columns it does not
+  have start empty or with their default values.
   """
 
   import Ecto.Query
@@ -25,12 +30,22 @@ defmodule Notepad.Backup do
   alias Notepad.{Accounts, Audit, Authz, LocalTime, Repo}
   alias Notepad.Accounts.{LoginAttempt, Session, User}
   alias Notepad.Audit.Entry
-  alias Notepad.Notes.Note
+  alias Notepad.Notes.{Asset, Mark, Note, Version}
 
   @magic "notepad-poc-backup"
   @format_version 1
   @extension ".npbak"
-  @tables [{"users", User}, {"notes", Note}, {"activity_log", Entry}]
+  # Parents before children: rows are restored in this order.
+  @tables [
+    {"users", User},
+    {"notes", Note},
+    {"note_versions", Version},
+    {"note_marks", Mark},
+    {"note_assets", Asset},
+    {"activity_log", Entry}
+  ]
+  # The oldest data version whose backups can still be restored (release 0.1.0).
+  @oldest_readable 20_261_216_000_004
   @insert_chunk 200
 
   @type info :: %{
@@ -196,7 +211,16 @@ defmodule Notepad.Backup do
   end
 
   defp dump(schema, row) do
-    Map.new(schema.__schema__(:fields), fn field -> {to_string(field), Map.fetch!(row, field)} end)
+    Map.new(schema.__schema__(:fields), fn field ->
+      value = Map.fetch!(row, field)
+
+      value =
+        if schema.__schema__(:type, field) == :binary and is_binary(value),
+          do: Base.encode64(value),
+          else: value
+
+      {to_string(field), value}
+    end)
   end
 
   # Flush to the disk (or USB stick) before the file gets its real name.
@@ -322,12 +346,24 @@ defmodule Notepad.Backup do
          "counts" => counts
        })
        when is_map(counts) do
-    if version == schema_version() do
-      :ok
-    else
-      {:error,
-       "This backup was made by a different version of Notepad (data version #{version}, " <>
-         "this app uses #{schema_version()})."}
+    current = schema_version()
+
+    cond do
+      not is_integer(version) ->
+        {:error, "This file is not a Notepad backup."}
+
+      version > current ->
+        {:error,
+         "This backup was made by a newer version of Notepad (data version #{version}, " <>
+           "this app uses #{current}). Update Notepad first."}
+
+      version < @oldest_readable ->
+        {:error,
+         "This backup was made by a version of Notepad too old to restore " <>
+           "(data version #{version})."}
+
+      true ->
+        :ok
     end
   end
 
@@ -392,6 +428,9 @@ defmodule Notepad.Backup do
         Repo.delete_all(Session)
         Repo.delete_all(LoginAttempt)
         Repo.delete_all(Entry)
+        Repo.delete_all(Asset)
+        Repo.delete_all(Mark)
+        Repo.delete_all(Version)
         Repo.delete_all(Note)
         Repo.delete_all(User)
 
@@ -451,11 +490,22 @@ defmodule Notepad.Backup do
     Repo.insert_all(schema, entries)
   end
 
+  # A column missing from the row (a backup from an older version) gets the
+  # schema's default.
   defp load(schema, row) do
+    defaults = schema.__struct__()
+
     for field <- schema.__schema__(:fields) do
       type = schema.__schema__(:type, field)
 
-      case Ecto.Type.cast(type, Map.get(row, to_string(field))) do
+      raw =
+        case Map.fetch(row, to_string(field)) do
+          {:ok, value} when type == :binary and is_binary(value) -> Base.decode64!(value)
+          {:ok, value} -> value
+          :error -> Map.get(defaults, field)
+        end
+
+      case Ecto.Type.cast(type, raw) do
         {:ok, value} -> {field, value}
         _ -> raise ArgumentError, "bad value for #{field}"
       end

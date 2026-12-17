@@ -98,6 +98,20 @@ defmodule Notepad.Audit do
     end
   end
 
+  @doc """
+  The newest sign-ins and failed sign-ins on `user`'s own account, newest
+  first. Anyone may read their own; it shows nobody else's.
+  """
+  @spec own_recent_sign_ins(Notepad.Accounts.User.t(), pos_integer()) :: [Entry.t()]
+  def own_recent_sign_ins(%{id: user_id}, limit \\ 5) when is_integer(limit) and limit > 0 do
+    Repo.all(
+      from e in Entry,
+        where: e.user_id == ^user_id and e.action in ["sign_in", "sign_in_failed"],
+        order_by: [desc: e.inserted_at, desc: e.id],
+        limit: ^limit
+    )
+  end
+
   # SQLite gives max() of a timestamp back as text.
   defp to_utc(%DateTime{} = at), do: at
   defp to_utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")

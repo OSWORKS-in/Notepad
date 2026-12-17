@@ -1,9 +1,23 @@
 defmodule NotepadWeb.NotesLiveTest do
   use NotepadWeb.ConnCase
 
+  import Ecto.Query
   import Phoenix.LiveViewTest
   alias Notepad.{Notes, Repo}
-  alias Notepad.Notes.Note
+  alias Notepad.Audit.Entry
+  alias Notepad.Notes.{Content, Note}
+
+  # What the editor hook sends after a pause in typing.
+  defp autosave(view, key, params) do
+    params = Map.merge(%{"key" => key, "title" => "", "amount" => ""}, params)
+    view |> element("#rt-#{key}") |> render_hook("autosave", params)
+  end
+
+  defp note_updates(note_id) do
+    Repo.all(
+      from e in Entry, where: e.action == "note_update" and e.note_id == ^note_id, order_by: e.id
+    )
+  end
 
   describe "signed out" do
     test "is sent to sign in", %{conn: conn} do
@@ -61,42 +75,92 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#page-total", "₹1.00")
     end
 
-    test "creates a note (FR-06)", %{conn: conn, user: user} do
+    test "creates a note by autosave once it has a title (FR-06)", %{conn: conn, user: user} do
       {:ok, view, _html} = live(conn, ~p"/notes/new")
+      assert has_element?(view, "#rt-new[data-rt-root]")
+      refute has_element?(view, "#save-note")
 
-      view |> form("#note-form", note: %{title: "", amount: "1.234"}) |> render_change()
-      assert has_element?(view, "#note-form", "please enter a title")
+      autosave(view, "new", %{"title" => "  ", "amount" => "1"})
+      assert_reply(view, %{status: "needs_title"})
+      assert Repo.all(Note) == []
 
-      view
-      |> form("#note-form", note: %{title: "Milk", body: "2 litres", amount: "54.50"})
-      |> render_submit()
+      autosave(view, "new", %{"title" => "Milk", "amount" => "1.234"})
+      assert_reply(view, %{status: "invalid", message: "Amount: " <> _})
+      assert has_element?(view, "#amount-error")
+      assert Repo.all(Note) == []
 
-      assert [%Note{id: id, title: "Milk", amount_paise: 5450, owner_id: owner}] = Repo.all(Note)
+      autosave(view, "new", %{
+        "title" => "Milk",
+        "amount" => "54.50",
+        "content" => Content.from_text("2 litres")
+      })
+
+      assert_reply(view, %{status: "saved"})
+
+      assert [%Note{id: id, title: "Milk", body: "2 litres", amount_paise: 5450, owner_id: owner}] =
+               Repo.all(Note)
+
       assert owner == user.id
 
-      # The note stays open beside the list, which now shows it.
+      # The note stays open beside the list, which now shows it; the editor
+      # keeps its key so the text being typed is not replaced.
       assert_patch(view, ~p"/notes/#{id}")
-      assert render(view) =~ "Note saved."
       assert has_element?(view, "#notes-#{id}[aria-current=true]", "Milk")
-      assert has_element?(view, "#note-form")
+      assert has_element?(view, "#rt-new")
+      refute has_element?(view, "#amount-error")
     end
 
-    test "edits and deletes their note", %{conn: conn, user: user} do
+    test "autosaves edits and deletes their note", %{conn: conn, user: user} do
       note = note_fixture(user, title: "Old")
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      key = to_string(note.id)
 
-      view |> form("#note-form", note: %{title: "New"}) |> render_submit()
+      autosave(view, key, %{"title" => "New", "amount" => ""})
+      assert_reply(view, %{status: "saved", saved_at: _})
       assert Repo.get!(Note, note.id).title == "New"
       assert has_element?(view, "#notes-#{note.id}", "New")
-      assert has_element?(view, "#save-state", "Saved")
 
+      # One Activity entry is written when the edit session ends, not per save.
+      view |> element("#close-editor") |> render_click()
+      assert [entry] = note_updates(note.id)
+      assert entry.details["title"] == %{"old" => "Old", "new" => "New"}
+
+      view |> element("#notes-#{note.id}") |> render_click()
       view |> element("#delete-note") |> render_click()
       assert has_element?(view, "#delete-dialog")
       view |> element("#confirm-delete") |> render_click()
       assert_patch(view, ~p"/")
       refute Repo.get(Note, note.id)
       refute has_element?(view, "#notes-#{note.id}")
-      refute has_element?(view, "#note-form")
+      refute has_element?(view, "#note-editor")
+    end
+
+    test "a save from an editor that was replaced is ignored", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Rent")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      view
+      |> element("#rt-#{note.id}")
+      |> render_hook("autosave", %{"key" => "999", "title" => "Hijack", "amount" => ""})
+
+      assert_reply(view, %{status: "stale"})
+      assert Repo.get!(Note, note.id).title == "Rent"
+    end
+
+    test "a save that lost a race reports the conflict", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Rent")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      {:ok, _} = Notes.update_note(user, note.id, %{"title" => "Rent (elsewhere)"})
+
+      autosave(view, to_string(note.id), %{"title" => "Rent (here)"})
+      assert_reply(view, %{status: "conflict", by: _})
+      assert has_element?(view, "#conflict-banner")
+      assert Repo.get!(Note, note.id).title == "Rent (elsewhere)"
+
+      view |> element("#load-theirs") |> render_click()
+      refute has_element?(view, "#conflict-banner")
+      assert has_element?(view, "#note_title[value='Rent (elsewhere)']")
     end
 
     test "opens a note beside the list and keeps it open while searching", %{
@@ -108,25 +172,35 @@ defmodule NotepadWeb.NotesLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/")
       assert has_element?(view, "#editor-empty")
-      refute has_element?(view, "#note-form")
+      refute has_element?(view, "#note-editor")
 
       view |> element("#notes-#{a.id}") |> render_click()
       assert_patch(view, ~p"/notes/#{a.id}")
       assert has_element?(view, "#notes-#{a.id}[aria-current=true]")
       assert has_element?(view, "#notes-#{b.id}")
       assert has_element?(view, "#note_title[value=Rent]")
-
-      view |> form("#note-form", note: %{title: "Rent (paid)"}) |> render_change()
-      assert has_element?(view, "#save-state", "Unsaved changes")
+      assert has_element?(view, "#rt-content-#{a.id}", "December")
 
       view |> element("#search-form") |> render_change(%{"q" => "groc"})
       assert_patch(view, ~p"/notes/#{a.id}?q=groc")
       refute has_element?(view, "#notes-#{a.id}")
-      assert has_element?(view, "#note_title[value='Rent (paid)']")
+      assert has_element?(view, "#rt-#{a.id}")
 
       view |> element("#notes-#{b.id}") |> render_click()
       assert_patch(view, ~p"/notes/#{b.id}?q=groc")
       assert has_element?(view, "#note_title[value=Groceries]")
+    end
+
+    test "has the formatting toolbar", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Rent")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      for cmd <- ~w(undo bold italic underline strikeThrough ul ol task table image hr) do
+        assert has_element?(view, "#rt-toolbar-#{note.id} [data-cmd=#{cmd}]")
+      end
+
+      assert has_element?(view, "#rt-toolbar-#{note.id} [data-cmd=color]")
+      assert has_element?(view, "#rt-toolbar-#{note.id} [data-cmd=highlight]")
     end
 
     test "Close returns to the list", %{conn: conn, user: user} do
@@ -156,31 +230,23 @@ defmodule NotepadWeb.NotesLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/notes/#{mine.id}")
 
-      render_submit(view, "save", %{
-        "note" => %{
-          "id" => theirs.id,
-          "owner_id" => other_user.id,
-          "title" => "Changed",
-          "body" => "",
-          "amount" => ""
-        }
+      autosave(view, to_string(mine.id), %{
+        "id" => theirs.id,
+        "owner_id" => other_user.id,
+        "title" => "Changed",
+        "body" => "planted body"
       })
 
+      assert_reply(view, %{status: "saved"})
       assert Repo.get!(Note, theirs.id).title == "Not mine"
-      assert %Note{title: "Changed", owner_id: owner_id} = Repo.get!(Note, mine.id)
+      assert %Note{title: "Changed", owner_id: owner_id, body: body} = Repo.get!(Note, mine.id)
       assert owner_id == user.id
+      # The body is derived from the content on the server, never taken as sent.
+      refute body == "planted body"
 
       {:ok, view, _html} = live(conn, ~p"/notes/new")
-
-      render_submit(view, "save", %{
-        "note" => %{
-          "owner_id" => other_user.id,
-          "title" => "Planted",
-          "body" => "",
-          "amount" => ""
-        }
-      })
-
+      autosave(view, "new", %{"owner_id" => other_user.id, "title" => "Planted"})
+      assert_reply(view, %{status: "saved"})
       assert Repo.get_by!(Note, title: "Planted").owner_id == user.id
     end
 
@@ -222,10 +288,114 @@ defmodule NotepadWeb.NotesLiveTest do
     test "can edit anyone's note", %{conn: conn} do
       note = note_fixture(user_fixture(), title: "Typo")
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
-      view |> form("#note-form", note: %{title: "Fixed"}) |> render_submit()
+      autosave(view, to_string(note.id), %{"title" => "Fixed"})
+      assert_reply(view, %{status: "saved"})
 
       assert {:ok, %{title: "Fixed"}} =
                Notes.get_note(Repo.get!(Notepad.Accounts.User, note.owner_id), note.id)
+    end
+  end
+
+  describe "the note side panel" do
+    setup :signed_in_user
+
+    test "opens, closes and switches tabs", %{conn: conn, user: user} do
+      note =
+        note_fixture(user, title: "Plan")
+        |> then(fn n ->
+          {:ok, n} =
+            Notes.update_note(user, n.id, %{
+              "content" => %{
+                "type" => "doc",
+                "content" => [
+                  %{
+                    "type" => "heading",
+                    "attrs" => %{"level" => 1},
+                    "content" => [%{"type" => "text", "text" => "Goals"}]
+                  },
+                  %{
+                    "type" => "paragraph",
+                    "content" => [%{"type" => "text", "text" => "one two"}]
+                  }
+                ]
+              }
+            })
+
+          n
+        end)
+
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      assert has_element?(view, "#note-panel:not([hidden])")
+      assert has_element?(view, "#outline", "Goals")
+
+      view |> element("#panel-tab-info") |> render_click()
+      assert has_element?(view, "#panel-tab-info[aria-selected=true]")
+      assert has_element?(view, "#stat-words", "3")
+      assert has_element?(view, "#fact-created", user.username)
+
+      view |> element("#panel-tab-history") |> render_click()
+      assert has_element?(view, "#versions li[id^=versions-]")
+
+      view |> element("#panel-toggle") |> render_click()
+      assert has_element?(view, "#note-panel[hidden]")
+      view |> element("#panel-toggle") |> render_click()
+      assert has_element?(view, "#note-panel:not([hidden])")
+    end
+
+    test "starts closed when the panel was closed before", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Plan")
+      conn = Plug.Test.put_req_cookie(conn, "np_panel", "closed")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      assert has_element?(view, "#note-panel[hidden]")
+    end
+
+    test "pins and stars are personal and drive the Starred list", %{conn: conn, user: user} do
+      a = note_fixture(user, title: "Alpha")
+      b = note_fixture(user, title: "Beta")
+
+      {:ok, view, _html} = live(conn, ~p"/notes/#{a.id}")
+      view |> element("#pin-note") |> render_click()
+      assert has_element?(view, "#pin-note.is-on")
+      assert has_element?(view, "#notes-#{a.id} .note-row-pin")
+      refute has_element?(view, "#notes-#{b.id} .note-row-pin")
+
+      view |> element("#star-note") |> render_click()
+      assert has_element?(view, "#star-note.is-on")
+      assert has_element?(view, "#notes-#{a.id} .note-row-star")
+
+      {:ok, view, _html} = live(conn, ~p"/?filter=starred")
+      assert has_element?(view, "#nav-starred[aria-current]")
+      assert has_element?(view, "#notes-#{a.id}")
+      refute has_element?(view, "#notes-#{b.id}")
+
+      # Someone else (an Admin who can open the note) does not see these marks.
+      admin = admin_fixture()
+      {:ok, view, _html} = live(sign_in(build_conn(), admin), ~p"/notes/#{a.id}")
+      refute has_element?(view, "#pin-note.is-on")
+      refute has_element?(view, "#star-note.is-on")
+    end
+
+    test "shows who changed what and restores an earlier version", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Rent", body: "first")
+      {:ok, note} = Notes.update_note(user, note.id, %{"title" => "Rent paid"})
+
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      view |> element("#panel-tab-history") |> render_click()
+
+      {:ok, versions} = Notes.list_versions(user, note.id)
+      assert [latest, created] = versions
+
+      assert has_element?(view, "#versions-#{latest.id}", user.username)
+      assert has_element?(view, "#versions-#{created.id}", "Created the note")
+
+      view |> element("#versions-#{created.id} button") |> render_click()
+      assert has_element?(view, "#version-panel")
+      assert has_element?(view, "#restore-version")
+
+      view |> element("#restore-version") |> render_click()
+      assert Repo.get!(Note, note.id).title == "Rent"
+      assert has_element?(view, "#note_title[value=Rent]")
+      refute has_element?(view, "#version-panel")
     end
   end
 end

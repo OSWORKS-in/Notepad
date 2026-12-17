@@ -1,5 +1,12 @@
 defmodule Notepad.Notes.Note do
-  @moduledoc "A note (FR-06): title, body, optional amount in paise, and its owner."
+  @moduledoc """
+  A note (FR-06): title, formatted text, optional amount in paise, and its owner.
+
+  `content` is the formatted text (`Notepad.Notes.Content`); `body` is its
+  plain text, worked out here from `content` whenever `content` is given, so
+  the two never disagree. Notes written before formatting existed have only a
+  `body`.
+  """
   use Ecto.Schema
   import Ecto.Changeset
 
@@ -11,10 +18,16 @@ defmodule Notepad.Notes.Note do
   schema "notes" do
     field :title, :string
     field :body, :string, default: ""
+    field :content, :map
     field :amount_paise, :integer
+    field :lock_version, :integer, default: 1
     # Virtual: what the user typed for the amount, before it is parsed.
     field :amount, :string, virtual: true
+    # Virtual: the signed-in user's own pin and star (Notepad.Notes.Mark).
+    field :pinned, :boolean, virtual: true, default: false
+    field :starred, :boolean, virtual: true, default: false
     belongs_to :owner, Notepad.Accounts.User
+    belongs_to :updated_by, Notepad.Accounts.User
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -28,12 +41,47 @@ defmodule Notepad.Notes.Note do
     # that clearing them is a real change.
     note
     |> cast(attrs, [:title])
-    |> update_change(:title, &String.trim/1)
+    |> update_change(:title, &(&1 && String.trim(&1)))
     |> validate_required([:title], message: "please enter a title")
     |> cast(attrs, [:body, :amount], empty_values: [])
+    |> cast_content(attrs)
     |> validate_length(:title, max: @title_max)
     |> validate_length(:body, max: @body_max, count: :codepoints)
     |> put_amount()
+  end
+
+  # The formatted text is checked and cleaned, and the plain text is taken
+  # from it; a body sent alongside it is ignored.
+  defp cast_content(changeset, attrs) do
+    changeset = cast(changeset, attrs, [:content])
+
+    case fetch_change(changeset, :content) do
+      {:ok, nil} ->
+        changeset
+
+      {:ok, content} ->
+        case Notepad.Notes.Content.clean(content, changeset.data.id) do
+          {:ok, clean} ->
+            changeset
+            |> put_change(:content, clean)
+            |> put_body(Notepad.Notes.Content.derive_body(clean))
+
+          {:error, message} ->
+            add_error(changeset, :content, "the text " <> message)
+        end
+
+      :error ->
+        # Only plain text was given: it replaces the formatted text.
+        if changed?(changeset, :body) and changeset.data.content != nil,
+          do: put_change(changeset, :content, nil),
+          else: changeset
+    end
+  end
+
+  defp put_body(changeset, body) do
+    if body == changeset.data.body,
+      do: delete_change(changeset, :body),
+      else: put_change(changeset, :body, body)
   end
 
   defp put_amount(changeset) do

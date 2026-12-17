@@ -179,6 +179,18 @@ backend-and-data budget.
 - **Dates follow the OS language.** Date fields use the format of the PC's language
   setting: month first on an `en_US` system, day first on `en_IN`. aBCOS should be set to
   `en_IN`.
+- **The editor has no third-party packages.** The planned TipTap/ProseMirror editor
+  needed npm packages, which this build does not use. The editor in 0.2.0 is our own
+  plain JavaScript (`contenteditable` and the browser's editing commands) writing the
+  same JSON shape, checked against a whitelist on the server. It covers the toolbar in
+  the brief, but it has less polish than a mature editor library in edge cases such as
+  pasting from word processors and editing inside tables. If TransAcct needs more, adopt
+  TipTap (MIT) behind the same JSON format.
+- **Terms of Service and Privacy Policy are drafts.** They describe how this PoC
+  stores data and who can see it. The client's legal team must review them before any
+  release.
+- **Images are kept in the database** (5 MB each), so they go into every backup. Many
+  large images will make backups bigger and slower.
 - **Small items.** The helper passes on resource limits and open files from the shell.
   After a crash or power cut a `-wal` file stays next to the database; SQLite folds it
   back in on the next start (AT-10). A clean shutdown removes it.
