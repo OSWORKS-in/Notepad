@@ -29,11 +29,20 @@ defmodule Notepad.NotesAutosaveTest do
     do: Repo.all(from v in Version, where: v.note_id == ^note_id and is_nil(v.closed_at))
 
   describe "autosave/4 and edit sessions (FR-06, FR-12)" do
-    test "saves at once but logs one entry, with start and end values, when the session closes",
+    test "logs each save with its old and new values as it is saved (FR-12)",
          %{anu: anu, note: note} do
       assert {:ok, n1} = Notes.autosave(anu, note.id, %{"body" => "second"}, note.lock_version)
       assert n1.body == "second"
       assert n1.updated_by_id == anu.id
+
+      assert [%Version{id: session_id}] = open_sessions(note.id)
+
+      assert [%Entry{user_id: user_id, session_id: ^session_id, details: first}] =
+               updates(note.id)
+
+      assert user_id == anu.id
+      assert first["body"] == %{"old" => "first", "new" => "second"}
+      refute Map.has_key?(first, "title")
 
       assert {:ok, n2} =
                Notes.autosave(
@@ -44,34 +53,96 @@ defmodule Notepad.NotesAutosaveTest do
                )
 
       assert n2.lock_version == note.lock_version + 2
-      assert updates(note.id) == []
       assert [%Version{base: %{"body" => "first"}, body: "third"}] = open_sessions(note.id)
 
-      :ok = Notes.close_edits(note.id, anu.id)
+      assert [_, %Entry{session_id: ^session_id, details: second}] = updates(note.id)
+      assert second["body"] == %{"old" => "second", "new" => "third"}
+      assert second["title"] == %{"old" => "Rent", "new" => "Rent Dec"}
+      assert second["title_now"] == "Rent Dec"
+      refute Map.has_key?(second, "amount_paise")
 
-      assert [%Entry{user_id: user_id, details: details}] = updates(note.id)
-      assert user_id == anu.id
-      assert details["body"] == %{"old" => "first", "new" => "third"}
-      assert details["title"] == %{"old" => "Rent", "new" => "Rent Dec"}
-      assert %{"from" => _, "to" => _} = details["session"]
-      refute Map.has_key?(details, "amount_paise")
+      # Closing the session ends it in the history and logs nothing more.
+      :ok = Notes.close_edits(note.id, anu.id)
       assert open_sessions(note.id) == []
-
-      # Closing again writes nothing more.
+      assert length(updates(note.id)) == 2
       :ok = Notes.close_edits(note.id, anu.id)
-      assert length(updates(note.id)) == 1
+      assert length(updates(note.id)) == 2
     end
 
-    test "nothing is logged or kept when the text is put back as it was",
+    test "a refused save writes neither the note nor a log entry", %{
+      admin: admin,
+      anu: anu,
+      note: note
+    } do
+      {:ok, _} = Notes.autosave(admin, note.id, %{"body" => "admin's"}, note.lock_version)
+
+      assert {:error, {:conflict, _}} =
+               Notes.autosave(anu, note.id, %{"body" => "mine"}, note.lock_version)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Notes.autosave(anu, note.id, %{"title" => ""}, nil)
+
+      assert [%Entry{user_id: user_id}] = updates(note.id)
+      assert user_id == admin.id
+    end
+
+    test "text put back as it was keeps its saves in the log but no version",
          %{anu: anu, note: note} do
       {:ok, n1} = Notes.autosave(anu, note.id, %{"body" => "oops"}, note.lock_version)
       {:ok, _} = Notes.autosave(anu, note.id, %{"body" => "first"}, n1.lock_version)
       :ok = Notes.close_edits(note.id, anu.id)
 
-      assert updates(note.id) == []
+      assert [%Entry{details: %{"body" => %{"new" => "oops"}}}, %Entry{}] = updates(note.id)
 
       assert [%Version{kind: "create"}] =
                Repo.all(from v in Version, where: v.note_id == ^note.id)
+    end
+
+    test "the activity log counts a session's saves as one row, on one page",
+         %{admin: admin, anu: anu, note: note} do
+      {:ok, n1} = Notes.autosave(anu, note.id, %{"body" => "a"}, note.lock_version)
+      {:ok, n2} = Notes.autosave(anu, note.id, %{"body" => "ab"}, n1.lock_version)
+      {:ok, _} = Notes.autosave(anu, note.id, %{"body" => "abc"}, n2.lock_version)
+      other = note_fixture(anu, title: "Other")
+
+      filters = %{"user_id" => to_string(anu.id)}
+
+      # Rows, newest first: Other's creation, the session, Rent's creation.
+      assert {:ok, %{total_count: 3, total_pages: 2, entries: entries}} =
+               Notepad.Audit.list(admin, filters, per_page: 2)
+
+      assert Enum.map(entries, & &1.action) ==
+               ["note_create", "note_update", "note_update", "note_update"]
+
+      assert hd(entries).note_id == other.id
+
+      assert {:ok, %{entries: [%Entry{action: "note_create", note_id: note_id}]}} =
+               Notepad.Audit.list(admin, Map.put(filters, "page", "2"), per_page: 2)
+
+      assert note_id == note.id
+    end
+
+    test "a session opened by an older version of the app is logged when it closes",
+         %{anu: anu, note: note} do
+      # 0.2.0 kept the saves in the open version and logged only at the end.
+      Repo.update_all(from(n in Note, where: n.id == ^note.id), set: [body: "typed"])
+
+      Repo.insert!(%Version{
+        note_id: note.id,
+        user_id: anu.id,
+        username: anu.username,
+        base: %{"title" => "Rent", "body" => "first", "amount_paise" => 1000},
+        title: "Rent",
+        body: "typed",
+        amount_paise: 1000,
+        kind: "edit"
+      })
+
+      :ok = Notes.close_edits(note.id, anu.id)
+
+      assert [%Entry{session_id: nil, details: details}] = updates(note.id)
+      assert details["body"] == %{"old" => "first", "new" => "typed"}
+      assert %{"from" => _, "to" => _} = details["session"]
     end
 
     test "a change to formatting only is logged as such", %{anu: anu, note: note} do
@@ -89,7 +160,6 @@ defmodule Notepad.NotesAutosaveTest do
 
       {:ok, n1} = Notes.autosave(anu, note.id, %{"content" => bold}, note.lock_version)
       assert n1.body == "first"
-      :ok = Notes.close_edits(note.id, anu.id)
 
       assert [%Entry{details: %{"format_only" => true} = details}] = updates(note.id)
       refute Map.has_key?(details, "body")
@@ -97,13 +167,15 @@ defmodule Notepad.NotesAutosaveTest do
 
     test "idle sessions are closed by the sweep, e.g. after a crash", %{anu: anu, note: note} do
       {:ok, _} = Notes.autosave(anu, note.id, %{"body" => "typed"}, note.lock_version)
+      assert [%Entry{details: %{"body" => %{"new" => "typed"}}}] = updates(note.id)
 
       assert Notes.close_idle_edits(DateTime.utc_now()) == 0
-      assert updates(note.id) == []
+      assert [_] = open_sessions(note.id)
 
       later = DateTime.add(DateTime.utc_now(), 121, :second)
       assert Notes.close_idle_edits(later) == 1
-      assert [%Entry{details: %{"body" => %{"new" => "typed"}}}] = updates(note.id)
+      assert open_sessions(note.id) == []
+      assert [_] = updates(note.id)
     end
 
     test "a stale editor gets a conflict naming who saved, and saves nothing",
@@ -168,7 +240,7 @@ defmodule Notepad.NotesAutosaveTest do
   end
 
   describe "pins and stars" do
-    test "are personal, and pinned then starred notes come first",
+    test "are personal; the list stays newest first unless asked for pinned first (FR-09)",
          %{admin: admin, anu: anu, note: note} do
       starred = note_fixture(anu, title: "Starred")
       note_fixture(anu, title: "Newest")
@@ -182,11 +254,20 @@ defmodule Notepad.NotesAutosaveTest do
       assert {:ok,
               %{
                 entries: [
+                  %{title: "Newest", pinned: false, starred: false},
+                  %{title: "Starred", starred: true},
+                  %{title: "Rent", pinned: true}
+                ]
+              }} = Notes.list_notes(anu)
+
+      assert {:ok,
+              %{
+                entries: [
                   %{title: "Rent", pinned: true},
                   %{title: "Starred", starred: true},
                   %{title: "Newest", pinned: false, starred: false}
                 ]
-              }} = Notes.list_notes(anu)
+              }} = Notes.list_notes(anu, %{"sort" => "pinned"})
 
       # The Admin sees the same notes, but not anu's pin or star.
       assert {:ok, %{entries: entries}} = Notes.list_notes(admin)

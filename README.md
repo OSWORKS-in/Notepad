@@ -62,15 +62,17 @@ It has light and dark themes from the same tokens.
 - **Autosave.** Changes are saved about 1.5 seconds after typing stops, and at once when
   leaving the note or the window. The bar shows Saving…, Saved, or Offline (retries on
   its own). A new note is saved once it has a title. If someone else saved the note in
-  the meantime, a banner offers their version or yours. The activity log gets **one entry
-  per edit session** (first value → last value), written when the user leaves the note or
-  after 2 minutes idle, and on the next start after a crash.
+  the meantime, a banner offers their version or yours. Each save writes its activity log
+  entry (old and new values) in the same transaction as the note (FR-12). The Activity
+  screen shows the saves of one edit session (from opening a note to leaving it, or 2
+  minutes idle) as **one row**: first value → last value, the session's times and how many
+  saves it took.
 - **Side panel.** Opened and closed with the panel button or Ctrl+. (kept per computer in
   the `np_panel` cookie). Tabs: Outline (headings, click to jump), Info (words,
   characters, paragraphs, read time, created and edited by), History (versions, preview,
-  restore) and Images. Pin and star are personal: your pinned notes sit at the top of
-  your list, your starred notes come next, then the rest, newest first. Below 1280px the
-  panel slides over the editor.
+  restore) and Images. Pin and star are personal. The list is newest first (FR-09); the
+  **Newest first / Pinned first** button above it puts your pinned notes on top, then your
+  starred ones (`?sort=pinned`). Below 1280px the panel slides over the editor.
 - **Sign-in.** Every password box has a show/hide eye. "Remember me" keeps only the
   username (signed cookie, one year); the 15-minute idle sign-out still applies.
 - **Keyboard.** Ctrl+K or `/` search, Ctrl+N new note, Ctrl+. side panel, Esc close the

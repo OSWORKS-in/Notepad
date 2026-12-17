@@ -8,18 +8,20 @@ defmodule Notepad.Notes do
   is written to the activity log.
 
   Every change is saved in one transaction together with its activity log
-  entry (FR-12).
+  entry (FR-12): both are saved or neither is. That includes each autosave.
 
   ## Autosave and edit sessions
 
-  The editor saves as the user types (`autosave/4`). Logging every pause in
-  typing would bury the activity log, so the changes one user makes to one note
+  The editor saves as the user types (`autosave/4`). Each save writes a
+  `note_update` entry with the old and new values of what that save changed,
+  in the same transaction as the note. The saves one user makes to one note
   between opening it and leaving it form an *edit session*: an open
-  `Notepad.Notes.Version` row that autosave keeps up to date. When the session
-  ends (`close_edits/2`, or `close_idle_edits/1` after two minutes without
-  typing, or at the next start after a crash) it is closed and **one**
-  `note_update` entry is written with the values from before the session and
-  after it. The closed rows are the note's version history.
+  `Notepad.Notes.Version` row that autosave keeps up to date, and whose id
+  each entry carries as `session_id`, so the activity screen can show a
+  session as one row. When the session ends (`close_edits/2`, or
+  `close_idle_edits/1` after two minutes without typing, or at the next start
+  after a crash) the row is closed and becomes part of the note's version
+  history.
 
   Pins and stars (`toggle_pin/2`, `toggle_star/2`) are each user's own and are
   not logged. Images (`add_asset/3`) are kept in the database.
@@ -46,9 +48,11 @@ defmodule Notepad.Notes do
         }
 
   @doc """
-  Lists notes, newest first (FR-09): the ones the actor pinned on top, then
-  the ones they starred, then the rest. An Admin sees every note; a User sees
-  only their own. `params` may hold `"q"` (search text, FR-10) and `"page"`.
+  Lists notes, newest first (FR-09). An Admin sees every note; a User sees
+  only their own. `params` may hold `"q"` (search text, FR-10), `"page"` and
+  `"sort"`: `"pinned"` puts the notes the actor pinned on top, then the ones
+  they starred, then the rest, each group newest first. Any other value, or
+  none, is plain newest first.
 
   Returns the page of notes, the total of the amounts on this page and the
   total of the amounts of all matching notes.
@@ -64,13 +68,7 @@ defmodule Notepad.Notes do
           join: o in assoc(n, :owner),
           left_join: m in Mark,
           on: m.note_id == n.id and m.user_id == ^actor.id,
-          order_by: [
-            asc: is_nil(m.pinned_at),
-            desc: m.pinned_at,
-            asc: is_nil(m.starred_at),
-            desc: n.updated_at,
-            desc: n.id
-          ],
+          order_by: ^order(params["sort"]),
           select_merge: %{
             pinned: type(fragment("? IS NOT NULL", m.pinned_at), :boolean),
             starred: type(fragment("? IS NOT NULL", m.starred_at), :boolean)
@@ -93,6 +91,17 @@ defmodule Notepad.Notes do
       {:ok, Map.merge(page, %{page_total_paise: page_total, total_paise: total})}
     end
   end
+
+  # The list's order, on the bindings [note, owner, mark] of list_notes/3.
+  defp order("pinned") do
+    [
+      asc: dynamic([_n, _o, m], is_nil(m.pinned_at)),
+      desc: dynamic([_n, _o, m], m.pinned_at),
+      asc: dynamic([_n, _o, m], is_nil(m.starred_at))
+    ] ++ order(nil)
+  end
+
+  defp order(_), do: [desc: dynamic([n], n.updated_at), desc: dynamic([n], n.id)]
 
   @doc "How many notes each user owns, as `%{owner_id => count}`. Admins only."
   @spec count_by_owner(Notepad.Accounts.User.t()) :: {:ok, map()} | {:error, :forbidden}
@@ -264,8 +273,8 @@ defmodule Notepad.Notes do
 
   @doc """
   Saves what the user has typed so far (the editor calls this a moment after
-  typing stops). The change goes into the actor's open edit session on this
-  note; the activity log entry is written when the session is closed.
+  typing stops). The note, the actor's open edit session on it and a
+  `note_update` log entry for this save are written in one transaction.
 
   `lock_version` is the version of the note the editor started from. If
   someone else saved the note since then, nothing is saved and
@@ -299,6 +308,9 @@ defmodule Notepad.Notes do
           |> Multi.run(:version, fn repo, %{note: updated} ->
             save_session(repo, actor, note, updated)
           end)
+          |> Audit.log_multi(:log, actor, "note_update", fn %{note: updated, version: version} ->
+            [note_id: note.id, session_id: version.id, details: save_details(note, updated)]
+          end)
           |> Repo.transaction()
           |> case do
             {:ok, %{note: updated}} ->
@@ -311,6 +323,19 @@ defmodule Notepad.Notes do
           end
       end
     end
+  end
+
+  # The log entry of one autosave: old and new value of each field this save
+  # changed, or "format_only" when only the formatting did.
+  defp save_details(before, updated) do
+    changed = Enum.filter(@logged_fields, &(Map.get(before, &1) != Map.get(updated, &1)))
+
+    changed
+    |> Map.new(fn field ->
+      {to_string(field), %{"old" => Map.get(before, field), "new" => Map.get(updated, field)}}
+    end)
+    |> Map.put("title_now", updated.title)
+    |> then(&if(changed == [], do: Map.put(&1, "format_only", true), else: &1))
   end
 
   defp check_lock(_note, nil), do: :ok
@@ -366,8 +391,8 @@ defmodule Notepad.Notes do
   end
 
   @doc """
-  Ends the user's edit session on a note (they left it), writing its one
-  activity log entry. Does nothing if there is no open session.
+  Ends the user's edit session on a note (they left it). Its saves are
+  already logged. Does nothing if there is no open session.
   """
   @spec close_edits(term(), integer()) :: :ok
   def close_edits(note_id, user_id) do
@@ -400,7 +425,9 @@ defmodule Notepad.Notes do
   end
 
   # Closing is done with a conditional update, so two processes closing the
-  # same session (the sweeper and the editor) write only one log entry.
+  # same session (the sweeper and the editor) close it only once. Each save
+  # was logged when it was made; only a session opened by an older version of
+  # the app, which logged at the end instead, has its entry written here.
   defp close_version(%Version{} = version) do
     base = version.base || %{}
     changed = Enum.filter(@logged_fields, &(base[to_string(&1)] != Map.get(version, &1)))
@@ -420,9 +447,13 @@ defmodule Notepad.Notes do
           :already_closed
 
         changed == [] and not format_only ->
-          # Typed and then put everything back: nothing to keep or log.
+          # Typed and then put everything back: no version to keep. The
+          # saves stay in the log.
           Repo.delete_all(from v in Version, where: v.id == ^version.id)
           :unchanged
+
+        saves_logged?(version) ->
+          :closed
 
         true ->
           details =
@@ -453,6 +484,11 @@ defmodule Notepad.Notes do
       {:ok, result} -> result
       {:error, _} -> :error
     end
+  end
+
+  # Whether the session's saves were logged as they were made.
+  defp saves_logged?(version) do
+    Repo.exists?(from e in Notepad.Audit.Entry, where: e.session_id == ^version.id)
   end
 
   @doc "A note's version history, newest first."

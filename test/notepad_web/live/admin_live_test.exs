@@ -133,7 +133,7 @@ defmodule NotepadWeb.AdminLiveTest do
       refute has_element?(view, "#filter_from.input-empty")
     end
 
-    test "shows an autosave session as one entry with its times", %{conn: conn} do
+    test "shows an autosave session's saves as one row with its times", %{conn: conn} do
       user = user_fixture()
       note = note_fixture(user, title: "Rent", body: "first")
 
@@ -141,12 +141,20 @@ defmodule NotepadWeb.AdminLiveTest do
         Notepad.Notes.autosave(user, note.id, %{"title" => "Rent Dec"}, note.lock_version)
 
       {:ok, _} = Notepad.Notes.autosave(user, note.id, %{"title" => "Rent Jan"}, n.lock_version)
-      :ok = Notepad.Notes.close_edits(note.id, user.id)
 
+      # Each save is already logged (FR-12), while the session is still open.
       {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
       assert has_element?(view, "#entries .log-session", "Edit")
+      assert has_element?(view, "#entries .log-saves", "2 saves")
       assert has_element?(view, "#entries", "Rent Jan")
       refute has_element?(view, "#entries", "Rent Dec")
+      assert has_element?(view, "#entry-count", "1 entry")
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#entries > tr:not(#entries-empty)")
+             |> Enum.count() == 1
     end
 
     test "shows old and new values of an edit", %{conn: conn} do

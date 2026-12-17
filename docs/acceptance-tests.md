@@ -65,8 +65,9 @@ must be run again on 0.2.0 before sign-off:
 | --- | --- |
 | AT-01, AT-15 | New package `notepad-poc_0.2.0_amd64.deb`. Installing it over 0.1.0 upgrades in place; the new tables are added on the first start and existing notes are kept. |
 | AT-04 | The forged request is now an `autosave` event naming another note id and owner (`notes_live_test.exs`). It changes only the user's own note; the body is always rebuilt from the content on the server. |
-| AT-06 | Edits are saved as you type. Activity shows **one entry per edit session** (first value → last value, with the session's start and end time), written when the user leaves the note, after 2 minutes idle, or on the next start after a crash. |
-| AT-10 | Killing the app while a session is open: the session is closed and logged on the next start. |
+| AT-03, AT-13 | The list is newest first (FR-09). A *Pinned first* sort is offered beside the note count; it is off unless the user picks it. |
+| AT-06 | Edits are saved as you type. Each save writes a `note_update` entry with old and new values in the same transaction as the note (FR-12). Activity shows the saves of one edit session as **one row** (first value → last value, the session's start and end time, and the number of saves); paging counts that row once. |
+| AT-10 | Killing the app while typing: every save that was committed has its log entry; the open session is closed on the next start. Count `note_update` entries against saves as for `note_create`. |
 | AT-11 | Backups now also hold versions, pins and stars, and images. Backups made by 0.1.0 still restore. |
 | AT-14 | Run the full suite on PostgreSQL again. |
 
