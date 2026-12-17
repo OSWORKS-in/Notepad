@@ -27,7 +27,11 @@ case System.get_env("NOTEPAD_DB", "sqlite") do
 end
 
 config :notepad, :data_dir, Path.expand("../tmp/test/data", __DIR__)
-config :notepad, auto_backup_enabled: false, snapshot_isolation: false
+
+config :notepad,
+  auto_backup_enabled: false,
+  edit_sweeper_enabled: false,
+  snapshot_isolation: false
 
 # Fast password hashing in tests only.
 config :bcrypt_elixir, :log_rounds, 4

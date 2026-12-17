@@ -7,6 +7,20 @@ defmodule NotepadWeb.AccountLiveTest do
 
   setup :signed_in_user
 
+  test "shows the profile, security, sign-ins, appearance and about sections", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/account")
+
+    for id <- ~w(account-header password-panel sign-ins appearance about) do
+      assert has_element?(view, "##{id}")
+    end
+
+    assert has_element?(view, "#about-terms[href='/terms']")
+    assert has_element?(view, "#about-privacy[href='/privacy']")
+    # All three password boxes can be shown.
+    assert has_element?(view, "#password-form [data-reveal]")
+    assert view |> render() |> then(&Regex.scan(~r/data-reveal/, &1)) |> length() == 3
+  end
+
   test "changes the password with the current one", %{conn: conn, user: user} do
     {:ok, view, _html} = live(conn, ~p"/account")
 

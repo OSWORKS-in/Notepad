@@ -17,6 +17,7 @@ defmodule Notepad.Application do
       {Phoenix.PubSub, name: Notepad.PubSub},
       {Task.Supervisor, name: Notepad.TaskSupervisor},
       Notepad.Backup.Daily,
+      Notepad.Notes.EditSweeper,
       # Talks to the Tauri shell when started from it; does nothing otherwise.
       {ElixirKit.PubSub,
        connect: System.get_env("ELIXIRKIT_PUBSUB") || :ignore, on_exit: fn -> System.stop() end},

@@ -8,7 +8,10 @@ defmodule NotepadWeb.SessionControllerTest do
     test "everything leads to setup until the first Admin exists", %{conn: conn} do
       assert redirected_to(get(conn, ~p"/")) == ~p"/setup"
       assert redirected_to(get(conn, ~p"/login")) == ~p"/setup"
-      assert html_response(get(conn, ~p"/setup"), 200) =~ ~s(id="setup-form")
+      body = html_response(get(conn, ~p"/setup"), 200)
+      assert body =~ ~s(id="setup-form")
+      # Both password boxes can be shown.
+      assert length(Regex.scan(~r/data-reveal/, body)) == 2
     end
 
     test "setup creates the Admin and signs them in", %{conn: conn} do
@@ -91,6 +94,52 @@ defmodule NotepadWeb.SessionControllerTest do
         post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
 
       assert html_response(conn, 422) =~ "locked for 5 minutes"
+    end
+
+    test "every password box has a show-password button", %{conn: conn} do
+      body = html_response(get(conn, ~p"/login"), 200)
+      assert body =~ ~r/id="session_password".*?data-reveal/s
+    end
+
+    test "Remember me keeps only the username for next time", %{conn: conn} do
+      conn =
+        post(conn, ~p"/login", %{
+          "session" => %{
+            "username" => "lakshmi",
+            "password" => valid_password(),
+            "remember_me" => "true"
+          }
+        })
+
+      assert %{value: value, http_only: true} = conn.resp_cookies["np_remember"]
+      refute value =~ "lakshmi"
+
+      # Signed out, the sign-in page starts with the username filled in.
+      next = conn |> recycle() |> delete(~p"/logout") |> recycle() |> get(~p"/login")
+      body = html_response(next, 200)
+      assert body =~ ~s(value="lakshmi")
+      assert body =~ ~r/id="session_remember_me"[^>]*checked/
+
+      # Signing in without it forgets the username.
+      conn =
+        build_conn()
+        |> put_req_cookie("np_remember", value)
+        |> post(~p"/login", %{
+          "session" => %{
+            "username" => "lakshmi",
+            "password" => valid_password(),
+            "remember_me" => "false"
+          }
+        })
+
+      assert %{max_age: 0} = conn.resp_cookies["np_remember"]
+    end
+
+    test "a wrong password leaves the remembered username alone", %{conn: conn} do
+      conn =
+        post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
+
+      refute Map.has_key?(conn.resp_cookies, "np_remember")
     end
 
     test "a signed-in user is sent past the login page", %{conn: conn, user: user} do
