@@ -1526,6 +1526,31 @@
     font-size: 12px;
   }
 
+  .list-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    margin-right: -6px;
+    padding: 0 6px;
+    border-radius: var(--ta-radius-sm);
+    color: var(--color-ink-3);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color var(--ta-dur-fast) ease,
+      color var(--ta-dur-fast) ease;
+  }
+
+  .list-sort:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  .list-sort[data-sort="pinned"] {
+    color: var(--color-brand);
+  }
+
   .note-list {
     flex: 1;
     min-height: 0;

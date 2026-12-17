@@ -4,15 +4,15 @@ defmodule NotepadWeb.NotesLive do
   and its side panel.
 
   The list has search (FR-10), paging, the totals of the amounts and CSV
-  export (FR-18). Notes the user pinned come first, then the ones they
-  starred, then the rest, newest first. An Admin sees every note; a User
-  sees their own. Which notes are shown, and who may open, change or delete one, is
+  export (FR-18). It is newest first; the sort button can put the notes the
+  user pinned on top, then the ones they starred. An Admin sees every note;
+  a User sees their own. Which notes are shown, and who may open, change or delete one, is
   decided by `Notepad.Notes`, not here (FR-07, FR-08).
 
   The open note saves itself: the `RichEditor` hook sends `"autosave"` a
-  moment after typing stops and before the user leaves the note. Each visit
-  to a note is one edit session, logged once when the user leaves it
-  (`Notepad.Notes.close_edits/2`).
+  moment after typing stops and before the user leaves the note. Each save is
+  logged with the note (FR-12); each visit to a note is one edit session,
+  closed when the user leaves it (`Notepad.Notes.close_edits/2`).
 
   The address holds the whole state, so Back, Forward and reloading work:
 
@@ -20,7 +20,8 @@ defmodule NotepadWeb.NotesLive do
     * `/notes/new` – the list and a new note
     * `/notes/:id` – the list and that note
 
-  each with `?q=` (the search) and `?page=`. The editor is
+  each with `?q=` (the search), `?sort=pinned` (pinned notes first) and
+  `?page=`. The editor is
   drawn by `NotepadWeb.NotesLive.Editor`, the side panel by
   `NotepadWeb.NotesLive.Panel`.
   """
@@ -57,7 +58,7 @@ defmodule NotepadWeb.NotesLive do
           id="new-note"
           variant="primary"
           icon="hero-plus"
-          patch={new_path(@q, @page.page)}
+          patch={new_path(@q, @sort, @page.page)}
           title="New note (Ctrl+N)"
         >
           New note
@@ -108,6 +109,20 @@ defmodule NotepadWeb.NotesLive do
               <% end %>
               <span :if={@q != ""}>found</span>
             </span>
+            <.link
+              id="sort-toggle"
+              patch={self_path(@note_key, @q, other_sort(@sort), 1)}
+              class="list-sort"
+              data-sort={@sort}
+              title={
+                if @sort == "pinned",
+                  do: "Sort newest first",
+                  else: "Put pinned, then starred notes first"
+              }
+            >
+              <.icon name="hero-arrows-up-down-micro" class="size-3" />
+              {if @sort == "pinned", do: "Pinned first", else: "Newest first"}
+            </.link>
           </div>
 
           <div id="notes" class="note-list" phx-update="stream">
@@ -119,7 +134,7 @@ defmodule NotepadWeb.NotesLive do
             <.link
               :for={{dom_id, note} <- @streams.notes}
               id={dom_id}
-              patch={note_path(note.id, @q, @page.page)}
+              patch={note_path(note.id, @q, @sort, @page.page)}
               class="note-row"
               aria-current={note.id == @selected_id && "true"}
             >
@@ -166,7 +181,7 @@ defmodule NotepadWeb.NotesLive do
               :if={@page.total_pages > 1}
               page={@page.page}
               total_pages={@page.total_pages}
-              path={&self_path(@note_key, @q, &1)}
+              path={&self_path(@note_key, @q, @sort, &1)}
             >
               <span class="text-[12px] text-ink-3">
                 {first_row(@page)}–{last_row(@page)} of {group(@page.total_count)}
@@ -177,7 +192,7 @@ defmodule NotepadWeb.NotesLive do
 
         <.link
           :if={@note_key}
-          patch={list_path(@q, @page.page)}
+          patch={list_path(@q, @sort, @page.page)}
           class="scrim editor-scrim"
           aria-label="Close the note"
           tabindex="-1"
@@ -189,7 +204,7 @@ defmodule NotepadWeb.NotesLive do
               <Editor.pane
                 note={@note}
                 editor_key={@editor_key}
-                close_path={list_path(@q, @page.page)}
+                close_path={list_path(@q, @sort, @page.page)}
                 confirm_delete={@confirm_delete}
                 conflict={@conflict}
                 title_error={@title_error}
@@ -215,7 +230,7 @@ defmodule NotepadWeb.NotesLive do
               assets={@streams.assets}
             />
           <% else %>
-            <Editor.empty new_path={new_path(@q, @page.page)} />
+            <Editor.empty new_path={new_path(@q, @sort, @page.page)} />
           <% end %>
         </section>
       </div>
@@ -350,9 +365,10 @@ defmodule NotepadWeb.NotesLive do
   def handle_params(params, _uri, socket) do
     q = params |> Map.get("q", "") |> to_string() |> String.slice(0, 200)
     page = parse_page(params["page"])
-    socket = assign(socket, q: q, search_form: to_form(%{"q" => q}))
+    sort = if params["sort"] == "pinned", do: "pinned", else: "newest"
+    socket = assign(socket, q: q, sort: sort, search_form: to_form(%{"q" => q}))
 
-    with {:ok, socket} <- maybe_load_list(socket, {q, page}),
+    with {:ok, socket} <- maybe_load_list(socket, {q, sort, page}),
          {:ok, socket} <- open(socket, socket.assigns.live_action, params) do
       {:noreply, socket}
     else
@@ -365,7 +381,7 @@ defmodule NotepadWeb.NotesLive do
          socket
          |> put_flash(:error, refusal(reason))
          |> close_note()
-         |> push_navigate(to: list_path(q, page))}
+         |> push_navigate(to: list_path(q, sort, page))}
     end
   end
 
@@ -378,18 +394,18 @@ defmodule NotepadWeb.NotesLive do
   # ── The list ──────────────────────────────────────────────────────────
 
   defp maybe_load_list(%{assigns: %{list_key: key}} = socket, key), do: {:ok, socket}
-  defp maybe_load_list(socket, {q, page}), do: load_list(socket, q, page)
+  defp maybe_load_list(socket, {q, sort, page}), do: load_list(socket, q, sort, page)
 
-  # Loads one page of the list. Called when the search or page
+  # Loads one page of the list. Called when the search, sort or page
   # changes, and after a save that moves the note or changes the totals.
-  defp load_list(socket, q, page) do
+  defp load_list(socket, q, sort, page) do
     user = socket.assigns.current_user
 
-    case Notes.list_notes(user, %{"q" => q, "page" => page}) do
+    case Notes.list_notes(user, %{"q" => q, "sort" => sort, "page" => page}) do
       {:ok, result} ->
         {:ok,
          socket
-         |> assign(:list_key, {q, page})
+         |> assign(:list_key, {q, sort, page})
          |> assign(:page, Map.delete(result, :entries))
          |> assign(:rows, Enum.map(result.entries, &{&1.id, &1.pinned, &1.starred}))
          |> assign(:note_total, note_total(socket, q, result))
@@ -401,9 +417,9 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp reload_list(socket) do
-    {q, page} = socket.assigns.list_key || {socket.assigns.q, 1}
+    {q, sort, page} = socket.assigns.list_key || {socket.assigns.q, socket.assigns.sort, 1}
 
-    case load_list(assign(socket, :note_total, nil), q, page) do
+    case load_list(assign(socket, :note_total, nil), q, sort, page) do
       {:ok, socket} -> socket
       {:error, _} -> socket
     end
@@ -421,9 +437,9 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  # After a save the note moves to the top of its group: pinned notes, then
-  # starred ones, then the rest. If it is already there, only its row is
-  # drawn again.
+  # After a save the note moves to the top of the list, or with pinned notes
+  # first to the top of its group: pinned notes, then starred ones, then the
+  # rest. If it is already there, only its row is drawn again.
   defp refresh_row(socket, note, totals_changed?) do
     rows = socket.assigns.rows
     pinned = Enum.count(rows, fn {_, pinned?, _} -> pinned? end)
@@ -431,6 +447,7 @@ defmodule NotepadWeb.NotesLive do
 
     expected =
       cond do
+        socket.assigns.sort != "pinned" -> 0
         note.pinned -> 0
         note.starred -> pinned
         true -> pinned + starred
@@ -489,8 +506,8 @@ defmodule NotepadWeb.NotesLive do
     |> select(nil)
   end
 
-  # Leaving a note ends the user's edit session on it: its one activity log
-  # entry is written now.
+  # Leaving a note ends the user's edit session on it. Its saves are already
+  # in the activity log.
   defp end_session(%{assigns: %{note: %Note{id: id}, current_user: user}} = socket)
        when not is_nil(id) do
     Notes.close_edits(id, user.id)
@@ -674,7 +691,7 @@ defmodule NotepadWeb.NotesLive do
 
     {:noreply,
      push_patch(socket,
-       to: self_path(socket.assigns.note_key, q, 1),
+       to: self_path(socket.assigns.note_key, q, socket.assigns.sort, 1),
        replace: true
      )}
   end
@@ -721,7 +738,7 @@ defmodule NotepadWeb.NotesLive do
         |> reload_list()
         |> load_tab()
         |> push_patch(
-          to: note_path(note.id, socket.assigns.q, socket.assigns.page.page),
+          to: note_path(note.id, socket.assigns.q, socket.assigns.sort, socket.assigns.page.page),
           replace: true
         )
 
@@ -867,7 +884,7 @@ defmodule NotepadWeb.NotesLive do
         note = Map.put(note, field, on?)
         socket = assign(socket, :note, note)
 
-        # Pinned and starred notes come first, so either moves the note.
+        # The row shows the mark; with pinned notes first it also moves.
         {:noreply, reload_list(socket)}
 
       {:error, reason} ->
@@ -990,40 +1007,47 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  defp query(q, page) do
-    Enum.filter([q != "" && {"q", q}, page > 1 && {"page", page}], & &1)
+  defp query(q, sort, page) do
+    Enum.filter(
+      [q != "" && {"q", q}, sort == "pinned" && {"sort", sort}, page > 1 && {"page", page}],
+      & &1
+    )
   end
 
   defp current_list_path(socket) do
     page = if socket.assigns[:page], do: socket.assigns.page.page, else: 1
-    list_path(socket.assigns.q, page)
+    list_path(socket.assigns.q, socket.assigns.sort, page)
   end
 
-  defp list_path(q, page) do
-    case query(q, page) do
+  defp list_path(q, sort, page) do
+    case query(q, sort, page) do
       [] -> ~p"/"
       query -> ~p"/?#{query}"
     end
   end
 
-  defp new_path(q, page) do
-    case query(q, page) do
+  defp new_path(q, sort, page) do
+    case query(q, sort, page) do
       [] -> ~p"/notes/new"
       query -> ~p"/notes/new?#{query}"
     end
   end
 
-  defp note_path(id, q, page) do
-    case query(q, page) do
+  defp note_path(id, q, sort, page) do
+    case query(q, sort, page) do
       [] -> ~p"/notes/#{id}"
       query -> ~p"/notes/#{id}?#{query}"
     end
   end
 
-  # The current screen with another search or page: the open note stays open.
-  defp self_path("new", q, page), do: new_path(q, page)
-  defp self_path(nil, q, page), do: list_path(q, page)
-  defp self_path(id, q, page), do: note_path(id, q, page)
+  # The current screen with another search, sort or page: the open note
+  # stays open.
+  defp self_path("new", q, sort, page), do: new_path(q, sort, page)
+  defp self_path(nil, q, sort, page), do: list_path(q, sort, page)
+  defp self_path(id, q, sort, page), do: note_path(id, q, sort, page)
+
+  defp other_sort("pinned"), do: "newest"
+  defp other_sort(_), do: "pinned"
 
   defp first_row(%{total_count: 0}), do: 0
   defp first_row(page), do: (page.page - 1) * page.per_page + 1
