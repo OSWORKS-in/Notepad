@@ -90,6 +90,7 @@ export default {
     this.syncToolbar()
     this.updateImageButton()
 
+    this.buildTableBar()
     this.bindToolbar()
     this.bindContent()
     this.bindFields()
@@ -128,6 +129,7 @@ export default {
     this.closeMenus()
     this.closeSlash()
     this.closeLeaveDialog()
+    if (this.tableBar) this.tableBar.remove()
     this.waiters.forEach(w => w(false))
   },
 
@@ -220,8 +222,12 @@ export default {
         this.lastRange = range.cloneRange()
         this.syncToolbar()
         this.markHint()
+        if (this.picked && !this.pickedAt(range)) this.unpickTable()
       }
+      this.placeTableBar()
     })
+    this.listen(window, "resize", () => this.placeTableBar())
+    this.listen(document, "scroll", () => this.placeTableBar(), true)
 
     // Leaving the editor (title, text and toolbar) saves at once.
     this.listen(this.el, "focusout", e => {
@@ -1015,6 +1021,183 @@ export default {
     this.caretInto(next)
   },
 
+  // ── Removing tables ────────────────────────────────────────────────────
+
+  // Backspace and Delete next to or around a table. Returns true when handled.
+  tableKey(e) {
+    const back = e.key === "Backspace"
+
+    // Second press on a picked table removes it.
+    if (this.picked) {
+      e.preventDefault()
+      const table = this.picked
+      this.unpickTable()
+      this.dropTable(table)
+      return true
+    }
+
+    const range = this.currentRange()
+    if (!range) return false
+
+    // A selection that covers whole tables: remove them with the rest.
+    if (!range.collapsed) {
+      const whole = [...this.content.querySelectorAll("table")].filter(t => this.covers(range, t))
+      if (!whole.length) return false
+      e.preventDefault()
+      this.endBurst()
+      this.pushUndo()
+      range.deleteContents()
+      for (const t of whole) if (t.isConnected) t.remove()
+      this.content.querySelectorAll("table").forEach(t => { if (!t.querySelector("td, th")) t.remove() })
+      range.collapse(true)
+      this.select(range)
+      this.ensureParagraph()
+      this.ensureLineBreak()
+      this.changed()
+      this.syncToolbar()
+      this.placeTableBar()
+      return true
+    }
+
+    // Backspace at the start of an empty table's first cell removes it.
+    const cell = this.closestIn("td, th")
+    if (cell) {
+      const table = cell.closest("table")
+      const first = table.querySelector("th, td")
+      if (back && cell === first && this.caretAtStart(cell) && table.textContent.trim() === "" &&
+          !table.querySelector("img")) {
+        e.preventDefault()
+        this.dropTable(table)
+        return true
+      }
+      return false
+    }
+
+    // Next to a table: the first press picks it, the second removes it.
+    const block = this.topBlock()
+    if (!block) return false
+    const table = back ? block.previousElementSibling : block.nextElementSibling
+    if (!table || table.tagName !== "TABLE") return false
+    if (back ? !this.caretAtStart(block) : !this.caretAtEnd(block)) return false
+    e.preventDefault()
+    this.pickTable(table, block)
+    return true
+  },
+
+  covers(range, node) {
+    const r = document.createRange()
+    r.selectNode(node)
+    return range.compareBoundaryPoints(Range.START_TO_START, r) <= 0 &&
+      range.compareBoundaryPoints(Range.END_TO_END, r) >= 0
+  },
+
+  pickTable(table, from) {
+    this.unpickTable()
+    table.classList.add("rt-table-picked")
+    this.picked = table
+    this.pickedFrom = from
+    this.setStatus("warn", "Press again to delete the table")
+  },
+
+  unpickTable() {
+    const table = this.picked
+    this.picked = null
+    this.pickedFrom = null
+    if (!table) return
+    table.classList.remove("rt-table-picked")
+    if (!table.getAttribute("class")) table.removeAttribute("class")
+    if (!this.isDirty() && !this.inFlight) this.showIdle()
+    else if (!this.inFlight) this.changed()
+  },
+
+  // The pick lasts while the caret stays in the line it was made from.
+  pickedAt(range) {
+    return this.pickedFrom && this.pickedFrom.isConnected && this.pickedFrom.contains(range.startContainer)
+  },
+
+  dropTable(table) {
+    this.focusContent()
+    this.endBurst()
+    this.pushUndo()
+    this.removeTable(table)
+    this.ensureParagraph()
+    this.changed()
+    this.syncToolbar()
+    this.placeTableBar()
+  },
+
+  // A small bar on the table the caret is in: add or remove rows and
+  // columns, or delete the table. It lives on <body>, outside LiveView.
+  buildTableBar() {
+    const bar = document.createElement("div")
+    bar.className = "rt-tablebar"
+    bar.setAttribute("role", "toolbar")
+    bar.setAttribute("aria-label", "Table")
+    bar.hidden = true
+    const items = [
+      ["rowBelow", "hero-plus-mini", "Row", "Add a row below"],
+      ["colRight", "hero-plus-mini", "Column", "Add a column to the right"],
+      ["deleteRow", "hero-minus-mini", "Row", "Delete this row"],
+      ["deleteCol", "hero-minus-mini", "Column", "Delete this column"],
+      ["deleteTable", "hero-trash-mini", "Delete table", "Delete the whole table"],
+    ]
+    for (const [cmd, icon, label, title] of items) {
+      if (cmd === "deleteRow" || cmd === "deleteTable") {
+        const sep = document.createElement("span")
+        sep.className = "rt-tablebar-sep"
+        bar.appendChild(sep)
+      }
+      const b = document.createElement("button")
+      b.type = "button"
+      b.className = cmd === "deleteTable" ? "rt-tablebar-btn rt-tablebar-danger" : "rt-tablebar-btn"
+      b.dataset.tableCmd = cmd
+      b.id = `rt-tablebar-${cmd}`
+      b.title = title
+      b.setAttribute("aria-label", title)
+      const i = document.createElement("span")
+      i.className = `${icon} size-4`
+      i.setAttribute("aria-hidden", "true")
+      b.append(i, document.createTextNode(label))
+      bar.appendChild(b)
+    }
+    bar.addEventListener("mousedown", e => e.preventDefault())
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("[data-table-cmd]")
+      if (!b) return
+      this.run(b.dataset.tableCmd)
+      this.placeTableBar()
+    })
+    document.body.appendChild(bar)
+    this.tableBar = bar
+  },
+
+  placeTableBar() {
+    const bar = this.tableBar
+    if (!bar) return
+    const range = this.currentRange()
+    const cell = range && this.closestIn("td, th")
+    const table = cell && cell.closest("table")
+    // A toolbar menu open over the text would sit under the bar.
+    if (!table || this.menu || !document.contains(this.content)) {
+      bar.hidden = true
+      return
+    }
+    bar.hidden = false
+    const box = table.getBoundingClientRect()
+    const own = bar.getBoundingClientRect()
+    const scroller = this.content.closest(".editor-scroll") || document.documentElement
+    const view = scroller.getBoundingClientRect()
+    let top = box.top - own.height - 6
+    if (top < view.top + 4) top = box.bottom + 6
+    if (box.bottom < view.top || box.top > view.bottom) {
+      bar.hidden = true
+      return
+    }
+    const left = Math.max(8, Math.min(box.right - own.width, window.innerWidth - own.width - 8))
+    bar.style.top = `${top}px`
+    bar.style.left = `${left}px`
+  },
+
   insertRule() {
     const hr = document.createElement("hr")
     this.caretInto(this.placeBlock(hr))
@@ -1074,6 +1257,12 @@ export default {
   onKeydown(e) {
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
+
+    if ((e.key === "Backspace" || e.key === "Delete") && !mod && !e.altKey) {
+      if (this.tableKey(e)) return
+    } else if (this.picked && !["Shift", "Control", "Alt", "Meta"].includes(e.key)) {
+      this.unpickTable()
+    }
 
     if (this.slashState && this.slashKey(e)) return
 
@@ -1401,6 +1590,7 @@ export default {
     menu.hidden = false
     button.setAttribute("aria-expanded", "true")
     this.menu = menu
+    this.placeTableBar()
     // Keep the menu inside the window.
     menu.style.left = ""
     menu.style.right = ""
@@ -1417,7 +1607,9 @@ export default {
     if (!this.toolbar) return
     for (const menu of this.toolbar.querySelectorAll("[data-rt-menu]")) menu.hidden = true
     for (const b of this.toolbar.querySelectorAll("[data-menu]")) b.setAttribute("aria-expanded", "false")
+    const was = this.menu
     this.menu = null
+    if (was) this.placeTableBar()
   },
 
   syncToolbar() {
@@ -1528,7 +1720,8 @@ export default {
       if (el.getAttribute("style") === "") el.removeAttribute("style")
     }
     for (const el of this.content.querySelectorAll("[class]")) {
-      if (!el.classList.contains("rt-hint") && !el.classList.contains("rt-flash")) el.removeAttribute("class")
+      if (!el.classList.contains("rt-hint") && !el.classList.contains("rt-flash") &&
+          !el.classList.contains("rt-table-picked")) el.removeAttribute("class")
     }
   },
 

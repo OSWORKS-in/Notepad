@@ -125,12 +125,12 @@ defmodule NotepadWeb.NotesLive do
             >
               <span class="note-row-title">
                 <span :if={note.pinned} class="note-row-mark" title="Pinned">
-                  <.icon name="hero-map-pin-solid" class="note-row-pin" />
+                  <.icon name="hero-map-pin-solid" class="note-row-pin size-3" />
                   <span class="sr-only">Pinned:</span>
                 </span>
                 <span class="truncate">{note.title}</span>
                 <span :if={note.starred} class="note-row-mark" title="Starred">
-                  <.icon name="hero-star-solid" class="note-row-star" />
+                  <.icon name="hero-star-solid" class="note-row-star size-3" />
                   <span class="sr-only">(starred)</span>
                 </span>
               </span>

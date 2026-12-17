@@ -767,6 +767,77 @@
 
   /* ── The "/" menu ───────────────────────────────────────────────────── */
 
+  /* The bar on the table the caret is in (built by the editor hook). */
+  .rt-tablebar {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--ta-shadow-pop);
+    animation: fade-in var(--ta-dur-fast) ease-out;
+  }
+
+  .rt-tablebar[hidden] {
+    display: none;
+  }
+
+  .rt-tablebar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 26px;
+    padding: 0 8px 0 6px;
+    border: 0;
+    border-radius: var(--ta-radius-sm);
+    background: transparent;
+    color: var(--color-ink-2);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--ta-dur-fast) ease,
+      color var(--ta-dur-fast) ease;
+  }
+
+  .rt-tablebar-btn:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  .rt-tablebar-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--ta-ring);
+  }
+
+  .rt-tablebar-danger {
+    color: var(--color-neg);
+  }
+
+  .rt-tablebar-danger:hover {
+    background: var(--color-tag-red-bg);
+    color: var(--color-neg);
+  }
+
+  .rt-tablebar-sep {
+    width: 1px;
+    height: 16px;
+    margin: 0 3px;
+    background: var(--color-line);
+  }
+
+  /* A table picked by Backspace or Delete: the next press removes it. */
+  .rt-content table.rt-table-picked {
+    outline: 2px solid var(--color-neg);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
   .rt-slash {
     position: fixed;
     z-index: 70;
@@ -1014,54 +1085,10 @@
     font-size: 12.5px;
   }
 
-  .panel-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
+  /* Info: plain label / value rows, no cards. */
 
-  .panel-stat {
-    padding: 10px 12px;
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-surface);
-  }
-
-  .panel-stat-value {
-    color: var(--color-ink);
-    font-size: 18px;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-  }
-
-  .panel-stat-label {
-    color: var(--color-ink-3);
-    font-size: 11.5px;
-  }
-
-  .panel-facts {
-    display: flex;
-    flex-direction: column;
-    margin-top: 16px;
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-surface);
-  }
-
-  .panel-facts > div {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color-line-soft);
-  }
-
-  .panel-facts > div:last-child {
-    border-bottom: 0;
-  }
-
-  .panel-facts dt {
+  .info-heading {
+    margin: 4px 0 2px;
     color: var(--color-ink-3);
     font-size: 11px;
     font-weight: 600;
@@ -1069,12 +1096,51 @@
     text-transform: uppercase;
   }
 
-  .panel-facts dd {
+  .info-heading ~ .info-heading {
+    margin-top: 22px;
+  }
+
+  .info-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 38px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  .info-list > div:last-child {
+    border-bottom: 0;
+  }
+
+  .info-list dt {
+    flex-shrink: 0;
+    color: var(--color-ink-3);
+    font-size: 12.5px;
+  }
+
+  .info-list dd {
+    min-width: 0;
+    color: var(--color-ink);
+    font-size: 12.5px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .info-person {
     display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    font-size: 12.5px;
+  }
+
+  .info-sub {
+    display: block;
+    color: var(--color-ink-3);
+    font-size: 11.5px;
+    font-weight: 400;
   }
 
   /* History */
@@ -1264,24 +1330,22 @@
   .note-row-title {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     min-width: 0;
   }
 
+  /* Icon size comes from the size-3 utility in the markup: hero-* icons live in
+     the utilities layer, so a width set here would lose. */
   .note-row-mark {
     display: inline-flex;
     flex-shrink: 0;
   }
 
   .note-row-pin {
-    width: 13px;
-    height: 13px;
     color: var(--color-brand);
   }
 
   .note-row-star {
-    width: 13px;
-    height: 13px;
     color: #d9a400;
   }
 
