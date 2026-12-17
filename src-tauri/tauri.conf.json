@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "notepad-poc",
+  "mainBinaryName": "notepad-poc",
+  "version": "0.1.0",
+  "identifier": "in.osworks.notepad-poc",
+  "build": {
+    "frontendDist": "splash",
+    "beforeDevCommand": "mkdir -p src-tauri/target/rel",
+    "beforeBuildCommand": "cargo build --release --manifest-path src-tauri/Cargo.toml -p notepad-poc-backend && MIX_ENV=prod mix do compile + assets.deploy + release --overwrite --path src-tauri/target/rel"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "publisher": "OS Works",
+    "category": "Productivity",
+    "shortDescription": "Multi-user notepad (proof of concept)",
+    "longDescription": "A small multi-user notepad for one PC. Notes with amounts in rupees, an activity log, backup to a USB drive and restore. Works offline; data stays on this PC.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "target/rel": "rel"
+    },
+    "linux": {
+      "deb": {
+        "section": "misc",
+        "priority": "optional",
+        "depends": [
+          "libssl3t64 | libssl3",
+          "libtinfo6",
+          "zlib1g",
+          "passwd"
+        ],
+        "files": {
+          "/usr/lib/notepad-poc/notepad-poc-backend": "target/release/notepad-poc-backend",
+          "/usr/share/doc/notepad-poc/README.md": "../README.md"
+        },
+        "postInstallScript": "../packaging/postinst",
+        "postRemoveScript": "../packaging/postrm",
+        "desktopTemplate": "../packaging/notepad-poc.desktop"
+      }
+    }
+  }
+}

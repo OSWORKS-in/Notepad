@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad
+GenericName=Notepad
+Comment={{comment}}
+Categories={{categories}}
+Keywords=notes;notepad;rupee;
+Exec={{exec}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Terminal=false
+StartupNotify=true

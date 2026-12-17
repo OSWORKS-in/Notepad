@@ -1,0 +1,857 @@
+defmodule NotepadWeb.CoreComponents do
+  @moduledoc """
+  The building blocks of every screen: buttons, form inputs, toasts, tables,
+  tags, side sheets and dialogs.
+
+  They draw with the OSWORKS Model 2 kit: the classes are defined in plain CSS
+  in `assets/css/osworks-ui.css`, and the colours come from the tokens in
+  `assets/css/theme.css`, which serve both the light and the dark theme.
+  """
+  use Phoenix.Component
+
+  alias Phoenix.LiveView.JS
+
+  @doc """
+  Renders a flash notice as a toast (the flash group puts them bottom right).
+
+  ## Examples
+
+      <.flash kind={:info} flash={@flash} />
+  """
+  attr :id, :string, doc: "the optional id of flash container"
+  attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
+  attr :title, :string, default: nil
+  attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
+  attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
+
+  slot :inner_block, doc: "the optional inner block that renders the flash message"
+
+  def flash(assigns) do
+    assigns = assign_new(assigns, :id, fn -> "flash-#{assigns.kind}" end)
+
+    ~H"""
+    <div
+      :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
+      id={@id}
+      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
+      role={if(@kind == :error, do: "alert", else: "status")}
+      class={["toast", "toast-#{@kind}"]}
+      phx-hook=".AutoDismiss"
+      data-auto-dismiss={@kind == :info}
+      {@rest}
+    >
+      <.icon :if={@kind == :info} name="hero-check-circle-solid" class="toast-icon" />
+      <.icon :if={@kind == :error} name="hero-exclamation-circle-solid" class="toast-icon" />
+      <div class="min-w-0 flex-1">
+        <p :if={@title} class="toast-title">{@title}</p>
+        <p class="toast-text" data-msg>{msg}</p>
+      </div>
+      <button type="button" class="toast-close" aria-label="close">
+        <.icon name="hero-x-mark-mini" class="size-4" />
+      </button>
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".AutoDismiss">
+      // Success notices close themselves after a few seconds, so they do not
+      // sit over the editor footer. The timer waits while the pointer is on the
+      // toast or it has focus, and restarts when a new message replaces it.
+      // Error notices (no data-auto-dismiss) stay until closed. The hook name is
+      // written literally above: LiveView qualifies a colocated hook's ".Name"
+      // only in a literal phx-hook, never in a computed one. A longer message
+      // (say, one naming a backup file) stays longer: 4 s, plus time to read.
+      const delay = (text) => Math.min(15000, Math.max(4000, text.length * 70))
+      export default {
+        mounted() {
+          this.msg = this.text()
+          this.hold = false
+          this.el.addEventListener("mouseenter", () => { this.hold = true; this.stop() })
+          this.el.addEventListener("mouseleave", () => { this.hold = false; this.start() })
+          this.el.addEventListener("focusin", () => { this.hold = true; this.stop() })
+          this.el.addEventListener("focusout", () => { this.hold = false; this.start() })
+          this.start()
+        },
+        updated() {
+          if (this.text() !== this.msg) { this.msg = this.text(); this.start() }
+        },
+        destroyed() { this.stop() },
+        text() { return this.el.querySelector("[data-msg]")?.textContent || "" },
+        stop() { clearTimeout(this.timer) },
+        start() {
+          this.stop()
+          if (this.hold || !this.el.hasAttribute("data-auto-dismiss")) return
+          this.timer = setTimeout(() => {
+            this.liveSocket.execJS(this.el, this.el.getAttribute("phx-click"))
+          }, delay(this.msg))
+        }
+      }
+    </script>
+    """
+  end
+
+  @doc """
+  Renders a button, or a link styled as a button when `href`, `navigate` or
+  `patch` is given.
+
+  `icon` draws a leading icon; with `square` the button is icon-only (give it
+  an `aria-label`).
+
+  ## Examples
+
+      <.button>Save</.button>
+      <.button variant="primary" icon="hero-plus">Save</.button>
+      <.button navigate={~p"/"}>Home</.button>
+      <.button variant="ghost" square icon="hero-x-mark" aria-label="Close" />
+  """
+  attr :rest, :global,
+    include: ~w(href navigate patch replace method download name value disabled form type)
+
+  attr :class, :any, default: nil
+
+  attr :variant, :string,
+    default: "secondary",
+    values: ~w(primary secondary danger danger-ghost ghost success dark)
+
+  attr :size, :string, default: "md", values: ~w(xs sm md)
+  attr :icon, :string, default: nil, doc: "a hero-* icon drawn before the label"
+  attr :square, :boolean, default: false, doc: "an icon-only square button"
+  slot :inner_block
+
+  def button(%{rest: rest} = assigns) do
+    assigns =
+      assign(assigns, :classes, [
+        "btn",
+        variant_class(assigns.variant),
+        assigns.size == "sm" && "btn-sm",
+        assigns.size == "xs" && "btn-xs",
+        assigns.square && "btn-icon",
+        assigns.class
+      ])
+
+    link? = rest[:href] || rest[:navigate] || rest[:patch]
+
+    cond do
+      link? && rest[:disabled] ->
+        # <a disabled> still navigates, so a disabled link is drawn as plain text.
+        assigns = assign(assigns, :dom_id, rest[:id])
+
+        ~H"""
+        <span id={@dom_id} class={@classes} aria-disabled="true">
+          <.icon :if={@icon} name={@icon} />
+          {render_slot(@inner_block)}
+        </span>
+        """
+
+      link? ->
+        ~H"""
+        <.link class={@classes} {@rest}>
+          <.icon :if={@icon} name={@icon} />
+          {render_slot(@inner_block)}
+        </.link>
+        """
+
+      true ->
+        assigns = assign_new(assigns, :type, fn -> rest[:type] || "button" end)
+
+        ~H"""
+        <button type={@type} class={@classes} {@rest}>
+          <.icon :if={@icon} name={@icon} />
+          {render_slot(@inner_block)}
+        </button>
+        """
+    end
+  end
+
+  defp variant_class("primary"), do: "btn-primary"
+  defp variant_class("danger"), do: "btn-danger"
+  defp variant_class("danger-ghost"), do: "btn-danger-ghost"
+  defp variant_class("ghost"), do: "btn-ghost"
+  defp variant_class("success"), do: "btn-success"
+  defp variant_class("dark"), do: "btn-dark"
+  defp variant_class(_), do: nil
+
+  @doc """
+  Renders an input with a label and error messages.
+
+  A `Phoenix.HTML.FormField` may be passed as `field`, which fills in the
+  name, id and value. Otherwise those are given directly.
+
+  ## Examples
+
+      <.input field={@form[:title]} label="Title" />
+      <.input name="q" value={@q} type="search" placeholder="Search" />
+  """
+  attr :id, :any, default: nil
+  attr :name, :any
+  attr :label, :string, default: nil
+  attr :hint, :string, default: nil
+  attr :value, :any
+
+  attr :type, :string,
+    default: "text",
+    values: ~w(checkbox date email number password search select tel text textarea hidden)
+
+  attr :field, Phoenix.HTML.FormField,
+    doc: "a form field struct retrieved from the form, for example: @form[:email]"
+
+  attr :errors, :list, default: []
+  attr :checked, :boolean, doc: "the checked flag for checkbox inputs"
+  attr :prompt, :string, default: nil, doc: "the prompt for select inputs"
+  attr :options, :list, doc: "the options to pass to Phoenix.HTML.Form.options_for_select/2"
+  attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
+  attr :class, :any, default: nil, doc: "the input class to use over defaults"
+  attr :wrapper_class, :any, default: nil
+
+  attr :rest, :global,
+    include:
+      ~w(accept autocomplete autofocus cols disabled form inputmode list max maxlength min
+                minlength multiple pattern placeholder readonly required rows size step spellcheck)
+
+  def input(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
+    errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
+
+    assigns
+    |> assign(field: nil, id: assigns.id || field.id)
+    |> assign(:errors, Enum.map(errors, &translate_error(&1)))
+    |> assign_new(:name, fn -> if assigns.multiple, do: field.name <> "[]", else: field.name end)
+    |> assign_new(:value, fn -> field.value end)
+    |> input()
+  end
+
+  def input(%{type: "hidden"} = assigns) do
+    ~H"""
+    <input type="hidden" id={@id} name={@name} value={@value} {@rest} />
+    """
+  end
+
+  def input(%{type: "checkbox"} = assigns) do
+    assigns =
+      assign_new(assigns, :checked, fn ->
+        Phoenix.HTML.Form.normalize_value("checkbox", assigns[:value])
+      end)
+
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <label for={@id} class="check">
+        <input
+          type="hidden"
+          name={@name}
+          value="false"
+          disabled={@rest[:disabled]}
+          form={@rest[:form]}
+        />
+        <input
+          type="checkbox"
+          id={@id}
+          name={@name}
+          value="true"
+          checked={@checked}
+          class={@class}
+          {@rest}
+        />
+        {@label}
+      </label>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  def input(%{type: "select"} = assigns) do
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <.label :if={@label} for={@id}>{@label}</.label>
+      <select
+        id={@id}
+        name={@name}
+        class={@class || ["select", @errors != [] && "input-error"]}
+        multiple={@multiple}
+        aria-invalid={@errors != [] && "true"}
+        {@rest}
+      >
+        <option :if={@prompt} value="">{@prompt}</option>
+        {Phoenix.HTML.Form.options_for_select(@options, @value)}
+      </select>
+      <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  def input(%{type: "textarea"} = assigns) do
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <.label :if={@label} for={@id}>{@label}</.label>
+      <textarea
+        id={@id}
+        name={@name}
+        class={@class || ["textarea", @errors != [] && "input-error"]}
+        aria-invalid={@errors != [] && "true"}
+        {@rest}
+      >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
+      <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  def input(assigns) do
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <.label :if={@label} for={@id}>{@label}</.label>
+      <input
+        type={@type}
+        name={@name}
+        id={@id}
+        value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+        class={@class || ["input", @errors != [] && "input-error"]}
+        aria-invalid={@errors != [] && "true"}
+        {@rest}
+      />
+      <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  attr :for, :string, default: nil
+  slot :inner_block, required: true
+
+  defp label(assigns) do
+    ~H"""
+    <label for={@for} class="field-label">
+      {render_slot(@inner_block)}
+    </label>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  @doc false
+  def error(assigns) do
+    ~H"""
+    <p class="field-error">
+      <.icon name="hero-exclamation-circle-mini" class="size-4 shrink-0" />
+      {render_slot(@inner_block)}
+    </p>
+    """
+  end
+
+  @doc """
+  A section heading inside a page (the page title itself is in the top bar),
+  with an optional subtitle and actions.
+  """
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+  slot :subtitle
+  slot :actions
+
+  def header(assigns) do
+    ~H"""
+    <header class={["mb-4 flex flex-wrap items-end justify-between gap-3", @class]}>
+      <div class="min-w-0">
+        <h2 class="text-base font-semibold tracking-tight text-ink">
+          {render_slot(@inner_block)}
+        </h2>
+        <p :if={@subtitle != []} class="mt-0.5 text-ink-3">
+          {render_slot(@subtitle)}
+        </p>
+      </div>
+      <div :if={@actions != []} class="flex flex-wrap items-center gap-2">
+        {render_slot(@actions)}
+      </div>
+    </header>
+    """
+  end
+
+  @doc "A bordered card, for grouping content."
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def panel(assigns) do
+    ~H"""
+    <section class={["card", @class]} {@rest}>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  @doc """
+  A card with an icon, a title and a description in its head.
+
+  ## Examples
+
+      <.card id="backup-panel" icon="hero-arrow-down-tray" title="Make a backup">
+        <:desc>Copies the database to a folder or USB drive.</:desc>
+        ...
+      </.card>
+  """
+  attr :id, :string, default: nil
+  attr :class, :any, default: nil
+  attr :icon, :string, default: nil
+  attr :tone, :string, default: "brand", values: ~w(brand warn)
+  attr :title, :string, required: true
+  attr :rest, :global
+  slot :desc
+  slot :actions
+  slot :inner_block, required: true
+
+  def card(assigns) do
+    ~H"""
+    <section id={@id} class={["card", @class]} {@rest}>
+      <header class="card-head">
+        <div :if={@icon} class={["card-icon", @tone == "warn" && "card-icon-warn"]}>
+          <.icon name={@icon} />
+        </div>
+        <div class="min-w-0 flex-1">
+          <h2 class="card-title">{@title}</h2>
+          <p :if={@desc != []} class="card-desc">{render_slot(@desc)}</p>
+        </div>
+        <div :if={@actions != []} class="flex items-center gap-2">{render_slot(@actions)}</div>
+      </header>
+      <div class="card-body">
+        {render_slot(@inner_block)}
+      </div>
+    </section>
+    """
+  end
+
+  @doc "A small coloured label. Kept for older call sites; draws a `.tag`."
+  attr :color, :string, default: "stone", values: ~w(stone ink green amber red)
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def badge(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :tag_color,
+        %{
+          "stone" => "gray",
+          "ink" => "blue",
+          "green" => "green",
+          "amber" => "yellow",
+          "red" => "red"
+        }[assigns.color]
+      )
+
+    ~H"""
+    <.tag color={@tag_color} class={@class}>{render_slot(@inner_block)}</.tag>
+    """
+  end
+
+  @doc """
+  A pastel tag, as in Model 2: gray, yellow, blue, green or red.
+
+  ## Examples
+
+      <.tag color="green" dot>Active</.tag>
+  """
+  attr :color, :string, default: "gray", values: ~w(gray yellow blue green red)
+  attr :dot, :boolean, default: false
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def tag(assigns) do
+    ~H"""
+    <span class={["tag", @color != "gray" && "tag-#{@color}", @class]} {@rest}>
+      <span :if={@dot} class="tag-dot" aria-hidden="true"></span>
+      {render_slot(@inner_block)}
+    </span>
+    """
+  end
+
+  @doc """
+  A round avatar with the first letter of a name. The colour is fixed per
+  name, so a person always gets the same one.
+  """
+  attr :name, :string, required: true
+  attr :size, :string, default: "md", values: ~w(sm md lg)
+  attr :class, :any, default: nil
+
+  def avatar(assigns) do
+    ~H"""
+    <span
+      class={[
+        "avatar",
+        "avatar-c#{:erlang.phash2(@name, 8)}",
+        @size == "sm" && "avatar-sm",
+        @size == "lg" && "avatar-lg",
+        @class
+      ]}
+      aria-hidden="true"
+    >
+      {String.first(@name || "?")}
+    </span>
+    """
+  end
+
+  @doc "A keyboard key, as in Ctrl K."
+  slot :inner_block, required: true
+  attr :class, :any, default: nil
+
+  def kbd(assigns) do
+    ~H"""
+    <kbd class={["kbd", @class]}>{render_slot(@inner_block)}</kbd>
+    """
+  end
+
+  @doc """
+  An empty state: an icon, a title, a line of text and optional actions.
+  """
+  attr :id, :string, default: nil
+  attr :icon, :string, default: "hero-document-text"
+  attr :title, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block
+  slot :actions
+
+  def empty_state(assigns) do
+    ~H"""
+    <div id={@id} class={["empty-state", @class]}>
+      <div class="empty-icon"><.icon name={@icon} /></div>
+      <p class="empty-title">{@title}</p>
+      <p :if={@inner_block != []} class="empty-text">{render_slot(@inner_block)}</p>
+      <div :if={@actions != []} class="empty-actions">{render_slot(@actions)}</div>
+    </div>
+    """
+  end
+
+  @doc """
+  First / previous / next / last page buttons, as patch links.
+
+  `path` is a function from a page number to its path. The buttons keep the
+  ids `first-page`, `prev-page`, `next-page` and `last-page`.
+  """
+  attr :id, :string, default: "pager"
+  attr :page, :integer, required: true
+  attr :total_pages, :integer, required: true
+  attr :path, :any, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, doc: "a summary on the left, such as 'Showing 1–50 of 812'"
+
+  def pager(assigns) do
+    ~H"""
+    <nav id={@id} class={["pager", @class]} aria-label="Pages">
+      <div class="min-w-0">{render_slot(@inner_block)}</div>
+      <div class="pager-buttons">
+        <.button
+          id="first-page"
+          size="sm"
+          variant="ghost"
+          square
+          icon="hero-chevron-double-left-mini"
+          aria-label="First page"
+          title="First page"
+          patch={@path.(1)}
+          disabled={@page <= 1}
+        />
+        <.button
+          id="prev-page"
+          size="sm"
+          variant="ghost"
+          square
+          icon="hero-chevron-left-mini"
+          aria-label="Previous page"
+          title="Previous page"
+          patch={@path.(@page - 1)}
+          disabled={@page <= 1}
+        />
+        <span class="pager-pos">{@page} / {max(@total_pages, 1)}</span>
+        <.button
+          id="next-page"
+          size="sm"
+          variant="ghost"
+          square
+          icon="hero-chevron-right-mini"
+          aria-label="Next page"
+          title="Next page"
+          patch={@path.(@page + 1)}
+          disabled={@page >= @total_pages}
+        />
+        <.button
+          id="last-page"
+          size="sm"
+          variant="ghost"
+          square
+          icon="hero-chevron-double-right-mini"
+          aria-label="Last page"
+          title="Last page"
+          patch={@path.(@total_pages)}
+          disabled={@page >= @total_pages}
+        />
+      </div>
+    </nav>
+    """
+  end
+
+  @doc """
+  A side sheet (Model 2's side panel): 480px, or 920px when `wide`; a bottom
+  sheet on narrow windows. Render it with `:if`; `on_close` (an event name or
+  a `JS` command) runs on Esc, on the backdrop and on the close button.
+
+  ## Examples
+
+      <.sheet :if={@export_form} id="export-panel" title="Export to CSV" on_close="toggle_export">
+        ...
+        <:footer>...</:footer>
+      </.sheet>
+  """
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :on_close, :any, required: true
+  attr :wide, :boolean, default: false
+  slot :desc
+  slot :inner_block, required: true
+  slot :footer
+
+  def sheet(assigns) do
+    ~H"""
+    <div id={"#{@id}-wrap"}>
+      <div class="overlay-scrim" phx-click={@on_close} aria-hidden="true"></div>
+      <aside
+        id={@id}
+        class={["sheet", @wide && "sheet-wide"]}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={"#{@id}-title"}
+        phx-window-keydown={@on_close}
+        phx-key="Escape"
+        phx-mounted={JS.focus_first(to: "##{@id}-body")}
+      >
+        <header class="sheet-head">
+          <div class="min-w-0 flex-1">
+            <h2 id={"#{@id}-title"} class="sheet-title">{@title}</h2>
+            <p :if={@desc != []} class="sheet-desc">{render_slot(@desc)}</p>
+          </div>
+          <.button
+            variant="ghost"
+            size="sm"
+            square
+            icon="hero-x-mark"
+            aria-label="Close"
+            phx-click={@on_close}
+          />
+        </header>
+        <div id={"#{@id}-body"} class="sheet-body">
+          {render_slot(@inner_block)}
+        </div>
+        <footer :if={@footer != []} class="sheet-foot">
+          {render_slot(@footer)}
+        </footer>
+      </aside>
+    </div>
+    """
+  end
+
+  @doc """
+  A centred confirmation dialog. Render it with `:if`; `on_close` runs on Esc
+  and on the backdrop.
+
+  ## Examples
+
+      <.dialog :if={@confirm} id="delete-dialog" title="Delete this note?" on_close="cancel_delete">
+        It goes for good.
+        <:actions>...</:actions>
+      </.dialog>
+  """
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :on_close, :any, required: true
+  attr :tone, :string, default: "danger", values: ~w(danger warn)
+  attr :icon, :string, default: "hero-exclamation-triangle"
+  slot :inner_block
+  slot :actions, required: true
+
+  def dialog(assigns) do
+    ~H"""
+    <div
+      id={"#{@id}-wrap"}
+      class="dialog-wrap"
+      phx-window-keydown={@on_close}
+      phx-key="Escape"
+    >
+      <div class="absolute inset-0" phx-click={@on_close} aria-hidden="true"></div>
+      <div
+        id={@id}
+        class="dialog relative"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={"#{@id}-title"}
+        phx-mounted={JS.focus_first(to: "##{@id}-actions")}
+      >
+        <div class="dialog-body">
+          <div class={["dialog-icon", @tone == "warn" && "dialog-icon-warn"]}>
+            <.icon name={@icon} />
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 id={"#{@id}-title"} class="dialog-title">{@title}</h2>
+            <div :if={@inner_block != []} class="dialog-text">{render_slot(@inner_block)}</div>
+          </div>
+        </div>
+        <div id={"#{@id}-actions"} class="dialog-foot">
+          {render_slot(@actions)}
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
+  Renders a table (Model 2's `.dt`): sticky header, 36px rows, hairlines.
+
+  ## Examples
+
+      <.table id="users" rows={@users}>
+        <:col :let={user} label="Username" icon="hero-user">{user.username}</:col>
+        <:empty><.empty_state title="No users" /></:empty>
+      </.table>
+  """
+  attr :id, :string, required: true
+  attr :rows, :list, required: true
+  attr :row_id, :any, default: nil, doc: "the function for generating the row id"
+  attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
+
+  attr :row_item, :any,
+    default: &Function.identity/1,
+    doc: "the function for mapping each row before calling the :col and :action slots"
+
+  slot :col, required: true do
+    attr :label, :string
+    attr :class, :string
+    attr :icon, :string
+  end
+
+  slot :action, doc: "the slot for showing user actions in the last table column"
+  slot :empty, doc: "shown when there are no rows; works with streams too"
+
+  def table(assigns) do
+    assigns =
+      with %{rows: %Phoenix.LiveView.LiveStream{}} <- assigns do
+        assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
+      end
+
+    ~H"""
+    <div class="dt-wrap">
+      <table class="dt">
+        <thead>
+          <tr>
+            <th :for={col <- @col} class={col[:class]}>
+              <span class="th-inner">
+                <.icon :if={col[:icon]} name={col[:icon]} class="th-icon" />
+                {col[:label]}
+              </span>
+            </th>
+            <th :if={@action != []} class="cell-actions"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
+          <tr :if={@empty != []} id={"#{@id}-empty"} class="hidden only:table-row">
+            <td colspan={length(@col) + if(@action != [], do: 1, else: 0)} class="cell-empty">
+              {render_slot(@empty)}
+            </td>
+          </tr>
+          <tr
+            :for={row <- @rows}
+            id={@row_id && @row_id.(row)}
+            class={@row_click && "cursor-pointer"}
+          >
+            <td
+              :for={col <- @col}
+              phx-click={@row_click && @row_click.(row)}
+              class={col[:class]}
+            >
+              {render_slot(col, @row_item.(row))}
+            </td>
+            <td :if={@action != []} class="cell-actions">
+              <div>
+                <%= for action <- @action do %>
+                  {render_slot(action, @row_item.(row))}
+                <% end %>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    """
+  end
+
+  @doc """
+  Renders a definition list.
+
+  ## Examples
+
+      <.list>
+        <:item title="Owner">{@note.owner.username}</:item>
+      </.list>
+  """
+  attr :class, :any, default: nil
+
+  slot :item, required: true do
+    attr :title, :string, required: true
+  end
+
+  def list(assigns) do
+    ~H"""
+    <dl class={["dl", @class]}>
+      <%= for item <- @item do %>
+        <dt>{item.title}</dt>
+        <dd>{render_slot(item)}</dd>
+      <% end %>
+    </dl>
+    """
+  end
+
+  @doc """
+  Renders a [Heroicon](https://heroicons.com), bundled at build time.
+
+  ## Examples
+
+      <.icon name="hero-x-mark" />
+      <.icon name="hero-arrow-path" class="ml-1 size-3 spin" />
+  """
+  attr :name, :string, required: true
+  attr :class, :any, default: "size-4"
+
+  def icon(%{name: "hero-" <> _} = assigns) do
+    ~H"""
+    <span class={[@name, @class]} aria-hidden="true" />
+    """
+  end
+
+  ## JS Commands
+
+  @doc false
+  def show(js \\ %JS{}, selector) do
+    JS.show(js,
+      to: selector,
+      time: 200,
+      transition:
+        {"transition-all ease-out duration-200", "opacity-0 translate-y-2",
+         "opacity-100 translate-y-0"}
+    )
+  end
+
+  @doc false
+  def hide(js \\ %JS{}, selector) do
+    JS.hide(js,
+      to: selector,
+      time: 150,
+      transition:
+        {"transition-all ease-in duration-150", "opacity-100 translate-y-0",
+         "opacity-0 translate-y-2"}
+    )
+  end
+
+  @doc "Fills in the `%{...}` placeholders of an error message."
+  def translate_error({msg, opts}) do
+    Enum.reduce(opts, msg, fn {key, value}, acc ->
+      String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
+    end)
+  end
+
+  @doc "Translates the errors for a field from a keyword list of errors."
+  def translate_errors(errors, field) when is_list(errors) do
+    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
+  end
+end
