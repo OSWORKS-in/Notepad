@@ -1,0 +1,401 @@
+defmodule Notepad.Accounts do
+  @moduledoc """
+  Users, signing in and sessions (FR-01 to FR-05).
+
+    * There are no built-in users or passwords. On first launch the person
+      setting up creates the Admin with `create_first_admin/1` (FR-01, NFR-09).
+    * Passwords are hashed with bcrypt (FR-02).
+    * After 5 failed attempts a username is locked for 5 minutes (FR-03). The
+      counter is kept for unknown usernames too, so it reveals nothing.
+    * Sessions expire after 15 minutes without activity (FR-04).
+    * An Admin can create users, deactivate them and reset their passwords;
+      deactivated users cannot sign in and are signed out at once (FR-05).
+  """
+
+  import Ecto.Query
+  alias Ecto.Multi
+  alias Notepad.{Audit, Authz, Repo}
+  alias Notepad.Accounts.{LoginAttempt, Session, User}
+
+  ## First run
+
+  @doc "True until the first Admin has been created."
+  @spec first_run?() :: boolean()
+  def first_run?, do: not Repo.exists?(User)
+
+  @doc """
+  Creates the first Admin. Refused with `{:error, :already_set_up}` once any
+  user exists; the check and the insert run in one transaction.
+  """
+  @spec create_first_admin(map()) ::
+          {:ok, User.t()} | {:error, :already_set_up} | {:error, Ecto.Changeset.t()}
+  def create_first_admin(attrs) do
+    attrs = attrs |> stringify() |> Map.put("role", "admin")
+
+    Multi.new()
+    |> Multi.run(:first_run, fn repo, _ ->
+      if repo.exists?(User), do: {:error, :already_set_up}, else: {:ok, true}
+    end)
+    |> Multi.insert(:user, User.create_changeset(%User{}, attrs))
+    |> Audit.log_multi(:log, :system, "setup", fn %{user: user} ->
+      [details: %{"admin" => user.username}]
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{user: user}} -> {:ok, user}
+      {:error, :first_run, reason, _} -> {:error, reason}
+      {:error, :user, changeset, _} -> {:error, changeset}
+    end
+  end
+
+  ## Signing in
+
+  @doc """
+  Checks a username and password.
+
+  Returns `{:ok, user}`, `{:error, :invalid}`, `{:error, :inactive}` (right
+  password, deactivated account) or `{:error, {:locked, until}}`. Every outcome
+  is written to the activity log.
+  """
+  @spec authenticate(term(), term()) ::
+          {:ok, User.t()} | {:error, :invalid | :inactive | {:locked, DateTime.t()}}
+  def authenticate(username, password) do
+    username = username |> User.normalize_username() |> String.slice(0, 64)
+    password = if is_binary(password), do: password, else: ""
+    now = DateTime.utc_now()
+
+    case lock_status(username, now) do
+      {:locked, until} ->
+        log_failure(username, nil, "locked")
+        {:error, {:locked, until}}
+
+      :ok ->
+        user = Repo.get_by(User, username: username)
+        check_password(user, username, password, now)
+    end
+  end
+
+  defp check_password(%User{} = user, username, password, now) do
+    cond do
+      not Bcrypt.verify_pass(password, user.hashed_password) ->
+        failed(username, user, now)
+
+      not user.active ->
+        log_failure(username, user, "deactivated")
+        {:error, :inactive}
+
+      true ->
+        Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+        Audit.log(user, "sign_in")
+        {:ok, user}
+    end
+  end
+
+  defp check_password(nil, username, _password, now) do
+    # Spend the same time as a real check so timing does not reveal unknown names.
+    Bcrypt.no_user_verify()
+    failed(username, nil, now)
+  end
+
+  defp failed(username, user, now) do
+    result = record_failure(username, now)
+
+    log_failure(
+      username,
+      user,
+      if(match?({:error, {:locked, _}}, result), do: "now locked", else: "wrong password")
+    )
+
+    result
+  end
+
+  defp log_failure(username, user, reason) do
+    Audit.log(%{id: user && user.id, username: username}, "sign_in_failed",
+      details: %{"reason" => reason}
+    )
+  end
+
+  defp lock_status(username, now) do
+    case Repo.get_by(LoginAttempt, username: username) do
+      %LoginAttempt{locked_until: %DateTime{} = until} = attempt ->
+        if DateTime.compare(until, now) == :gt do
+          {:locked, until}
+        else
+          attempt |> Ecto.Changeset.change(locked_until: nil, failed_count: 0) |> Repo.update!()
+          :ok
+        end
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp record_failure(username, now) do
+    max = Application.fetch_env!(:notepad, :lockout_max_failures)
+    seconds = Application.fetch_env!(:notepad, :lockout_seconds)
+
+    Repo.insert!(%LoginAttempt{username: username, failed_count: 0, updated_at: now},
+      on_conflict: :nothing,
+      conflict_target: :username
+    )
+
+    # Atomic increment, so concurrent attempts are all counted.
+    {1, [count]} =
+      Repo.update_all(
+        from(a in LoginAttempt, where: a.username == ^username, select: a.failed_count),
+        inc: [failed_count: 1],
+        set: [updated_at: now]
+      )
+
+    if count >= max do
+      until = DateTime.add(now, seconds, :second)
+
+      Repo.update_all(from(a in LoginAttempt, where: a.username == ^username),
+        set: [locked_until: until, failed_count: 0]
+      )
+
+      {:error, {:locked, until}}
+    else
+      {:error, :invalid}
+    end
+  end
+
+  ## Sessions
+
+  @doc "Starts a session for `user` and returns the token for the session cookie."
+  @spec create_session(User.t()) :: binary()
+  def create_session(%User{id: user_id}) do
+    token = :crypto.strong_rand_bytes(32)
+    now = DateTime.utc_now()
+    Repo.insert!(%Session{user_id: user_id, token_hash: hash(token), last_seen_at: now})
+    token
+  end
+
+  @doc """
+  Returns the user of a session token if the session exists, has been used in
+  the last 15 minutes and belongs to an active user. An expired session is
+  deleted. With `touch: true` the session's last activity time is updated.
+  """
+  @spec session_user(binary() | nil, keyword()) ::
+          {:ok, User.t()} | {:error, :invalid | :expired}
+  def session_user(token, opts \\ [])
+
+  def session_user(token, opts) when is_binary(token) do
+    now = DateTime.utc_now()
+
+    query =
+      from s in Session,
+        join: u in assoc(s, :user),
+        where: s.token_hash == ^hash(token),
+        select: {s, u}
+
+    case Repo.one(query) do
+      nil ->
+        {:error, :invalid}
+
+      {session, user} ->
+        cond do
+          idle?(session, now) ->
+            # Only the check that removes the session logs it, so a window and
+            # its timer checking at the same moment do not log it twice.
+            case Repo.delete_all(from(s in Session, where: s.id == ^session.id)) do
+              {1, _} -> Audit.log(user, "sign_out", details: %{"reason" => "idle"})
+              _ -> :ok
+            end
+
+            {:error, :expired}
+
+          not user.active ->
+            {:error, :invalid}
+
+          true ->
+            if opts[:touch], do: touch(session, now)
+            {:ok, user}
+        end
+    end
+  end
+
+  def session_user(_token, _opts), do: {:error, :invalid}
+
+  defp idle?(session, now) do
+    DateTime.diff(now, session.last_seen_at, :second) >= idle_timeout_seconds()
+  end
+
+  # Updates at most every 20 seconds, to avoid a write on every click.
+  defp touch(session, now) do
+    if DateTime.diff(now, session.last_seen_at, :second) >= 20 do
+      Repo.update_all(from(s in Session, where: s.id == ^session.id), set: [last_seen_at: now])
+    end
+  end
+
+  @doc "Idle time after which a session ends (FR-04), in seconds."
+  @spec idle_timeout_seconds() :: pos_integer()
+  def idle_timeout_seconds, do: Application.fetch_env!(:notepad, :idle_timeout_seconds)
+
+  @doc "Ends a session (sign out)."
+  @spec delete_session(binary() | nil) :: :ok
+  def delete_session(token) when is_binary(token) do
+    Repo.delete_all(from(s in Session, where: s.token_hash == ^hash(token)))
+    disconnect([hash(token)])
+  end
+
+  def delete_session(_), do: :ok
+
+  @doc """
+  Returns a function that closes the open screens of every current session.
+  Used by restore: collect first, restore (which deletes all sessions), then
+  call the function. `delay_ms` lets the screen that ran the restore move to the
+  sign-in page before it is closed.
+  """
+  @spec prepare_sign_out_everyone(non_neg_integer()) :: (-> :ok)
+  def prepare_sign_out_everyone(delay_ms \\ 1_500) do
+    hashes = Repo.all(from(s in Session, select: s.token_hash))
+
+    fn ->
+      Repo.delete_all(Session)
+
+      Task.start(fn ->
+        Process.sleep(delay_ms)
+        disconnect(hashes)
+      end)
+
+      :ok
+    end
+  end
+
+  defp sign_out_user(user_id) do
+    {_, hashes} =
+      Repo.delete_all(from(s in Session, where: s.user_id == ^user_id, select: s.token_hash))
+
+    disconnect(hashes)
+  end
+
+  @doc """
+  The topic for a session's live connections. Broadcasting `"disconnect"` on it
+  closes the session's open screens at once.
+  """
+  @spec live_socket_id(binary()) :: String.t()
+  def live_socket_id(token), do: topic(hash(token))
+
+  defp topic(token_hash), do: "user_session:" <> Base.url_encode64(token_hash, padding: false)
+
+  defp disconnect(hashes) do
+    for h <- hashes do
+      Phoenix.PubSub.broadcast(Notepad.PubSub, topic(h), %Phoenix.Socket.Broadcast{
+        topic: topic(h),
+        event: "disconnect",
+        payload: %{}
+      })
+    end
+
+    :ok
+  end
+
+  defp hash(token), do: :crypto.hash(:sha256, token)
+
+  ## Administration (Admin only)
+
+  @doc "Lists all users, by username."
+  @spec list_users(User.t()) :: {:ok, [User.t()]} | {:error, :forbidden}
+  def list_users(actor) do
+    with :ok <- Authz.authorize(actor, :manage_users) do
+      {:ok, Repo.all(from(u in User, order_by: u.username))}
+    end
+  end
+
+  @doc "Returns a changeset for the new-user form."
+  @spec change_new_user(map()) :: Ecto.Changeset.t()
+  def change_new_user(attrs \\ %{}), do: User.create_changeset(%User{}, attrs, hash: false)
+
+  @doc "Creates a user with role `\"user\"` or `\"admin\"`."
+  @spec create_user(User.t(), map()) ::
+          {:ok, User.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
+  def create_user(actor, attrs) do
+    with :ok <- Authz.authorize(actor, :manage_users) do
+      Multi.new()
+      |> Multi.insert(:user, User.create_changeset(%User{}, stringify(attrs)))
+      |> Audit.log_multi(:log, actor, "user_create", fn %{user: u} ->
+        [details: %{"username" => u.username, "role" => to_string(u.role)}]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{user: user}} -> {:ok, user}
+        {:error, :user, changeset, _} -> {:error, changeset}
+      end
+    end
+  end
+
+  @doc """
+  Activates or deactivates a user. A deactivated user's sessions end at once.
+  An Admin cannot deactivate themselves, so one active Admin always remains.
+  """
+  @spec set_active(User.t(), integer(), boolean()) ::
+          {:ok, User.t()} | {:error, :forbidden | :not_found | :self}
+  def set_active(actor, user_id, active?) when is_boolean(active?) do
+    with :ok <- Authz.authorize(actor, :manage_users),
+         %User{} = user <- Repo.get(User, user_id) || {:error, :not_found},
+         :ok <- if(user.id == actor.id and not active?, do: {:error, :self}, else: :ok) do
+      action = if active?, do: "user_activate", else: "user_deactivate"
+
+      {:ok, %{user: user}} =
+        Multi.new()
+        |> Multi.update(:user, Ecto.Changeset.change(user, active: active?))
+        |> Audit.log_multi(:log, actor, action, fn _ ->
+          [details: %{"username" => user.username}]
+        end)
+        |> Repo.transaction()
+
+      unless active?, do: sign_out_user(user.id)
+      {:ok, user}
+    end
+  end
+
+  @doc "Sets a new password for another user and ends their sessions."
+  @spec reset_password(User.t(), integer(), map()) ::
+          {:ok, User.t()} | {:error, :forbidden | :not_found} | {:error, Ecto.Changeset.t()}
+  def reset_password(actor, user_id, attrs) do
+    with :ok <- Authz.authorize(actor, :manage_users),
+         %User{} = user <- Repo.get(User, user_id) || {:error, :not_found} do
+      Multi.new()
+      |> Multi.update(:user, User.password_changeset(user, stringify(attrs)))
+      |> Audit.log_multi(:log, actor, "password_reset", fn _ ->
+        [details: %{"username" => user.username}]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{user: user}} ->
+          sign_out_user(user.id)
+          {:ok, user}
+
+        {:error, :user, changeset, _} ->
+          {:error, changeset}
+      end
+    end
+  end
+
+  @doc "Changes the signed-in user's own password; the current one must be given."
+  @spec change_own_password(User.t(), String.t(), map()) ::
+          {:ok, User.t()} | {:error, :forbidden | :wrong_password} | {:error, Ecto.Changeset.t()}
+  def change_own_password(actor, current_password, attrs) do
+    with :ok <- Authz.authorize(actor, :change_own_password),
+         %User{} = user <- Repo.get(User, actor.id),
+         true <-
+           Bcrypt.verify_pass(current_password || "", user.hashed_password) ||
+             {:error, :wrong_password} do
+      Multi.new()
+      |> Multi.update(:user, User.password_changeset(user, stringify(attrs)))
+      |> Audit.log_multi(:log, actor, "password_change", fn _ -> [] end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{user: user}} -> {:ok, user}
+        {:error, :user, changeset, _} -> {:error, changeset}
+      end
+    end
+  end
+
+  @doc "Returns a changeset for the password forms."
+  @spec change_password(map()) :: Ecto.Changeset.t()
+  def change_password(attrs \\ %{}), do: User.password_changeset(%User{}, attrs, hash: false)
+
+  defp stringify(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
+end

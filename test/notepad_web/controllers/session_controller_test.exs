@@ -1,0 +1,122 @@
+defmodule NotepadWeb.SessionControllerTest do
+  use NotepadWeb.ConnCase
+
+  alias Notepad.{Accounts, Repo}
+  alias Notepad.Accounts.{Session, User}
+
+  describe "first run (FR-01)" do
+    test "everything leads to setup until the first Admin exists", %{conn: conn} do
+      assert redirected_to(get(conn, ~p"/")) == ~p"/setup"
+      assert redirected_to(get(conn, ~p"/login")) == ~p"/setup"
+      assert html_response(get(conn, ~p"/setup"), 200) =~ ~s(id="setup-form")
+    end
+
+    test "setup creates the Admin and signs them in", %{conn: conn} do
+      conn =
+        post(conn, ~p"/setup", %{
+          "user" => %{
+            "username" => "owner",
+            "password" => valid_password(),
+            "password_confirmation" => valid_password(),
+            "role" => "user"
+          }
+        })
+
+      assert redirected_to(conn) == ~p"/"
+      assert %User{role: :admin} = Repo.get_by(User, username: "owner")
+      assert get_session(conn, "user_token")
+    end
+
+    test "setup shows errors and creates nobody when passwords differ", %{conn: conn} do
+      conn =
+        post(conn, ~p"/setup", %{
+          "user" => %{
+            "username" => "owner",
+            "password" => valid_password(),
+            "password_confirmation" => "other one"
+          }
+        })
+
+      assert html_response(conn, 422) =~ "not the same"
+      assert Accounts.first_run?()
+    end
+
+    test "setup is closed once a user exists", %{conn: conn} do
+      user_fixture()
+      assert redirected_to(get(conn, ~p"/setup")) == ~p"/login"
+
+      conn =
+        post(conn, ~p"/setup", %{
+          "user" => %{"username" => "evil", "password" => valid_password()}
+        })
+
+      assert redirected_to(conn) == ~p"/login"
+      refute Repo.get_by(User, username: "evil")
+    end
+  end
+
+  describe "sign in" do
+    setup do
+      %{user: user_fixture(username: "lakshmi")}
+    end
+
+    test "with the right password", %{conn: conn} do
+      conn =
+        post(conn, ~p"/login", %{
+          "session" => %{"username" => "Lakshmi", "password" => valid_password()}
+        })
+
+      assert redirected_to(conn) == ~p"/"
+
+      assert {:ok, %User{username: "lakshmi"}} =
+               Accounts.session_user(get_session(conn, "user_token"))
+    end
+
+    test "with a wrong password shows one plain message", %{conn: conn} do
+      conn =
+        post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
+
+      body = html_response(conn, 422)
+      assert body =~ ~s(id="login-error")
+      assert body =~ "The username or password is not right."
+      refute get_session(conn, "user_token")
+    end
+
+    test "the fifth failure locks the username (FR-03)", %{conn: conn} do
+      for _ <- 1..4 do
+        post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
+      end
+
+      conn =
+        post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
+
+      assert html_response(conn, 422) =~ "locked for 5 minutes"
+    end
+
+    test "a signed-in user is sent past the login page", %{conn: conn, user: user} do
+      assert redirected_to(get(sign_in(conn, user), ~p"/login")) == ~p"/"
+    end
+  end
+
+  describe "sign out (FR-04)" do
+    test "ends the session", %{conn: conn} do
+      user = user_fixture()
+      conn = sign_in(conn, user)
+      conn = delete(conn, ~p"/logout")
+      assert redirected_to(conn) == ~p"/login"
+      assert Repo.aggregate(Session, :count) == 0
+    end
+
+    test "after 15 idle minutes the next page goes to sign in with a message", %{conn: conn} do
+      conn = sign_in(conn, user_fixture())
+
+      Repo.update_all(Session,
+        set: [last_seen_at: DateTime.add(DateTime.utc_now(), -16 * 60, :second)]
+      )
+
+      conn = get(conn, ~p"/")
+      assert redirected_to(conn) == ~p"/login"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "15 minutes"
+    end
+  end
+end

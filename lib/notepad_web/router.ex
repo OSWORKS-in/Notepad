@@ -1,0 +1,57 @@
+defmodule NotepadWeb.Router do
+  use NotepadWeb, :router
+
+  import NotepadWeb.UserAuth
+
+  pipeline :browser do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {NotepadWeb.Layouts, :root}
+    plug :protect_from_forgery
+    plug :put_secure_browser_headers, %{"content-security-policy" => NotepadWeb.csp()}
+    plug :fetch_current_user
+    plug NotepadWeb.Plugs.Theme
+  end
+
+  # The window's first request (NFR-08).
+  scope "/desktop", NotepadWeb do
+    pipe_through [:browser]
+    get "/auth", DesktopController, :auth
+  end
+
+  scope "/", NotepadWeb do
+    pipe_through [:browser, :redirect_if_signed_in]
+
+    get "/setup", SetupController, :new
+    post "/setup", SetupController, :create
+    get "/login", SessionController, :new
+    post "/login", SessionController, :create
+  end
+
+  scope "/", NotepadWeb do
+    pipe_through [:browser]
+    delete "/logout", SessionController, :delete
+  end
+
+  scope "/", NotepadWeb do
+    pipe_through [:browser, :require_user]
+
+    live_session :signed_in,
+      on_mount: [{NotepadWeb.UserAuth, :require_user}],
+      layout: false do
+      live "/", NotesLive, :index
+      live "/notes/new", NotesLive, :new
+      live "/notes/:id", NotesLive, :edit
+      live "/account", AccountLive, :index
+    end
+
+    live_session :admin,
+      on_mount: [{NotepadWeb.UserAuth, :require_admin}],
+      layout: false do
+      live "/admin/users", Admin.UsersLive, :index
+      live "/admin/activity", Admin.ActivityLive, :index
+      live "/admin/backup", Admin.BackupLive, :index
+    end
+  end
+end

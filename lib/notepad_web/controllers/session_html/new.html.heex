@@ -1,0 +1,43 @@
+<Layouts.auth
+  flash={@flash}
+  title="Sign in"
+  subtitle="Use the username and password your Admin gave you."
+>
+  <div :if={@error} id="login-error" role="alert" class="callout callout-danger mb-4">
+    <.icon name="hero-exclamation-triangle" class="callout-icon" />
+    <span>{@error}</span>
+  </div>
+
+  <.form for={@form} id="login-form" action={~p"/login"}>
+    <.input
+      field={@form[:username]}
+      label="Username"
+      autocomplete="username"
+      autofocus={@form[:username].value in [nil, ""]}
+      spellcheck="false"
+      required
+    />
+    <.input
+      name="session[password]"
+      id="session_password"
+      type="password"
+      label="Password"
+      value=""
+      autocomplete="current-password"
+      autofocus={@form[:username].value not in [nil, ""]}
+      required
+    />
+    <.button
+      variant="primary"
+      type="submit"
+      class="btn-block mt-1"
+      phx-disable-with="Signing in…"
+    >
+      Sign in <.icon name="hero-arrow-right" />
+    </.button>
+  </.form>
+
+  <p class="mt-5 text-center text-[12px] text-ink-3">
+    Forgot your password? Your Admin can set a new one.
+  </p>
+</Layouts.auth>

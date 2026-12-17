@@ -1,0 +1,110 @@
+defmodule Notepad.Audit do
+  @moduledoc """
+  The activity log (FR-12, FR-13, FR-14).
+
+  The log is append-only: this module has functions to add entries and to read
+  them, and none to change or delete them. Note changes are logged in the same
+  database transaction as the change itself through `log_multi/5`, so a note is
+  never saved without its log entry, or the other way round.
+
+  `details` holds what changed, e.g. for an edit
+  `%{"title" => %{"old" => "Rent", "new" => "Rent (Dec)"}}`.
+  """
+
+  import Ecto.Query
+  alias Ecto.Multi
+  alias Notepad.{Authz, LocalTime, Paging, Repo}
+  alias Notepad.Audit.Entry
+
+  @typedoc "Who did it: a user, a username that may not exist (failed sign-in), or the system."
+  @type actor ::
+          Notepad.Accounts.User.t() | %{id: integer() | nil, username: String.t()} | :system
+
+  @doc "Writes one entry now, outside any other transaction."
+  @spec log(actor(), String.t(), keyword()) :: {:ok, Entry.t()} | {:error, Ecto.Changeset.t()}
+  def log(actor, action, opts \\ []) do
+    actor |> entry_changeset(action, opts) |> Repo.insert()
+  end
+
+  @doc """
+  Adds an entry to `multi`. `fun` receives the earlier results of the multi and
+  returns options: `:note_id` and `:details`.
+  """
+  @spec log_multi(Multi.t(), atom(), actor(), String.t(), (map() -> keyword())) :: Multi.t()
+  def log_multi(multi, name, actor, action, fun) when is_function(fun, 1) do
+    Multi.insert(multi, name, fn changes -> entry_changeset(actor, action, fun.(changes)) end)
+  end
+
+  @doc false
+  def entry_changeset(actor, action, opts) when is_binary(action) do
+    true = action in Entry.actions()
+    {user_id, username} = who(actor)
+
+    Ecto.Changeset.change(%Entry{}, %{
+      user_id: user_id,
+      username: String.slice(username, 0, 64),
+      action: action,
+      note_id: opts[:note_id],
+      details: opts[:details] || %{}
+    })
+  end
+
+  defp who(:system), do: {nil, "system"}
+  defp who(%{id: id, username: username}), do: {id, username || ""}
+
+  @doc """
+  Lists entries for an Admin, newest first.
+
+  Filters (all optional): `"user_id"`, `"action"`, `"from"` and `"to"` (local
+  dates, `YYYY-MM-DD`, inclusive), `"page"`.
+  """
+  @spec list(Notepad.Accounts.User.t(), map(), keyword()) ::
+          {:ok, Paging.page(Entry.t())} | {:error, :forbidden}
+  def list(actor, filters, opts \\ []) do
+    with :ok <- Authz.authorize(actor, :view_activity) do
+      query = filtered(filters)
+      ordered = order_by(query, [e], desc: e.inserted_at, desc: e.id)
+      {:ok, Paging.paginate(ordered, query, filters["page"], Keyword.get(opts, :per_page, 50))}
+    end
+  end
+
+  defp filtered(filters) do
+    Enum.reduce(filters, from(e in Entry), fn
+      {"user_id", value}, q ->
+        case Integer.parse(to_string(value)) do
+          {id, ""} -> where(q, [e], e.user_id == ^id)
+          _ -> q
+        end
+
+      {"action", action}, q when is_binary(action) and action != "" ->
+        where(q, [e], e.action == ^action)
+
+      {"from", date}, q ->
+        case parse_date(date) do
+          {:ok, d} -> where(q, [e], e.inserted_at >= ^LocalTime.start_of_local_day(d))
+          :error -> q
+        end
+
+      {"to", date}, q ->
+        case parse_date(date) do
+          {:ok, d} ->
+            where(q, [e], e.inserted_at < ^LocalTime.start_of_local_day(Date.add(d, 1)))
+
+          :error ->
+            q
+        end
+
+      _, q ->
+        q
+    end)
+  end
+
+  defp parse_date(value) when is_binary(value) do
+    case Date.from_iso8601(value) do
+      {:ok, d} -> {:ok, d}
+      _ -> :error
+    end
+  end
+
+  defp parse_date(_), do: :error
+end

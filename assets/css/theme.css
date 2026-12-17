@@ -1,0 +1,107 @@
+/* Notepad design tokens, after the OSWORKS Model 2 design system.
+
+   One set of tokens serves both themes: every colour is written as
+   light-dark(<light>, <dark>), and the theme is chosen by `color-scheme` on
+   <html> (see the end of this file):
+
+     <html data-theme="light">   always light
+     <html class="dark">          always dark   (data-theme="dark")
+     <html data-theme="system">   follows the desktop's setting
+
+   The tokens are Tailwind theme variables, so `bg-surface`, `text-ink-3`,
+   `border-line` and so on work as utilities, and the kit in osworks-ui.css
+   uses the same variables. Model 2's names are kept (`--color-brand*`, not
+   `accent`; `--ta-ring`, `--ta-radius-*`). */
+
+@theme static {
+  /* Surfaces, darkest to lightest in light mode. */
+  --color-canvas: light-dark(#f6f6f7, #0e0e11);
+  --color-surface: light-dark(#ffffff, #17171b);
+  --color-subtle: light-dark(#fafafb, #1b1b20);
+  --color-hover: light-dark(#f2f2f4, #222228);
+  --color-press: light-dark(#e9e9ed, #2a2a31);
+
+  /* Text: ink is body text, ink-2 secondary, ink-3 muted, ink-4 placeholder. */
+  --color-ink: light-dark(#17171c, #ececf1);
+  --color-ink-2: light-dark(#45454e, #c2c2cb);
+  --color-ink-3: light-dark(#6c6c77, #8f8f9b);
+  --color-ink-4: light-dark(#9b9ba6, #62626d);
+
+  /* Hairlines. */
+  --color-line: light-dark(#e5e5ea, #2a2a31);
+  --color-line-strong: light-dark(#d3d3da, #393942);
+  --color-line-soft: light-dark(#efeff2, #212127);
+
+  /* The one accent: Notepad's ink blue. */
+  --color-brand: light-dark(oklch(49% 0.18 263), oklch(66% 0.15 263));
+  --color-brand-hover: light-dark(
+    color-mix(in oklab, oklch(49% 0.18 263) 86%, black),
+    color-mix(in oklab, oklch(66% 0.15 263) 86%, white)
+  );
+  --color-brand-soft: light-dark(
+    color-mix(in oklab, oklch(49% 0.18 263) 10%, #ffffff),
+    color-mix(in oklab, oklch(66% 0.15 263) 18%, #17171b)
+  );
+  --color-brand-line: light-dark(
+    color-mix(in oklab, oklch(49% 0.18 263) 28%, #ffffff),
+    color-mix(in oklab, oklch(66% 0.15 263) 40%, #17171b)
+  );
+  --color-on-brand: light-dark(#ffffff, #0e0e11);
+
+  /* Colour with meaning: money in, money out / destructive, caution. */
+  --color-pos: light-dark(#18794e, #4cc38a);
+  --color-neg: light-dark(#c42b3c, #f2727f);
+  --color-warn: light-dark(#b45309, #f0a44b);
+
+  /* Pastel tag pairs (background / text). Dark backgrounds are the hue at 18%
+     on the surface colour, as Model 2 specifies. */
+  --color-tag-gray-bg: light-dark(#efeff2, #26262d);
+  --color-tag-gray: light-dark(#52525c, #b4b4bf);
+  --color-tag-yellow-bg: light-dark(#fbf1cc, color-mix(in oklab, #e0b100 18%, #17171b));
+  --color-tag-yellow: light-dark(#7a5600, #ecc75a);
+  --color-tag-blue-bg: light-dark(#e3eafd, color-mix(in oklab, #4a72f0 18%, #17171b));
+  --color-tag-blue: light-dark(#2b48b8, #9db3ff);
+  --color-tag-green-bg: light-dark(#dcf2e6, color-mix(in oklab, #2fa36b 18%, #17171b));
+  --color-tag-green: light-dark(#13653f, #6fd6a1);
+  --color-tag-red-bg: light-dark(#fde3e5, color-mix(in oklab, #e0434f 18%, #17171b));
+  --color-tag-red: light-dark(#a8202f, #ff9aa3);
+
+  /* Type: Inter, bundled (priv/static/fonts), never fetched. */
+  --font-sans: "Inter", "InterVariable", system-ui, "Noto Sans", "DejaVu Sans", sans-serif,
+    "Noto Color Emoji";
+  --font-mono: "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+
+  /* Model 2 runs 80–220ms; reduced motion cuts it to 1ms (osworks-ui.css). */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: light;
+
+  --ta-radius-sm: 6px;
+  --ta-radius-md: 10px;
+  --ta-radius-lg: 14px;
+  --ta-ring: 0 0 0 3px color-mix(in oklab, var(--color-brand) 24%, transparent);
+  --ta-ring-neg: 0 0 0 3px color-mix(in oklab, var(--color-neg) 22%, transparent);
+
+  /* Shadows are only for things that float: menus, sheets, dialogs, toasts. */
+  --ta-shadow-pop: light-dark(
+    0 12px 32px -8px rgb(15 15 25 / 0.16),
+    0 12px 32px -8px rgb(0 0 0 / 0.6)
+  );
+  --ta-shadow-xs: light-dark(0 1px 2px rgb(15 15 25 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4));
+  --ta-scrim: light-dark(rgb(20 20 30 / 0.28), rgb(0 0 0 / 0.55));
+
+  --ta-dur-fast: 90ms;
+  --ta-dur: 160ms;
+  --ta-dur-slow: 220ms;
+}
+
+:root.dark,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="system"] {
+  color-scheme: light dark;
+}
