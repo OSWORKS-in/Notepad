@@ -1,15 +1,27 @@
 defmodule NotepadWeb.AccountLive do
   @moduledoc """
-  The signed-in user's own account: who they are, changing the password
-  (FR-05) with a strength check, their recent sign-ins, the colour theme, and
-  the app's version with the Terms and Privacy Policy.
+  The signed-in user's own account: who they are on top, then one tab at a
+  time, so the page never scrolls: changing the password (FR-05) with a
+  strength check, their recent sign-ins, the colour theme, and the app's
+  version with the Terms and Privacy Policy. The tab is in the URL
+  (`?tab=sign-ins`).
   """
   use NotepadWeb, :live_view
 
   alias Notepad.{Accounts, Audit, Authz, LocalTime, Notes}
 
+  @tabs [
+    {"password", "Password", "hero-key"},
+    {"sign-ins", "Sign-ins", "hero-finger-print"},
+    {"appearance", "Appearance", "hero-swatch"},
+    {"about", "About", "hero-information-circle"}
+  ]
+  @tab_ids Enum.map(@tabs, &elem(&1, 0))
+
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :tabs, @tabs)
+
     ~H"""
     <Layouts.app
       flash={@flash}
@@ -19,24 +31,22 @@ defmodule NotepadWeb.AccountLive do
       wide
     >
       <div class="acct">
-        <section id="account-header" class="card acct-hero">
-          <div class="acct-hero-id">
-            <.avatar name={@current_user.username} size="lg" class="acct-avatar" />
-            <div class="min-w-0">
+        <section id="account-header" class="acct-head">
+          <.avatar name={@current_user.username} size="lg" class="acct-avatar" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 id="account-name" class="acct-name">{@current_user.username}</h2>
-              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <.tag :if={Authz.admin?(@current_user)} color="blue">
-                  <.icon name="hero-shield-check-mini" class="size-3.5" /> Admin
-                </.tag>
-                <.tag :if={not Authz.admin?(@current_user)}>User</.tag>
-                <.tag color="green" dot>Active</.tag>
-              </div>
-              <p class="acct-role-text">
-                {if Authz.admin?(@current_user),
-                  do: "You can see every note, manage users, read the activity log and make backups.",
-                  else: "You can see and change your own notes."}
-              </p>
+              <.tag :if={Authz.admin?(@current_user)} color="blue">
+                <.icon name="hero-shield-check-mini" class="size-3.5" /> Admin
+              </.tag>
+              <.tag :if={not Authz.admin?(@current_user)}>User</.tag>
+              <.tag color="green" dot>Active</.tag>
             </div>
+            <p class="acct-role-text">
+              {if Authz.admin?(@current_user),
+                do: "You can see every note, manage users, read the activity log and make backups.",
+                else: "You can see and change your own notes."}
+            </p>
           </div>
           <dl class="acct-facts">
             <div id="fact-since">
@@ -54,162 +64,193 @@ defmodule NotepadWeb.AccountLive do
           </dl>
         </section>
 
-        <div class="acct-grid">
-          <.card
-            id="password-panel"
-            icon="hero-key"
-            title="Change password"
-            class="acct-security"
+        <nav class="acct-tabs" role="tablist" aria-label="Account">
+          <.link
+            :for={{id, label, icon} <- @tabs}
+            patch={tab_path(id)}
+            replace
+            id={"account-tab-#{id}"}
+            class="acct-tab"
+            role="tab"
+            aria-selected={to_string(@tab == id)}
+            aria-controls="account-body"
           >
-            <:desc>You stay signed in after the change.</:desc>
-            <.form for={@form} id="password-form" phx-change="validate" phx-submit="save">
-              <.input
-                field={@form[:current_password]}
-                type="password"
-                label="Current password"
-                icon="hero-lock-closed"
-                value=""
-                autocomplete="current-password"
-                required
-              />
-              <div class="acct-pw-pair">
-                <.input
-                  field={@form[:password]}
-                  type="password"
-                  label="New password"
-                  icon="hero-key"
-                  value=""
-                  autocomplete="new-password"
-                  required
-                />
-                <.input
-                  field={@form[:password_confirmation]}
-                  type="password"
-                  label="Type the new password again"
-                  icon="hero-key"
-                  value=""
-                  autocomplete="new-password"
-                  required
-                />
-              </div>
+            <.icon name={icon} class="size-4" /> {label}
+          </.link>
+        </nav>
 
-              <div id="password-strength" class="pw-meter" data-score={@strength.score}>
-                <div class="pw-meter-bars" aria-hidden="true">
-                  <span :for={_ <- 1..4} class="pw-meter-bar"></span>
-                </div>
-                <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
-                  {@strength.label}
-                </span>
-              </div>
-
-              <ul id="password-checks" class="pw-checks">
-                <li
-                  :for={{id, ok?, text} <- @checks}
-                  id={"check-#{id}"}
-                  class={["pw-check", ok? && "pw-check-ok"]}
-                  data-ok={to_string(ok?)}
-                >
-                  <.icon
-                    name={if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"}
-                    class="size-4 shrink-0"
+        <div id="account-body" class="acct-body" role="tabpanel">
+          <%= case @tab do %>
+            <% "password" -> %>
+              <section id="password-panel" class="acct-section">
+                <header class="acct-section-head">
+                  <h3>Change password</h3>
+                  <p>You stay signed in after the change.</p>
+                </header>
+                <.form for={@form} id="password-form" phx-change="validate" phx-submit="save">
+                  <.input
+                    field={@form[:current_password]}
+                    type="password"
+                    label="Current password"
+                    icon="hero-lock-closed"
+                    value=""
+                    autocomplete="current-password"
+                    required
                   />
-                  {text}
-                </li>
-              </ul>
-
-              <div class="form-actions">
-                <.button type="submit" variant="primary" icon="hero-check">
-                  Change password
-                </.button>
-                <span class="text-[12px] text-ink-3">
-                  Forgotten it? Your Admin can set a new one.
-                </span>
-              </div>
-            </.form>
-          </.card>
-
-          <div class="acct-side">
-            <.card id="sign-ins" icon="hero-finger-print" title="Recent sign-ins">
-              <:desc>On your account, newest first. Not you? Tell your Admin.</:desc>
-              <ol :if={@sign_ins != []} class="acct-signins">
-                <li :for={entry <- @sign_ins} id={"sign-in-#{entry.id}"} class="acct-signin">
-                  <span class={[
-                    "acct-signin-icon",
-                    entry.action == "sign_in_failed" && "acct-signin-failed"
-                  ]}>
-                    <.icon
-                      name={
-                        if entry.action == "sign_in",
-                          do: "hero-arrow-right-end-on-rectangle-mini",
-                          else: "hero-exclamation-triangle-mini"
-                      }
-                      class="size-4"
+                  <div class="acct-pw-pair">
+                    <.input
+                      field={@form[:password]}
+                      type="password"
+                      label="New password"
+                      icon="hero-key"
+                      value=""
+                      autocomplete="new-password"
+                      required
                     />
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block font-medium text-ink">{sign_in_text(entry)}</span>
-                    <span class="block text-[12px] text-ink-3">
+                    <.input
+                      field={@form[:password_confirmation]}
+                      type="password"
+                      label="Type the new password again"
+                      icon="hero-key"
+                      value=""
+                      autocomplete="new-password"
+                      required
+                    />
+                  </div>
+
+                  <div id="password-strength" class="pw-meter" data-score={@strength.score}>
+                    <div class="pw-meter-bars" aria-hidden="true">
+                      <span :for={_ <- 1..4} class="pw-meter-bar"></span>
+                    </div>
+                    <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
+                      {@strength.label}
+                    </span>
+                  </div>
+
+                  <ul id="password-checks" class="pw-checks">
+                    <li
+                      :for={{id, ok?, text} <- @checks}
+                      id={"check-#{id}"}
+                      class={["pw-check", ok? && "pw-check-ok"]}
+                      data-ok={to_string(ok?)}
+                    >
+                      <.icon
+                        name={if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"}
+                        class="size-4 shrink-0"
+                      />
+                      {text}
+                    </li>
+                  </ul>
+
+                  <div class="form-actions">
+                    <.button type="submit" variant="primary" icon="hero-check">
+                      Change password
+                    </.button>
+                    <span class="text-[12px] text-ink-3">
+                      Forgotten it? Your Admin can set a new one.
+                    </span>
+                  </div>
+                </.form>
+              </section>
+            <% "sign-ins" -> %>
+              <section id="sign-ins" class="acct-section">
+                <header class="acct-section-head">
+                  <h3>Recent sign-ins</h3>
+                  <p>On your account, newest first. Not you? Tell your Admin.</p>
+                </header>
+                <ol :if={@sign_ins != []} class="acct-signins">
+                  <li :for={entry <- @sign_ins} id={"sign-in-#{entry.id}"} class="acct-signin">
+                    <span class={[
+                      "acct-signin-icon",
+                      entry.action == "sign_in_failed" && "acct-signin-failed"
+                    ]}>
+                      <.icon
+                        name={
+                          if entry.action == "sign_in",
+                            do: "hero-arrow-right-end-on-rectangle-mini",
+                            else: "hero-exclamation-triangle-mini"
+                        }
+                        class="size-4"
+                      />
+                    </span>
+                    <span class="min-w-0 flex-1 font-medium text-ink">{sign_in_text(entry)}</span>
+                    <span class="acct-signin-time" title={LocalTime.format(entry.inserted_at)}>
                       {LocalTime.friendly(entry.inserted_at)}
                     </span>
-                  </span>
-                </li>
-              </ol>
-              <p :if={@sign_ins == []} class="text-[13px] text-ink-3">
-                Nothing yet. Each time you sign in with your password it is listed here.
-              </p>
-            </.card>
-
-            <.card id="appearance" icon="hero-swatch" title="Appearance">
-              <:desc>Kept on this computer.</:desc>
-              <div class="theme-cards" role="group" aria-label="Colour theme">
-                <button
-                  :for={
-                    {choice, label} <- [
-                      {"light", "Light"},
-                      {"dark", "Dark"},
-                      {"system", "Same as desktop"}
-                    ]
-                  }
-                  type="button"
-                  id={"appearance-#{choice}"}
-                  class="theme-card"
-                  data-choice={choice}
-                  phx-click={JS.dispatch("notepad:set-theme", detail: %{theme: choice})}
-                >
-                  <span class={["theme-thumb", "theme-thumb-#{choice}"]} aria-hidden="true">
-                    <span class="theme-thumb-bar"></span>
-                    <span class="theme-thumb-line"></span>
-                    <span class="theme-thumb-line theme-thumb-line-short"></span>
-                  </span>
-                  <span class="theme-card-label">{label}</span>
-                </button>
-              </div>
-            </.card>
-
-            <.card id="about" icon="hero-information-circle" title="About Notepad">
-              <dl class="dl">
-                <dt>Version</dt>
-                <dd id="about-version" class="tabular">{Layouts.app_version()}</dd>
-                <dt>Made by</dt>
-                <dd>OS Works</dd>
-                <dt>Your data</dt>
-                <dd>Kept on this computer only</dd>
-              </dl>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <.link href={~p"/terms"} id="about-terms" class="btn btn-sm">
-                  <.icon name="hero-document-text" /> Terms of Service
-                </.link>
-                <.link href={~p"/privacy"} id="about-privacy" class="btn btn-sm">
-                  <.icon name="hero-shield-check" /> Privacy Policy
-                </.link>
-              </div>
-            </.card>
-          </div>
+                  </li>
+                </ol>
+                <p :if={@sign_ins == []} class="text-[13px] text-ink-3">
+                  Nothing yet. Each time you sign in with your password it is listed here.
+                </p>
+              </section>
+            <% "appearance" -> %>
+              <section id="appearance" class="acct-section">
+                <header class="acct-section-head">
+                  <h3>Appearance</h3>
+                  <p>Kept on this computer.</p>
+                </header>
+                <div class="theme-cards" role="group" aria-label="Colour theme">
+                  <button
+                    :for={
+                      {choice, label} <- [
+                        {"light", "Light"},
+                        {"dark", "Dark"},
+                        {"system", "Same as desktop"}
+                      ]
+                    }
+                    type="button"
+                    id={"appearance-#{choice}"}
+                    class="theme-card"
+                    data-choice={choice}
+                    phx-click={JS.dispatch("notepad:set-theme", detail: %{theme: choice})}
+                  >
+                    <span class={["theme-thumb", "theme-thumb-#{choice}"]} aria-hidden="true">
+                      <span class="theme-thumb-bar"></span>
+                      <span class="theme-thumb-line"></span>
+                      <span class="theme-thumb-line theme-thumb-line-short"></span>
+                    </span>
+                    <span class="theme-card-label">{label}</span>
+                  </button>
+                </div>
+              </section>
+            <% "about" -> %>
+              <section id="about" class="acct-section">
+                <header class="acct-section-head">
+                  <h3>About Notepad</h3>
+                  <p>The version you are running, and the legal pages.</p>
+                </header>
+                <dl class="acct-about">
+                  <div>
+                    <dt>Version</dt>
+                    <dd id="about-version" class="tabular">{Layouts.app_version()}</dd>
+                  </div>
+                  <div>
+                    <dt>Made by</dt>
+                    <dd>OS Works</dd>
+                  </div>
+                  <div>
+                    <dt>Your data</dt>
+                    <dd>Kept on this computer only</dd>
+                  </div>
+                </dl>
+                <div class="mt-5 flex flex-wrap gap-2">
+                  <.link href={~p"/terms"} id="about-terms" class="btn btn-sm">
+                    <.icon name="hero-document-text" /> Terms of Service
+                  </.link>
+                  <.link href={~p"/privacy"} id="about-privacy" class="btn btn-sm">
+                    <.icon name="hero-shield-check" /> Privacy Policy
+                  </.link>
+                </div>
+              </section>
+          <% end %>
         </div>
       </div>
     </Layouts.app>
     """
   end
+
+  defp tab_path("password"), do: ~p"/account"
+  defp tab_path(tab), do: ~p"/account?#{[tab: tab]}"
 
   @impl true
   def mount(_params, _session, socket) do
@@ -225,7 +266,22 @@ defmodule NotepadWeb.AccountLive do
        Enum.find_value(sign_ins, &(&1.action == "sign_in" && &1.inserted_at))
      )
      |> assign(:note_count, Notes.count_own(user))
+     |> assign(:tab, "password")
      |> assign_password(blank_form(), %{})}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    tab = if params["tab"] in @tab_ids, do: params["tab"], else: "password"
+
+    # The password boxes start empty each time the tab is shown, so the
+    # strength meter and checks start over with them.
+    socket =
+      if tab != socket.assigns.tab,
+        do: assign_password(socket, blank_form(), %{}),
+        else: socket
+
+    {:noreply, assign(socket, :tab, tab)}
   end
 
   @impl true
