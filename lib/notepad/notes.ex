@@ -65,6 +65,17 @@ defmodule Notepad.Notes do
     end
   end
 
+  @doc "How many notes each user owns, as `%{owner_id => count}`. Admins only."
+  @spec count_by_owner(Notepad.Accounts.User.t()) :: {:ok, map()} | {:error, :forbidden}
+  def count_by_owner(actor) do
+    with :ok <- Authz.authorize(actor, :manage_users) do
+      {:ok,
+       from(n in Note, group_by: n.owner_id, select: {n.owner_id, count(n.id)})
+       |> Repo.all()
+       |> Map.new()}
+    end
+  end
+
   @doc false
   # The notes `actor` may see. Also used by the CSV export.
   def visible_to(actor) do

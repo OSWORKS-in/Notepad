@@ -5,7 +5,7 @@ defmodule NotepadWeb.Admin.UsersLive do
   """
   use NotepadWeb, :live_view
 
-  alias Notepad.{Accounts, LocalTime}
+  alias Notepad.{Accounts, Audit, LocalTime, Notes}
 
   @impl true
   def render(assigns) do
@@ -16,6 +16,7 @@ defmodule NotepadWeb.Admin.UsersLive do
       active={:users}
       title="Users"
       count={"#{@user_count} active"}
+      wide
     >
       <:actions>
         <.button variant="primary" icon="hero-user-plus" phx-click="new" id="add-user">
@@ -23,60 +24,136 @@ defmodule NotepadWeb.Admin.UsersLive do
         </.button>
       </:actions>
 
-      <.table id="users" rows={@streams.users}>
-        <:col :let={{_id, user}} label="User" icon="hero-user">
-          <span class="inline-flex items-center gap-2">
-            <.avatar name={user.username} size="sm" />
-            <span class="font-medium text-ink">{user.username}</span>
-            <span :if={user.id == @current_user.id} class="text-ink-4">(you)</span>
-          </span>
-        </:col>
-        <:col :let={{_id, user}} label="Role">
-          <.tag :if={user.role == :admin} color="blue">Admin</.tag>
-          <.tag :if={user.role == :user}>User</.tag>
-        </:col>
-        <:col :let={{_id, user}} label="Status">
-          <.tag :if={user.active} color="green" dot>Active</.tag>
-          <.tag :if={!user.active} color="red" dot>Switched off</.tag>
-        </:col>
-        <:col :let={{_id, user}} label="Added" class="cell-muted whitespace-nowrap">
-          {LocalTime.format(user.inserted_at)}
-        </:col>
-        <:action :let={{_id, user}}>
-          <.button
-            size="sm"
-            variant="ghost"
-            icon="hero-key"
-            phx-click="start_reset"
-            phx-value-id={user.id}
-            id={"reset-#{user.id}"}
+      <div id="users-summary" class="stat-row mb-4">
+        <.stat_tile id="stat-admins" icon="hero-shield-check" label="Admins">
+          {@stats.admins}
+          <:sub>See every note and manage users</:sub>
+        </.stat_tile>
+        <.stat_tile id="stat-users" icon="hero-user" label="Users">
+          {@stats.users}
+          <:sub>See only their own notes</:sub>
+        </.stat_tile>
+        <.stat_tile
+          id="stat-off"
+          icon="hero-no-symbol"
+          label="Switched off"
+          tone={if @stats.off > 0, do: "warn", else: "brand"}
+        >
+          {@stats.off}
+          <:sub>Cannot sign in; their notes stay</:sub>
+        </.stat_tile>
+      </div>
+
+      <section class="card overflow-hidden">
+        <div class="viewbar-row items-center!">
+          <.form
+            for={@search_form}
+            id="users-search-form"
+            phx-change="search"
+            phx-submit="search"
+            class="w-full max-w-72"
           >
-            Password
-          </.button>
-          <.button
-            :if={user.active and user.id != @current_user.id}
-            size="sm"
-            variant="danger-ghost"
-            icon="hero-no-symbol"
-            phx-click="ask_deactivate"
-            phx-value-id={user.id}
-            id={"off-#{user.id}"}
-          >
-            Switch off
-          </.button>
-          <.button
-            :if={!user.active}
-            size="sm"
-            variant="ghost"
-            icon="hero-arrow-path"
-            phx-click="activate"
-            phx-value-id={user.id}
-            id={"on-#{user.id}"}
-          >
-            Switch on
-          </.button>
-        </:action>
-      </.table>
+            <div class="relative">
+              <.icon
+                name="hero-magnifying-glass-micro"
+                class="pointer-events-none absolute top-1/2 left-2.5 z-1 size-3.5 -translate-y-1/2 text-ink-4"
+              />
+              <.input
+                field={@search_form[:q]}
+                id="users-search"
+                type="search"
+                placeholder="Search by username"
+                autocomplete="off"
+                spellcheck="false"
+                phx-debounce="150"
+                class="input pl-8"
+              />
+            </div>
+          </.form>
+          <p id="users-shown" class="ml-auto text-[12px] text-ink-3 tabular">
+            <%= if @query == "" do %>
+              {@total} {if @total == 1, do: "user", else: "users"}
+            <% else %>
+              {@shown} of {@total} shown
+            <% end %>
+          </p>
+        </div>
+
+        <.table id="users" rows={@streams.users}>
+          <:col :let={{_id, user}} label="User">
+            <span class="inline-flex items-center gap-2.5">
+              <.avatar name={user.username} />
+              <span class={["font-medium", if(user.active, do: "text-ink", else: "text-ink-3")]}>
+                {user.username}
+              </span>
+              <span :if={user.id == @current_user.id} class="text-[12px] text-ink-4">(you)</span>
+            </span>
+          </:col>
+          <:col :let={{_id, user}} label="Role" class="w-[110px]">
+            <.tag :if={user.role == :admin} color="blue">Admin</.tag>
+            <.tag :if={user.role == :user}>User</.tag>
+          </:col>
+          <:col :let={{_id, user}} label="Status" class="w-[140px]">
+            <.tag :if={user.active} color="green" dot>Active</.tag>
+            <.tag :if={!user.active} color="red" dot>Switched off</.tag>
+          </:col>
+          <:col :let={{_id, user}} label="Notes" class="w-[90px] cell-num">
+            {Map.get(@note_counts, user.id, 0)}
+          </:col>
+          <:col :let={{_id, user}} label="Last sign-in" class="w-[180px] cell-muted">
+            <%= case Map.get(@last_sign_ins, user.id) do %>
+              <% nil -> %>
+                <span class="text-ink-4">Never</span>
+              <% at -> %>
+                <span title={LocalTime.format(at)}>{LocalTime.friendly(at)}</span>
+            <% end %>
+          </:col>
+          <:col :let={{_id, user}} label="Added" class="w-[180px] cell-muted">
+            <span title={LocalTime.format(user.inserted_at)}>
+              {LocalTime.friendly(user.inserted_at)}
+            </span>
+          </:col>
+          <:action :let={{_id, user}}>
+            <.button
+              size="sm"
+              variant="ghost"
+              icon="hero-key"
+              phx-click="start_reset"
+              phx-value-id={user.id}
+              id={"reset-#{user.id}"}
+            >
+              Password
+            </.button>
+            <.button
+              :if={user.active and user.id != @current_user.id}
+              size="sm"
+              variant="danger-ghost"
+              icon="hero-no-symbol"
+              phx-click="ask_deactivate"
+              phx-value-id={user.id}
+              id={"off-#{user.id}"}
+            >
+              Switch off
+            </.button>
+            <.button
+              :if={!user.active}
+              size="sm"
+              variant="ghost"
+              icon="hero-arrow-path"
+              phx-click="activate"
+              phx-value-id={user.id}
+              id={"on-#{user.id}"}
+            >
+              Switch on
+            </.button>
+          </:action>
+          <:empty>
+            <.empty_state icon="hero-magnifying-glass" title="No users match">
+              No username contains “{@query}”.
+            </.empty_state>
+          </:empty>
+        </.table>
+      </section>
 
       <div class="callout callout-info mt-4">
         <.icon name="hero-information-circle" class="callout-icon" />
@@ -218,12 +295,21 @@ defmodule NotepadWeb.Admin.UsersLive do
        new_form: nil,
        reset_form: nil,
        reset_user: nil,
-       confirm_user: nil
+       confirm_user: nil,
+       query: "",
+       search_form: to_form(%{"q" => ""}, as: :search)
      )
      |> load_users()}
   end
 
   @impl true
+  def handle_event("search", %{"search" => %{"q" => q}}, socket) do
+    {:noreply,
+     socket
+     |> assign(query: String.trim(q), search_form: to_form(%{"q" => q}, as: :search))
+     |> show_users()}
+  end
+
   def handle_event("new", _params, socket) do
     form = to_form(Accounts.change_new_user(%{"role" => "user"}))
     {:noreply, assign(socket, new_form: form, reset_form: nil)}
@@ -333,16 +419,43 @@ defmodule NotepadWeb.Admin.UsersLive do
   end
 
   defp load_users(socket) do
-    case Accounts.list_users(socket.assigns.current_user) do
-      {:ok, users} ->
-        socket
-        |> assign(:users, users)
-        |> assign(:user_count, Enum.count(users, & &1.active))
-        |> stream(:users, users, reset: true)
+    actor = socket.assigns.current_user
 
-      {:error, :forbidden} ->
-        forbidden(socket)
+    with {:ok, users} <- Accounts.list_users(actor),
+         {:ok, note_counts} <- Notes.count_by_owner(actor),
+         {:ok, last_sign_ins} <- Audit.last_sign_ins(actor) do
+      socket
+      |> assign(
+        users: users,
+        user_count: Enum.count(users, & &1.active),
+        total: length(users),
+        note_counts: note_counts,
+        last_sign_ins: last_sign_ins,
+        stats: %{
+          admins: Enum.count(users, &(&1.active and &1.role == :admin)),
+          users: Enum.count(users, &(&1.active and &1.role == :user)),
+          off: Enum.count(users, &(not &1.active))
+        }
+      )
+      |> show_users()
+    else
+      {:error, :forbidden} -> forbidden(socket)
     end
+  end
+
+  # Streams the users whose name contains the search text.
+  defp show_users(socket) do
+    q = String.downcase(socket.assigns.query)
+
+    shown =
+      if q == "",
+        do: socket.assigns.users,
+        else:
+          Enum.filter(socket.assigns.users, &String.contains?(String.downcase(&1.username), q))
+
+    socket
+    |> assign(:shown, length(shown))
+    |> stream(:users, shown, reset: true)
   end
 
   defp find_user(socket, id) do

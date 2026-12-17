@@ -103,6 +103,15 @@ defmodule Notepad.Backup do
     end
   end
 
+  @doc "How many rows a backup made now would hold, per table. Admins only."
+  @spec current_counts(User.t()) :: {:ok, map()} | {:error, :forbidden}
+  def current_counts(actor) do
+    with :ok <- authorize(actor, :backup), do: {:ok, table_counts()}
+  end
+
+  defp table_counts,
+    do: Map.new(@tables, fn {table, schema} -> {table, Repo.aggregate(schema, :count)} end)
+
   defp authorize(:system, _action), do: :ok
   defp authorize(actor, action), do: Authz.authorize(actor, action)
 
@@ -152,7 +161,7 @@ defmodule Notepad.Backup do
   end
 
   defp write_rows(io) do
-    counts = Map.new(@tables, fn {table, schema} -> {table, Repo.aggregate(schema, :count)} end)
+    counts = table_counts()
 
     header = %{
       "format" => @magic,

@@ -301,7 +301,14 @@ defmodule NotepadWeb.CoreComponents do
         name={@name}
         id={@id}
         value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-        class={@class || ["input", @errors != [] && "input-error"]}
+        class={
+          @class ||
+            [
+              "input",
+              @type == "date" && @value in [nil, ""] && "input-empty",
+              @errors != [] && "input-error"
+            ]
+        }
         aria-invalid={@errors != [] && "true"}
         {@rest}
       />
@@ -411,6 +418,39 @@ defmodule NotepadWeb.CoreComponents do
         {render_slot(@inner_block)}
       </div>
     </section>
+    """
+  end
+
+  @doc """
+  A summary tile: an icon, a label, a value and an optional line beneath.
+
+  ## Examples
+
+      <.stat_tile id="stat-admins" icon="hero-shield-check" label="Admins">
+        2
+        <:sub>can see every note</:sub>
+      </.stat_tile>
+  """
+  attr :id, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :tone, :string, default: "brand", values: ~w(brand warn)
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+  slot :sub
+
+  def stat_tile(assigns) do
+    ~H"""
+    <div id={@id} class={["stat-tile", @tone == "warn" && "stat-tile-warn", @class]}>
+      <div class={["card-icon", @tone == "warn" && "card-icon-warn"]}>
+        <.icon name={@icon} />
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="stat-label">{@label}</p>
+        <p class="stat-value mt-0.5 truncate">{render_slot(@inner_block)}</p>
+        <p :if={@sub != []} class="stat-sub">{render_slot(@sub)}</p>
+      </div>
+    </div>
     """
   end
 
@@ -715,6 +755,11 @@ defmodule NotepadWeb.CoreComponents do
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
 
+  attr :valign, :string,
+    default: "middle",
+    values: ~w(middle top),
+    doc: "top lines up the first line of every cell, for rows with long text"
+
   slot :col, required: true do
     attr :label, :string
     attr :class, :string
@@ -732,7 +777,7 @@ defmodule NotepadWeb.CoreComponents do
 
     ~H"""
     <div class="dt-wrap">
-      <table class="dt">
+      <table class={["dt", @valign == "top" && "dt-top"]}>
         <thead>
           <tr>
             <th :for={col <- @col} class={col[:class]}>
