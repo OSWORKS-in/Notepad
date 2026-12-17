@@ -70,4 +70,5 @@ must be run again on 0.2.0 before sign-off:
 | AT-10 | Killing the app while typing: every save that was committed has its log entry; the open session is closed on the next start. Count `note_update` entries against saves as for `note_create`. |
 | AT-11 | Backups now also hold versions, pins and stars, and images. Backups made by 0.1.0 still restore. |
 | AT-14 | Run the full suite on PostgreSQL again. |
+| AT-03, AT-06 (review, 17 Dec) | The side panel starts closed after every sign-in and opens only from its button or Ctrl+. The pin icon is a pushpin. A failed save shows its real reason (never "please check the note"), small structure slips are repaired and saved, database or timeout trouble is retried, and failures go to `~/.local/state/notepad-poc/notepad.log`. Terms and Privacy were updated to match and redesigned. |
 

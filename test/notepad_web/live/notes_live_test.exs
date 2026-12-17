@@ -85,6 +85,7 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#page-total", "₹1.00")
     end
 
+    @tag :capture_log
     test "creates a note by autosave once it has a title (FR-06)", %{conn: conn, user: user} do
       {:ok, view, _html} = live(conn, ~p"/notes/new")
       assert has_element?(view, "#rt-new[data-rt-root]")
@@ -95,7 +96,7 @@ defmodule NotepadWeb.NotesLiveTest do
       assert Repo.all(Note) == []
 
       autosave(view, "new", %{"title" => "Milk", "amount" => "1.234"})
-      assert_reply(view, %{status: "invalid", message: "Amount: " <> _})
+      assert_reply(view, %{status: "invalid", message: "Not saved – Amount: " <> _})
       assert has_element?(view, "#amount-error")
       assert Repo.all(Note) == []
 
@@ -173,6 +174,66 @@ defmodule NotepadWeb.NotesLiveTest do
       view |> element("#load-theirs") |> render_click()
       refute has_element?(view, "#conflict-banner")
       assert has_element?(view, "#note_title[value='Rent (elsewhere)']")
+    end
+
+    test "a note with odd structure from the editor is repaired and saved, not refused",
+         %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Table")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      odd = %{
+        "type" => "doc",
+        "content" => [
+          %{
+            "type" => "heading",
+            "attrs" => %{"level" => 5},
+            "content" => [%{"type" => "text", "text" => "Big"}]
+          },
+          %{
+            "type" => "table",
+            "content" => [
+              %{
+                "type" => "tableRow",
+                "content" => [
+                  %{"type" => "tableCell", "content" => [%{"type" => "text", "text" => "cell"}]}
+                ]
+              }
+            ]
+          },
+          %{
+            "type" => "paragraph",
+            "content" => [
+              %{"type" => "text", "text" => ""},
+              %{
+                "type" => "text",
+                "text" => "red",
+                "marks" => [%{"type" => "textStyle", "attrs" => %{"color" => "rgb(255, 0, 0)"}}]
+              }
+            ]
+          }
+        ]
+      }
+
+      autosave(view, to_string(note.id), %{"title" => "Table", "content" => odd})
+      assert_reply(view, %{status: "saved"})
+
+      saved = Repo.get!(Note, note.id)
+      assert saved.body =~ "cell"
+      assert saved.body =~ "red"
+    end
+
+    @tag :capture_log
+    test "a refused save says why, never a generic message", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Long")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      long = Content.from_text(String.duplicate("a", Content.max_bytes() + 10))
+      autosave(view, to_string(note.id), %{"title" => "Long", "content" => long})
+
+      assert_reply(view, %{status: "invalid", message: message})
+      assert message =~ "too long to save (2.1 MB; the limit is 2 MB)"
+      refute message =~ "please check the note"
+      assert Repo.get!(Note, note.id).body == note.body
     end
 
     test "opens a note beside the list and keeps it open while searching", %{
@@ -337,6 +398,9 @@ defmodule NotepadWeb.NotesLiveTest do
         end)
 
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      # Closed until the user opens it with the panel button.
+      assert has_element?(view, "#note-panel[hidden]")
+      view |> element("#panel-toggle") |> render_click()
       assert has_element?(view, "#note-panel:not([hidden])")
       assert has_element?(view, "#outline", "Goals")
 
@@ -354,9 +418,20 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#note-panel:not([hidden])")
     end
 
-    test "starts closed when the panel was closed before", %{conn: conn, user: user} do
+    test "stays open on the next note once the user opened it", %{conn: conn, user: user} do
       note = note_fixture(user, title: "Plan")
-      conn = Plug.Test.put_req_cookie(conn, "np_panel", "closed")
+      conn = Plug.Test.put_req_cookie(conn, "np_panel", "open")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      assert has_element?(view, "#note-panel:not([hidden])")
+    end
+
+    test "starts closed with no remembered choice, or an unknown one",
+         %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Plan")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      assert has_element?(view, "#note-panel[hidden]")
+
+      conn = Plug.Test.put_req_cookie(conn, "np_panel", "weird")
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
       assert has_element?(view, "#note-panel[hidden]")
     end
@@ -370,7 +445,10 @@ defmodule NotepadWeb.NotesLiveTest do
       {:ok, view, _html} = live(conn, ~p"/notes/#{a.id}")
       view |> element("#pin-note") |> render_click()
       assert has_element?(view, "#pin-note.is-on")
-      assert has_element?(view, "#notes-#{a.id} .note-row-pin")
+      assert has_element?(view, "#notes-#{a.id} .note-row-pin.np-pin-solid")
+      # A pushpin, not the map marker it used to be.
+      assert has_element?(view, "#pin-note .np-pin-solid")
+      refute has_element?(view, "[class*=hero-map-pin]")
       refute has_element?(view, "#notes-#{b.id} .note-row-pin")
 
       view |> element("#star-note") |> render_click()
@@ -413,6 +491,7 @@ defmodule NotepadWeb.NotesLiveTest do
       {:ok, note} = Notes.update_note(user, note.id, %{"title" => "Rent paid"})
 
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      view |> element("#panel-toggle") |> render_click()
       view |> element("#panel-tab-history") |> render_click()
 
       {:ok, versions} = Notes.list_versions(user, note.id)

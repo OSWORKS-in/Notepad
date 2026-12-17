@@ -68,6 +68,8 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    /* Room for the reason of a failed save; the rest is in the tooltip. */
+    max-width: min(720px, calc(100% - 120px));
     height: 26px;
     padding: 0 10px 0 8px;
     border-radius: 999px;
@@ -89,7 +91,7 @@
     flex-shrink: 0;
   }
 
-  /* Saved is green, saving is yellow, failed is red. "Add a title" and a new
+  /* Saved is green, saving (or trying again) is yellow, failed is red. "Add a title" and a new
      note that was never saved stay neutral: nothing has gone wrong. */
   .save-status[data-state="saved"] {
     background: var(--color-tag-green-bg);
@@ -97,7 +99,8 @@
   }
 
   .save-status[data-state="pending"],
-  .save-status[data-state="saving"] {
+  .save-status[data-state="saving"],
+  .save-status[data-state="retry"] {
     background: var(--color-tag-yellow-bg);
     color: var(--color-tag-yellow);
   }
@@ -1526,6 +1529,7 @@
   .save-status[data-state="saved"] .save-icon-saved,
   .save-status[data-state="saving"] .save-icon-saving,
   .save-status[data-state="pending"] .save-icon-saving,
+  .save-status[data-state="retry"] .save-icon-saving,
   .save-status[data-state="offline"] .save-icon-offline,
   .save-status[data-state="error"] .save-icon-warn,
   .save-status[data-state="warn"] .save-icon-info,

@@ -59,18 +59,24 @@ It has light and dark themes from the same tokens.
   before one) outlines it, and a second press removes it. Ctrl+Z brings it back. The editor is plain JavaScript in `assets/js/editor/` with no npm
   packages; the server checks every document against a whitelist
   (`Notepad.Notes.Content`) and escapes it when drawing it (`NotepadWeb.NotesLive.Doc`).
-- **Autosave.** Changes are saved about 1.5 seconds after typing stops, and at once when
-  leaving the note or the window. The bar shows Saving…, Saved, or Offline (retries on
-  its own). A new note is saved once it has a title. If someone else saved the note in
+- **Autosave.** Changes are saved about 1.2 seconds after typing stops, and at once when
+  leaving the note or the window. The bar shows Saving…, Saved, or what went wrong:
+  *Offline – will save when back* (connection lost), *Notepad is taking too long to reply*
+  or *The database is busy* (retried after 4, 8, then every 15 seconds), or *Not saved –*
+  followed by the actual reason (for example the amount, or a note over 2 MB). The full
+  message is also in the tooltip. The server repairs small structure slips from the editor
+  (empty text, text straight in a table cell, a heading level above 3, an unknown colour)
+  instead of refusing the save. A new note is saved once it has a title. If someone else saved the note in
   the meantime, a banner offers their version or yours. Each save writes its activity log
   entry (old and new values) in the same transaction as the note (FR-12). The Activity
   screen shows the saves of one edit session (from opening a note to leaving it, or 2
   minutes idle) as **one row**: first value → last value, the session's times and how many
   saves it took.
-- **Side panel.** Opened and closed with the panel button or Ctrl+. (kept per computer in
-  the `np_panel` cookie). Tabs: Outline (headings, click to jump), Info (words,
+- **Side panel.** Closed when you sign in; opened and closed with the panel button or
+  Ctrl+. Once opened it stays open from note to note until you close it or sign out (the
+  `np_panel` cookie, cleared at every sign-in and sign-out). Tabs: Outline (headings, click to jump), Info (words,
   characters, paragraphs, read time, created and edited by), History (versions, preview,
-  restore) and Images. Pin and star are personal. The list is newest first (FR-09); the
+  restore) and Images. Pin (a pushpin icon) and star are personal. The list is newest first (FR-09); the
   **Newest first / Pinned first** button above it puts your pinned notes on top, then your
   starred ones (`?sort=pinned`). Below 1280px the panel slides over the editor.
 - **Sign-in.** Every password box has a show/hide eye. "Remember me" keeps only the
@@ -197,6 +203,11 @@ GTK from the Debian archive. If aBCOS does not include them, an offline install 
 | `/var/lib/notepad-poc/backups/auto/` | Daily automatic backups (newest 7) | as above |
 | `/var/lib/notepad-poc/backups/pre-restore/` | Copies made before each restore | as above |
 | `/etc/notepad-poc/secret_key_base` | Session secret, generated at install | root:notepad, 0640 |
+| `~/.local/state/notepad-poc/notepad.log` | Warnings and errors, e.g. why a save failed (no note text; 1 MB × 3 files). `NOTEPAD_LOG_DIR` or `XDG_STATE_HOME` move it. | the user |
+
+If a save fails, the status at the top of the note says why. To report it, send the
+last lines of `notepad.log`: each failed save is logged with the note number, the step
+that failed and the reason.
 
 ## Backup and restore
 
