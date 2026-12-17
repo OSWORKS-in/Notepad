@@ -9,15 +9,31 @@ defmodule Notepad.Notes do
 
   Every change is saved in one transaction together with its activity log
   entry (FR-12).
+
+  ## Autosave and edit sessions
+
+  The editor saves as the user types (`autosave/4`). Logging every pause in
+  typing would bury the activity log, so the changes one user makes to one note
+  between opening it and leaving it form an *edit session*: an open
+  `Notepad.Notes.Version` row that autosave keeps up to date. When the session
+  ends (`close_edits/2`, or `close_idle_edits/1` after two minutes without
+  typing, or at the next start after a crash) it is closed and **one**
+  `note_update` entry is written with the values from before the session and
+  after it. The closed rows are the note's version history.
+
+  Pins and stars (`toggle_pin/2`, `toggle_star/2`) are each user's own and are
+  not logged. Images (`add_asset/3`) are kept in the database.
   """
 
   import Ecto.Query
   alias Ecto.Multi
   alias Notepad.{Audit, Authz, Paging, Repo}
-  alias Notepad.Notes.Note
+  alias Notepad.Notes.{Asset, Mark, Note, Version}
 
   @per_page 50
   @logged_fields [:title, :body, :amount_paise]
+  @idle_seconds 120
+  @asset_max_bytes 5 * 1024 * 1024
 
   @type list_result :: %{
           entries: [Note.t()],
@@ -30,8 +46,9 @@ defmodule Notepad.Notes do
         }
 
   @doc """
-  Lists notes, newest first (FR-09). An Admin sees every note; a User sees only
-  their own. `params` may hold `"q"` (search text, FR-10) and `"page"`.
+  Lists notes, newest first (FR-09), with the ones the actor pinned on top. An
+  Admin sees every note; a User sees only their own. `params` may hold `"q"`
+  (search text, FR-10), `"filter" => "starred"` and `"page"`.
 
   Returns the page of notes, the total of the amounts on this page and the
   total of the amounts of all matching notes.
@@ -40,12 +57,18 @@ defmodule Notepad.Notes do
           {:ok, list_result()} | {:error, :forbidden}
   def list_notes(actor, params \\ %{}, opts \\ []) do
     with :ok <- Authz.authorize(actor, :list_notes) do
-      filtered = actor |> visible_to() |> search(params["q"])
+      filtered = actor |> visible_to() |> search(params["q"]) |> filter(actor, params["filter"])
 
       ordered =
         from n in filtered,
           join: o in assoc(n, :owner),
-          order_by: [desc: n.updated_at, desc: n.id],
+          left_join: m in Mark,
+          on: m.note_id == n.id and m.user_id == ^actor.id,
+          order_by: [asc: is_nil(m.pinned_at), desc: m.pinned_at, desc: n.updated_at, desc: n.id],
+          select_merge: %{
+            pinned: type(fragment("? IS NOT NULL", m.pinned_at), :boolean),
+            starred: type(fragment("? IS NOT NULL", m.starred_at), :boolean)
+          },
           preload: [owner: o]
 
       page =
@@ -75,6 +98,10 @@ defmodule Notepad.Notes do
        |> Map.new()}
     end
   end
+
+  @doc "How many notes `actor` owns."
+  @spec count_own(Notepad.Accounts.User.t()) :: non_neg_integer()
+  def count_own(%{id: id}), do: Repo.aggregate(from(n in Note, where: n.owner_id == ^id), :count)
 
   @doc false
   # The notes `actor` may see. Also used by the CSV export.
@@ -107,15 +134,33 @@ defmodule Notepad.Notes do
 
   defp search(query, _), do: query
 
+  defp filter(query, actor, "starred") do
+    starred =
+      from m in Mark,
+        where: m.user_id == ^actor.id and not is_nil(m.starred_at),
+        select: m.note_id
+
+    where(query, [n], n.id in subquery(starred))
+  end
+
+  defp filter(query, _actor, _), do: query
+
   defp escape_like(text), do: String.replace(text, ~r/([\\%_])/, "\\\\\\1")
 
-  @doc "Loads a note the actor may view."
+  @doc "Loads a note the actor may view, with the actor's own pin and star."
   @spec get_note(Notepad.Accounts.User.t(), term()) ::
           {:ok, Note.t()} | {:error, :not_found | :forbidden}
   def get_note(actor, id) do
     with {:ok, note} <- fetch(id),
          :ok <- authorize_logged(actor, :view_note, note) do
-      {:ok, Repo.preload(note, :owner)}
+      {:ok, note |> Repo.preload([:owner, :updated_by]) |> with_marks(actor)}
+    end
+  end
+
+  defp with_marks(note, actor) do
+    case Repo.get_by(Mark, user_id: actor.id, note_id: note.id) do
+      nil -> %{note | pinned: false, starred: false}
+      mark -> %{note | pinned: mark.pinned_at != nil, starred: mark.starred_at != nil}
     end
   end
 
@@ -131,10 +176,13 @@ defmodule Notepad.Notes do
           {:ok, Note.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
   def create_note(actor, attrs) do
     with :ok <- Authz.authorize(actor, :create_note) do
-      changeset = %Note{owner_id: actor.id} |> Note.changeset(attrs)
+      changeset = %Note{owner_id: actor.id, updated_by_id: actor.id} |> Note.changeset(attrs)
 
       Multi.new()
       |> Multi.insert(:note, changeset)
+      |> Multi.insert(:version, fn %{note: note} ->
+        closed_version(actor, note, "create", nil)
+      end)
       |> Audit.log_multi(:log, actor, "note_create", fn %{note: note} ->
         [note_id: note.id, details: %{"new" => snapshot(note)}]
       end)
@@ -147,37 +195,443 @@ defmodule Notepad.Notes do
   end
 
   @doc """
-  Updates a note the actor may edit. The log entry records the old and new value
-  of each field that changed. Saving without changes writes nothing.
+  Updates a note the actor may edit, as one finished change: the log entry
+  records the old and new value of each field that changed, and the change is
+  added to the version history. Saving without changes writes nothing.
   """
   @spec update_note(Notepad.Accounts.User.t(), term(), map()) ::
           {:ok, Note.t()} | {:error, :not_found | :forbidden} | {:error, Ecto.Changeset.t()}
   def update_note(actor, id, attrs) do
     with {:ok, note} <- fetch(id),
          :ok <- authorize_logged(actor, :edit_note, note) do
-      changeset = change_note(note, attrs)
-      changed = Enum.filter(@logged_fields, &Map.has_key?(changeset.changes, &1))
+      do_update(actor, note, attrs, "edit", %{})
+    end
+  end
 
-      if changeset.valid? and changed == [] do
-        {:ok, note}
-      else
-        Multi.new()
-        |> Multi.update(:note, changeset)
-        |> Audit.log_multi(:log, actor, "note_update", fn %{note: updated} ->
-          details =
-            Map.new(changed, fn field ->
-              {to_string(field),
-               %{"old" => Map.get(note, field), "new" => Map.get(updated, field)}}
-            end)
+  defp do_update(actor, note, attrs, kind, extra) do
+    close_note_edits(note.id)
+    note = Repo.reload!(note)
+    changeset = note |> change_note(attrs) |> Ecto.Changeset.put_change(:updated_by_id, actor.id)
+    changed = changed_fields(changeset)
 
-          [note_id: note.id, details: Map.put(details, "title_now", updated.title)]
-        end)
-        |> Repo.transaction()
-        |> case do
-          {:ok, %{note: note}} -> {:ok, note}
-          {:error, :note, changeset, _} -> {:error, changeset}
-        end
+    if changeset.valid? and changed == [] and not Map.has_key?(changeset.changes, :content) do
+      {:ok, note}
+    else
+      Multi.new()
+      |> Multi.update(:note, Ecto.Changeset.optimistic_lock(changeset, :lock_version))
+      |> Multi.insert(:version, fn %{note: updated} ->
+        closed_version(actor, updated, kind, base(note))
+      end)
+      |> Audit.log_multi(:log, actor, "note_update", fn %{note: updated} ->
+        details =
+          changed
+          |> Map.new(fn field ->
+            {to_string(field), %{"old" => Map.get(note, field), "new" => Map.get(updated, field)}}
+          end)
+          |> Map.put("title_now", updated.title)
+          |> Map.merge(extra)
+          |> then(&if(changed == [], do: Map.put(&1, "format_only", true), else: &1))
+
+        [note_id: note.id, details: details]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{note: note}} -> {:ok, note}
+        {:error, :note, changeset, _} -> {:error, changeset}
       end
+    end
+  end
+
+  defp changed_fields(changeset),
+    do: Enum.filter(@logged_fields, &Map.has_key?(changeset.changes, &1))
+
+  defp closed_version(actor, note, kind, base) do
+    now = DateTime.utc_now()
+
+    %Version{
+      note_id: note.id,
+      user_id: actor.id,
+      username: actor.username,
+      title: note.title,
+      body: note.body,
+      amount_paise: note.amount_paise,
+      content: note.content,
+      base: base,
+      kind: kind,
+      closed_at: now
+    }
+  end
+
+  # The values a version or a session started from.
+  defp base(note) do
+    note |> snapshot() |> Map.put("content", note.content)
+  end
+
+  @doc """
+  Saves what the user has typed so far (the editor calls this a moment after
+  typing stops). The change goes into the actor's open edit session on this
+  note; the activity log entry is written when the session is closed.
+
+  `lock_version` is the version of the note the editor started from. If
+  someone else saved the note since then, nothing is saved and
+  `{:error, {:conflict, username}}` names who did, so the user can choose.
+  """
+  @spec autosave(Notepad.Accounts.User.t(), term(), map(), term()) ::
+          {:ok, Note.t()}
+          | {:error, :not_found | :forbidden | {:conflict, String.t()}}
+          | {:error, Ecto.Changeset.t()}
+  def autosave(actor, id, attrs, lock_version) do
+    with {:ok, note} <- fetch(id),
+         :ok <- authorize_logged(actor, :edit_note, note),
+         :ok <- check_lock(note, lock_version) do
+      changeset = change_note(note, attrs)
+
+      cond do
+        not changeset.valid? ->
+          {:error, changeset}
+
+        Map.drop(changeset.changes, [:amount]) == %{} ->
+          {:ok, note}
+
+        true ->
+          changeset =
+            changeset
+            |> Ecto.Changeset.put_change(:updated_by_id, actor.id)
+            |> Ecto.Changeset.optimistic_lock(:lock_version)
+
+          Multi.new()
+          |> Multi.update(:note, changeset, stale_error_field: :lock_version)
+          |> Multi.run(:version, fn repo, %{note: updated} ->
+            save_session(repo, actor, note, updated)
+          end)
+          |> Repo.transaction()
+          |> case do
+            {:ok, %{note: updated}} ->
+              {:ok, updated}
+
+            {:error, :note, %Ecto.Changeset{errors: errors} = changeset, _} ->
+              if Keyword.has_key?(errors, :lock_version),
+                do: conflict(note.id),
+                else: {:error, changeset}
+          end
+      end
+    end
+  end
+
+  defp check_lock(_note, nil), do: :ok
+
+  defp check_lock(note, lock_version) do
+    case Integer.parse(to_string(lock_version)) do
+      {n, ""} when n == note.lock_version -> :ok
+      _ -> conflict(note.id)
+    end
+  end
+
+  defp conflict(note_id) do
+    note = Note |> Repo.get(note_id) |> Repo.preload(:updated_by)
+    name = (note && note.updated_by && note.updated_by.username) || "someone else"
+    {:error, {:conflict, name}}
+  end
+
+  defp save_session(repo, actor, before, updated) do
+    snapshot = %{
+      title: updated.title,
+      body: updated.body,
+      amount_paise: updated.amount_paise,
+      content: updated.content
+    }
+
+    case open_session(repo, updated.id, actor.id) do
+      nil ->
+        %Version{
+          note_id: updated.id,
+          user_id: actor.id,
+          username: actor.username,
+          base: base(before),
+          kind: "edit"
+        }
+        |> Ecto.Changeset.change(snapshot)
+        |> repo.insert()
+
+      version ->
+        version
+        |> Ecto.Changeset.change(snapshot)
+        |> Ecto.Changeset.force_change(:updated_at, DateTime.utc_now())
+        |> repo.update()
+    end
+  end
+
+  defp open_session(repo, note_id, user_id) do
+    repo.one(
+      from v in Version,
+        where: v.note_id == ^note_id and v.user_id == ^user_id and is_nil(v.closed_at),
+        order_by: [desc: v.id],
+        limit: 1
+    )
+  end
+
+  @doc """
+  Ends the user's edit session on a note (they left it), writing its one
+  activity log entry. Does nothing if there is no open session.
+  """
+  @spec close_edits(term(), integer()) :: :ok
+  def close_edits(note_id, user_id) do
+    from(v in Version,
+      where: v.note_id == ^note_id and v.user_id == ^user_id and is_nil(v.closed_at)
+    )
+    |> Repo.all()
+    |> Enum.each(&close_version/1)
+  end
+
+  @doc """
+  Ends every edit session with no typing for two minutes before `now`. Run
+  regularly by `Notepad.Notes.EditSweeper`, and at start to finish the
+  sessions a crash or power cut left open.
+  """
+  @spec close_idle_edits(DateTime.t()) :: non_neg_integer()
+  def close_idle_edits(now \\ DateTime.utc_now()) do
+    cutoff = DateTime.add(now, -@idle_seconds, :second)
+
+    from(v in Version, where: is_nil(v.closed_at) and v.updated_at <= ^cutoff)
+    |> Repo.all()
+    |> Enum.count(&(close_version(&1) == :closed))
+  end
+
+  # Every open session on a note, whoever it belongs to.
+  defp close_note_edits(note_id) do
+    from(v in Version, where: v.note_id == ^note_id and is_nil(v.closed_at))
+    |> Repo.all()
+    |> Enum.each(&close_version/1)
+  end
+
+  # Closing is done with a conditional update, so two processes closing the
+  # same session (the sweeper and the editor) write only one log entry.
+  defp close_version(%Version{} = version) do
+    base = version.base || %{}
+    changed = Enum.filter(@logged_fields, &(base[to_string(&1)] != Map.get(version, &1)))
+    format_only = changed == [] and base["content"] != version.content
+
+    Repo.transaction(fn ->
+      now = DateTime.utc_now()
+
+      {count, _} =
+        Repo.update_all(
+          from(v in Version, where: v.id == ^version.id and is_nil(v.closed_at)),
+          set: [closed_at: now]
+        )
+
+      cond do
+        count == 0 ->
+          :already_closed
+
+        changed == [] and not format_only ->
+          # Typed and then put everything back: nothing to keep or log.
+          Repo.delete_all(from v in Version, where: v.id == ^version.id)
+          :unchanged
+
+        true ->
+          details =
+            changed
+            |> Map.new(fn field ->
+              key = to_string(field)
+              {key, %{"old" => base[key], "new" => Map.get(version, field)}}
+            end)
+            |> Map.merge(%{
+              "title_now" => version.title,
+              "session" => %{
+                "from" => DateTime.to_iso8601(version.inserted_at),
+                "to" => DateTime.to_iso8601(version.updated_at)
+              }
+            })
+            |> then(&if(format_only, do: Map.put(&1, "format_only", true), else: &1))
+
+          {:ok, _} =
+            Audit.log(%{id: version.user_id, username: version.username}, "note_update",
+              note_id: version.note_id,
+              details: details
+            )
+
+          :closed
+      end
+    end)
+    |> case do
+      {:ok, result} -> result
+      {:error, _} -> :error
+    end
+  end
+
+  @doc "A note's version history, newest first."
+  @spec list_versions(Notepad.Accounts.User.t(), term()) ::
+          {:ok, [Version.t()]} | {:error, :not_found | :forbidden}
+  def list_versions(actor, note_id) do
+    with {:ok, note} <- fetch(note_id),
+         :ok <- authorize_logged(actor, :view_note, note) do
+      {:ok,
+       Repo.all(
+         from v in Version,
+           where: v.note_id == ^note.id,
+           order_by: [desc: v.updated_at, desc: v.id],
+           limit: 200
+       )}
+    end
+  end
+
+  @doc "One version of a note the actor may view."
+  @spec get_version(Notepad.Accounts.User.t(), term()) ::
+          {:ok, Version.t()} | {:error, :not_found | :forbidden}
+  def get_version(actor, version_id) do
+    with {:ok, version} <- fetch_version(version_id),
+         {:ok, note} <- fetch(version.note_id),
+         :ok <- authorize_logged(actor, :view_note, note) do
+      {:ok, version}
+    end
+  end
+
+  @doc """
+  Puts a note back the way it was in an earlier version. This is an ordinary
+  change: logged, and added to the history as a `"restore"` version.
+  """
+  @spec restore_version(Notepad.Accounts.User.t(), term()) ::
+          {:ok, Note.t()} | {:error, :not_found | :forbidden} | {:error, Ecto.Changeset.t()}
+  def restore_version(actor, version_id) do
+    with {:ok, version} <- fetch_version(version_id),
+         {:ok, note} <- fetch(version.note_id),
+         :ok <- authorize_logged(actor, :edit_note, note) do
+      attrs =
+        %{
+          "title" => version.title,
+          "amount" => Notepad.Money.to_input(version.amount_paise)
+        }
+        |> Map.merge(
+          if version.content,
+            do: %{"content" => version.content},
+            else: %{"body" => version.body}
+        )
+
+      do_update(actor, note, attrs, "restore", %{
+        "restored_from" => %{
+          "version_id" => version.id,
+          "by" => version.username,
+          "at" => DateTime.to_iso8601(version.updated_at)
+        }
+      })
+    end
+  end
+
+  defp fetch_version(id) do
+    with {int, ""} <- Integer.parse(to_string(id)),
+         %Version{} = version <- Repo.get(Version, int) do
+      {:ok, version}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  @doc "Pins or unpins a note for the actor only. Returns whether it is now pinned."
+  @spec toggle_pin(Notepad.Accounts.User.t(), term()) ::
+          {:ok, boolean()} | {:error, :not_found | :forbidden}
+  def toggle_pin(actor, note_id), do: toggle_mark(actor, note_id, :pinned_at)
+
+  @doc "Stars or unstars a note for the actor only. Returns whether it is now starred."
+  @spec toggle_star(Notepad.Accounts.User.t(), term()) ::
+          {:ok, boolean()} | {:error, :not_found | :forbidden}
+  def toggle_star(actor, note_id), do: toggle_mark(actor, note_id, :starred_at)
+
+  defp toggle_mark(actor, note_id, field) do
+    with {:ok, note} <- fetch(note_id),
+         :ok <- authorize_logged(actor, :view_note, note) do
+      mark = Repo.get_by(Mark, user_id: actor.id, note_id: note.id) || %Mark{}
+      value = if Map.get(mark, field), do: nil, else: DateTime.utc_now()
+
+      {:ok, _} =
+        mark
+        |> Ecto.Changeset.change(%{user_id: actor.id, note_id: note.id})
+        |> Ecto.Changeset.put_change(field, value)
+        |> Repo.insert_or_update()
+
+      {:ok, value != nil}
+    end
+  end
+
+  @doc """
+  Adds an image to a note the actor may edit. Only PNG, JPEG, GIF and WebP
+  images up to 5 MB are taken; the type is read from the file's first bytes,
+  never from its name.
+  """
+  @spec add_asset(Notepad.Accounts.User.t(), term(), %{filename: String.t(), data: binary()}) ::
+          {:ok, Asset.t()} | {:error, :not_found | :forbidden | String.t()}
+  def add_asset(actor, note_id, %{filename: filename, data: data}) when is_binary(data) do
+    with {:ok, note} <- fetch(note_id),
+         :ok <- authorize_logged(actor, :edit_note, note),
+         :ok <- check_size(data),
+         {:ok, type} <- image_type(data) do
+      %Asset{
+        note_id: note.id,
+        user_id: actor.id,
+        filename: filename |> Path.basename() |> String.slice(0, 255),
+        content_type: type,
+        byte_size: byte_size(data),
+        data: data
+      }
+      |> Repo.insert()
+    end
+  end
+
+  defp check_size(data) when byte_size(data) == 0, do: {:error, "The file is empty."}
+
+  defp check_size(data) when byte_size(data) > @asset_max_bytes,
+    do: {:error, "Images can be at most 5 MB."}
+
+  defp check_size(_), do: :ok
+
+  @doc false
+  def image_type(<<0x89, "PNG\r\n", 0x1A, "\n", _::binary>>), do: {:ok, "image/png"}
+  def image_type(<<0xFF, 0xD8, 0xFF, _::binary>>), do: {:ok, "image/jpeg"}
+  def image_type(<<"GIF87a", _::binary>>), do: {:ok, "image/gif"}
+  def image_type(<<"GIF89a", _::binary>>), do: {:ok, "image/gif"}
+  def image_type(<<"RIFF", _::binary-size(4), "WEBP", _::binary>>), do: {:ok, "image/webp"}
+  def image_type(_), do: {:error, "Only PNG, JPEG, GIF and WebP images can be added."}
+
+  @doc "The maximum size of one image, in bytes."
+  def asset_max_bytes, do: @asset_max_bytes
+
+  @doc "A note's images, newest first, without their bytes."
+  @spec list_assets(Notepad.Accounts.User.t(), term()) ::
+          {:ok, [Asset.t()]} | {:error, :not_found | :forbidden}
+  def list_assets(actor, note_id) do
+    with {:ok, note} <- fetch(note_id),
+         :ok <- authorize_logged(actor, :view_note, note) do
+      {:ok,
+       Repo.all(
+         from a in Asset,
+           where: a.note_id == ^note.id,
+           order_by: [desc: a.id],
+           select:
+             struct(a, [
+               :id,
+               :note_id,
+               :user_id,
+               :filename,
+               :content_type,
+               :byte_size,
+               :inserted_at
+             ])
+       )}
+    end
+  end
+
+  @doc "One image, with its bytes, from a note the actor may view."
+  @spec get_asset(Notepad.Accounts.User.t(), term(), term()) ::
+          {:ok, Asset.t()} | {:error, :not_found | :forbidden}
+  def get_asset(actor, note_id, id) do
+    with {:ok, note} <- fetch(note_id),
+         :ok <- authorize_logged(actor, :view_note, note),
+         {int, ""} <- Integer.parse(to_string(id)),
+         %Asset{} = asset <- Repo.get_by(Asset, id: int, note_id: note.id) do
+      {:ok, asset}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
     end
   end
 
@@ -187,6 +641,9 @@ defmodule Notepad.Notes do
   def delete_note(actor, id) do
     with {:ok, note} <- fetch(id),
          :ok <- authorize_logged(actor, :delete_note, note) do
+      close_note_edits(note.id)
+      note = Repo.reload!(note)
+
       {:ok, %{note: deleted}} =
         Multi.new()
         |> Multi.delete(:note, note)

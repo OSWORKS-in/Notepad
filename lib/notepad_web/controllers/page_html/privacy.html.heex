@@ -1,0 +1,92 @@
+<Layouts.doc
+  flash={@flash}
+  title={@title}
+  updated={@updated}
+  back={@back}
+  back_label={@back_label}
+>
+  <p class="doc-lead">
+    Notepad runs only on this computer. This page lists what it stores, who can see it, and how
+    long it is kept.
+  </p>
+
+  <div class="doc-callout">
+    <.icon name="hero-wifi-solid" class="size-5 shrink-0" />
+    <p>
+      <strong>Nothing leaves this computer.</strong>
+      Notepad does not use the internet, does not send data to OS Works or anyone else, and has no
+      tracking or analytics.
+    </p>
+  </div>
+
+  <h2 id="privacy-what">1. What Notepad stores</h2>
+  <ul>
+    <li>
+      <strong>Your account:</strong>
+      username, role, whether it is switched on, and when it was created.
+    </li>
+    <li>
+      <strong>Your password:</strong>
+      only as a one-way hash (bcrypt). Nobody, not even the Admin, can read it.
+    </li>
+    <li>
+      <strong>Your notes:</strong>
+      title, text, formatting, amount, the images you add, and earlier versions with who made each
+      change and when.
+    </li>
+    <li>
+      <strong>Pins and stars:</strong> which notes you pinned or starred. Only you see them.
+    </li>
+    <li>
+      <strong>Activity:</strong>
+      sign-ins (including failed ones), sign-outs, note and account changes, backups and restores,
+      each with the time and the username.
+    </li>
+    <li>
+      <strong>Cookies:</strong>
+      a sign-in cookie that ends when you sign out; your light or dark choice; whether the note
+      panel is open; and, if you tick "Remember me", your username for up to a year.
+    </li>
+  </ul>
+
+  <h2 id="privacy-where">2. Where it is kept</h2>
+  <p>
+    Everything is kept in Notepad's database on this computer. Only the Notepad program and the
+    computer's administrator can open the database file directly.
+  </p>
+
+  <h2 id="privacy-who">3. Who can see what</h2>
+  <ul>
+    <li>You can see your own notes, your own account and your recent sign-ins.</li>
+    <li>
+      Other users cannot see your notes.
+    </li>
+    <li>
+      The Admin can see every note, every account and the whole activity log, and can export
+      them.
+    </li>
+  </ul>
+
+  <h2 id="privacy-backups">4. Backups</h2>
+  <p>
+    Backups contain everything listed above except your password in readable form. A backup copied to
+    a USB drive leaves this computer with the person who copies it, so keep such drives safe.
+  </p>
+
+  <h2 id="privacy-retention">5. How long it is kept</h2>
+  <ul>
+    <li>
+      Notes are kept until they are deleted. Deleting a note also deletes its versions and images.
+    </li>
+    <li>The activity log is kept for as long as Notepad is installed, so it stays complete.</li>
+    <li>The newest 7 daily backups on this computer are kept; older ones are removed.</li>
+    <li>The remembered username is removed when you sign in without "Remember me".</li>
+  </ul>
+
+  <h2 id="privacy-choices">6. Your choices</h2>
+  <p>
+    Ask your Admin if you want to know what is stored about you, or want a note or an account
+    removed. Uninstalling Notepad keeps the database; the Admin can remove it as described in the
+    install guide.
+  </p>
+</Layouts.doc>

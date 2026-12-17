@@ -10,6 +10,8 @@
 @import "phoenix-colocated/notepad/colocated.css";
 @import "./theme.css";
 @import "./osworks-ui.css";
+@import "./screens.css";
+@import "./editor.css";
 @source "../css";
 @source "../js";
 @source "../../lib/notepad_web";
