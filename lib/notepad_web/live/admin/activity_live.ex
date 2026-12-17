@@ -55,27 +55,31 @@ defmodule NotepadWeb.Admin.ActivityLive do
         </p>
       </.form>
 
-      <.table id="entries" rows={@streams.entries}>
-        <:col
-          :let={{_id, entry}}
-          label="When"
-          icon="hero-clock"
-          class="cell-muted whitespace-nowrap tabular"
-        >
-          {LocalTime.format(entry.inserted_at)}
-        </:col>
-        <:col :let={{_id, entry}} label="Who" icon="hero-user" class="whitespace-nowrap">
-          <span :if={entry.username} class="inline-flex items-center gap-2">
-            <.avatar name={entry.username} size="sm" />
-            <span class="font-medium text-ink">{entry.username}</span>
+      <.table id="entries" rows={@streams.entries} valign="top">
+        <:col :let={{_id, entry}} label="When" class="w-[150px] cell-muted tabular">
+          <span title={LocalTime.format(entry.inserted_at)}>
+            {LocalTime.friendly(entry.inserted_at)}
           </span>
-          <span :if={!entry.username} class="text-ink-3">system</span>
         </:col>
-        <:col :let={{_id, entry}} label="What" class="whitespace-nowrap">
+        <:col :let={{_id, entry}} label="Who" class="w-[170px] whitespace-nowrap">
+          <span class="inline-flex items-center gap-2 align-top">
+            <%= if entry.username && entry.username != "system" do %>
+              <.avatar name={entry.username} size="sm" />
+              <span class="font-medium text-ink">{entry.username}</span>
+            <% else %>
+              <span class="avatar avatar-sm avatar-c7" aria-hidden="true">
+                <.icon name="hero-cog-6-tooth-micro" class="size-3" />
+              </span>
+              <span class="text-ink-3">System</span>
+            <% end %>
+          </span>
+        </:col>
+        <:col :let={{_id, entry}} label="What" class="w-[150px] whitespace-nowrap">
           <.tag color={action_color(entry.action)} dot>{action_label(entry.action)}</.tag>
         </:col>
-        <:col :let={{_id, entry}} label="Note" class="cell-id">
-          {if entry.note_id, do: "##{entry.note_id}"}
+        <:col :let={{_id, entry}} label="Note" class="w-[72px] cell-num text-ink-3">
+          <span :if={entry.note_id} class="text-[12px]">#{entry.note_id}</span>
+          <span :if={!entry.note_id} class="text-ink-4">–</span>
         </:col>
         <:col :let={{_id, entry}} label="Details" class="cell-wrap">
           <.details entry={entry} />
@@ -111,17 +115,18 @@ defmodule NotepadWeb.Admin.ActivityLive do
       )
 
     ~H"""
-    <div class="space-y-1 text-[12px]">
+    <div class="log-details">
       <p :if={@title_now} class="font-medium text-ink">{@title_now}</p>
-      <p
-        :for={{field, %{"old" => old, "new" => new}} <- @changes}
-        class="flex flex-wrap items-center gap-1 text-ink-2"
-      >
-        <span class="text-ink-3">{field_label(field)}:</span>
-        <span class="tabular text-neg line-through decoration-neg/40">{value(field, old)}</span>
-        <.icon name="hero-arrow-right-mini" class="size-3.5 text-ink-4" />
-        <span class="tabular text-pos">{value(field, new)}</span>
-      </p>
+      <dl class="log-changes">
+        <%= for {field, %{"old" => old, "new" => new}} <- @changes do %>
+          <dt>{field_label(field)}</dt>
+          <dd>
+            <span class="tabular text-neg line-through decoration-neg/40">{value(field, old)}</span>
+            <.icon name="hero-arrow-right-micro" class="mx-1 size-3 align-[-1px] text-ink-4" />
+            <span class="tabular text-pos">{value(field, new)}</span>
+          </dd>
+        <% end %>
+      </dl>
     </div>
     """
   end
@@ -129,14 +134,25 @@ defmodule NotepadWeb.Admin.ActivityLive do
   defp details(%{entry: %{action: action, details: %{} = details}} = assigns)
        when action in ["note_create", "note_delete"] do
     snapshot = details["new"] || details["old"] || %{}
-    assigns = assign(assigns, snapshot: snapshot)
+
+    preview =
+      Enum.reject(
+        [
+          snapshot["amount_paise"] && Money.format(snapshot["amount_paise"]),
+          snapshot["body"]
+        ],
+        &(&1 in [nil, ""])
+      )
+
+    assigns = assign(assigns, snapshot: snapshot, preview: preview)
 
     ~H"""
-    <div class="text-[12px] text-ink-2">
+    <div class="log-details">
       <p class="font-medium text-ink">{@snapshot["title"]}</p>
-      <p :if={@snapshot["amount_paise"]} class="tabular">{Money.format(@snapshot["amount_paise"])}</p>
-      <p :if={@snapshot["body"] not in [nil, ""]} class="line-clamp-2 text-ink-3">
-        {@snapshot["body"]}
+      <p :if={@preview != []} class="line-clamp-1 text-ink-3">
+        <%= for {part, i} <- Enum.with_index(@preview) do %>
+          <span :if={i > 0} class="text-ink-4"> · </span>{part}
+        <% end %>
       </p>
     </div>
     """
@@ -146,11 +162,12 @@ defmodule NotepadWeb.Admin.ActivityLive do
     assigns = assign(assigns, :pairs, plain_details(assigns.entry.details))
 
     ~H"""
-    <p class="text-[12px] text-ink-2">
-      <span :for={{label, text} <- @pairs} class="mr-3 inline-block">
-        <span class="text-ink-3">{label}:</span> {text}
+    <div class="log-details flex flex-wrap gap-x-4">
+      <span :for={{label, text} <- @pairs} class="min-w-0">
+        <span class="text-ink-3">{label}</span>
+        <span class="text-ink-2">{text}</span>
       </span>
-    </p>
+    </div>
     """
   end
 

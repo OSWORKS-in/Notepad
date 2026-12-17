@@ -40,7 +40,7 @@ Our VM stands in for aBCOS. The client will repeat these tests on a real aBCOS P
 | --- | --- | --- |
 | Cold start, launch to sign-in screen | < 10 s | **Pass.** First start after a VM reboot: 2.7–4.6 s (three runs: 4.63, 2.68, 3.25 s). Started again with the files in memory: 1.9–2.7 s (2.68, 1.87, 2.18 s). |
 | RAM, shell + backend + webview, 10,000 notes | < 400 MB | **Not met: about 485 MB** (PSS, mean of several samples, Admin signed in with 10,733 notes listed). WebKit's web process 247 MB, Erlang backend 107 MB, Tauri shell 92 MB, WebKit's network process 36 MB. See the findings report, §3. |
-| Install size | — | `.deb` 15.2 MiB (15,914,940 bytes); installed 36.5 MB (`Installed-Size` 36,528 KB). |
+| Install size | — | `.deb` 15.5 MiB (16,228,142 bytes); installed 36.7 MB (`Installed-Size` 36,688 KB). Built on Debian 12 (bookworm) so one package runs on Debian 12 and 13. |
 | List of 10,000 notes, first page | < 2 s | **Pass.** 0.38–0.41 s (AT-13). |
 | Search across 10,000 notes | — | 0.64–0.67 s, including the 300 ms typing wait (AT-13). |
 | Backup and restore, 10,731 notes | — | Backup to USB 1.5 s (1.1 MB file); restore 2.3 s, from the click until the restore was logged (AT-11). |
@@ -48,3 +48,8 @@ Our VM stands in for aBCOS. The client will repeat these tests on a real aBCOS P
 After the interface was redesigned, AT-03, AT-05 and AT-06 were run again on the new
 screens and passed: `ravi` sees only his own notes and no admin pages; 0.10 + 0.20 shows a
 total of ₹0.30; an edit and a delete show in Activity with old → new values.
+
+The package is now built on Debian 12 (bookworm), and the build refuses any bundled binary
+that needs a glibc newer than 2.36. A first start no longer fails with "database is locked":
+the database is switched to WAL when it is created. In 5 clean start runs (3 on Debian 12,
+2 on Debian 13) the app reached the setup screen each time, with no lock or glibc errors.

@@ -1,7 +1,14 @@
-# Build image for notepad-poc .deb packages. Debian 13 (trixie), the same
-# release as aBCOS, so the bundled Erlang runtime links against the exact
-# libraries the target PC has.
-FROM debian:trixie
+# Build image for notepad-poc .deb packages.
+#
+# Debian 12 (bookworm, glibc 2.36). A binary only runs on a glibc at least as new
+# as the one it was linked against, so building on the oldest supported release
+# gives one package that starts on Debian 12 and on Debian 13 / aBCOS (glibc
+# 2.41). A package built on Debian 13 fails on Debian 12 with "GLIBC_2.38 not
+# found" (beam.smp) and "GLIBC_2.39 not found" (the shell).
+#
+# Debian 12's own Erlang is OTP 25, too old for Elixir 1.19, so the base is the
+# Hex project's OTP 27 build for bookworm. The release bundles this runtime.
+FROM hexpm/erlang:27.3.4.18-debian-bookworm-20260918-slim
 
 ARG ELIXIR_VERSION=1.19.5
 ARG RUST_VERSION=1.98.1
@@ -11,15 +18,14 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 \
     RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:/opt/elixir/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# Erlang/OTP 27 from Debian; Tauri's build dependencies; tools.
+# Tauri's build dependencies; tools.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      erlang-nox erlang-dev erlang-src \
-      build-essential pkg-config curl ca-certificates git unzip rsync file \
+      build-essential pkg-config curl ca-certificates git unzip rsync file binutils \
       libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Elixir (ElixirKit needs 1.19+; trixie ships 1.18). Checked against the
-# checksum published with the release.
+# Elixir (ElixirKit needs 1.19+). Checked against the checksum published with
+# the release.
 RUN cd /tmp \
     && curl -fsSLO "https://github.com/elixir-lang/elixir/releases/download/v${ELIXIR_VERSION}/elixir-otp-27.zip" \
     && curl -fsSLO "https://github.com/elixir-lang/elixir/releases/download/v${ELIXIR_VERSION}/elixir-otp-27.zip.sha256sum" \

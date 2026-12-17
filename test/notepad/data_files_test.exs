@@ -7,12 +7,35 @@ defmodule Notepad.DataFilesTest do
 
   defp mode(path), do: Bitwise.band(File.stat!(path).mode, 0o7777)
 
+  defp journal_mode(db) do
+    {:ok, conn} = Exqlite.Sqlite3.open(db)
+    {:ok, stmt} = Exqlite.Sqlite3.prepare(conn, "PRAGMA journal_mode")
+    {:row, [jm]} = Exqlite.Sqlite3.step(conn, stmt)
+    :ok = Exqlite.Sqlite3.release(conn, stmt)
+    :ok = Exqlite.Sqlite3.close(conn)
+    jm
+  end
+
   test "creates a missing database as group read-write, closed to others", %{tmp_dir: dir} do
     db = Path.join(dir, "notepad.db")
 
     assert DataFiles.prepare(db) == :ok
-    assert File.read!(db) == ""
     assert mode(db) == 0o660
+  end
+
+  test "creates a missing database already in WAL mode", %{tmp_dir: dir} do
+    db = Path.join(dir, "notepad.db")
+
+    assert DataFiles.prepare(db) == :ok
+    assert journal_mode(db) == "wal"
+  end
+
+  test "leaves the journal mode of an existing database alone", %{tmp_dir: dir} do
+    db = Path.join(dir, "notepad.db")
+    File.write!(db, "")
+
+    assert DataFiles.prepare(db) == :ok
+    assert journal_mode(db) == "delete"
   end
 
   test "repairs a database and its -wal and -shm files that SQLite made 0640/0644",

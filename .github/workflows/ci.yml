@@ -115,7 +115,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Build the .deb in a Debian 13 container
+      - name: Build the .deb in a Debian 12 container
         run: scripts/build-deb.sh
       - uses: actions/upload-artifact@v4
         with:
