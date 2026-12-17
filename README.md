@@ -42,8 +42,11 @@ It has light and dark themes from the same tokens.
 | ![Notes in the dark theme](docs/screenshots/notes-dark.png) | ![Activity log with old and new values](docs/screenshots/activity-dark.png) | ![The editor as a panel over the list at 720px](docs/screenshots/note-720px-dark.png) |
 
 - **Shell.** A sidebar holds Notes (with a count), the Admin pages (Users, Activity,
-  Backup), and at the bottom the user (opens Account, where the theme is chosen: light,
-  dark or system) and Sign out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
+  Backup), and at the bottom the user (opens Account) and Sign out, which asks before
+  signing out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
+- **Account.** One page that does not scroll: a profile strip (name, role, member since,
+  last sign-in, notes) above four tabs: Password, Sign-ins, Appearance (light, dark or
+  system) and About. The tab is in the address (`/account?tab=sign-ins`).
 - **Notes.** One screen with three panes: the sidebar, the notes list, and the editor.
   Clicking a note opens it beside the list; the list keeps its search and page. Below
   1100px wide the editor slides over the list as a panel.
@@ -51,7 +54,9 @@ It has light and dark themes from the same tokens.
   font (sans, serif, mono), text colour and highlight, bold/italic/underline/strike,
   alignment, bullet, numbered and check lists, indent, inline code, tables, images
   (PNG/JPEG/GIF/WebP up to 5 MB, stored in the app) and dividers. Typing `/` opens the
-  same blocks as a menu. The editor is plain JavaScript in `assets/js/editor/` with no npm
+  same blocks as a menu. With the caret in a table, a small bar above it adds or removes
+  rows and columns or deletes the table; Backspace right after a table (or Delete right
+  before one) outlines it, and a second press removes it. Ctrl+Z brings it back. The editor is plain JavaScript in `assets/js/editor/` with no npm
   packages; the server checks every document against a whitelist
   (`Notepad.Notes.Content`) and escapes it when drawing it (`NotepadWeb.NotesLive.Doc`).
 - **Autosave.** Changes are saved about 1.5 seconds after typing stops, and at once when

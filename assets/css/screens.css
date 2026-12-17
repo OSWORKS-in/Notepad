@@ -467,75 +467,70 @@
 
   /* ── Account page ────────────────────────────────────────────────────── */
 
+  /* One card: who you are, then tabs. Only one section shows at a time, so
+     the page fits the window without scrolling. */
   .acct {
-    display: grid;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
     width: 100%;
-    max-width: 1180px;
+    max-width: 880px;
     margin-inline: auto;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--ta-shadow-xs);
+    overflow: hidden;
     animation: fade-in var(--ta-dur-slow) var(--ease-out);
   }
 
-  .acct-hero {
+  .acct-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 20px 32px;
-    padding: 24px 28px;
+    gap: 14px 18px;
+    padding: 20px 24px;
     background:
       radial-gradient(
-        600px 200px at 0% 0%,
-        color-mix(in oklab, var(--color-brand) 9%, transparent),
+        520px 160px at 0% 0%,
+        color-mix(in oklab, var(--color-brand) 8%, transparent),
         transparent 70%
       ),
       var(--color-surface);
   }
 
-  .acct-hero-id {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    min-width: 0;
-  }
-
   .acct-avatar.avatar-lg {
-    width: 64px;
-    height: 64px;
-    font-size: 26px;
-    box-shadow: 0 0 0 4px var(--color-surface), 0 0 0 5px var(--color-line);
+    width: 52px;
+    height: 52px;
+    font-size: 21px;
+    box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4px var(--color-line);
   }
 
   .acct-name {
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--color-ink);
   }
 
   .acct-role-text {
-    margin-top: 8px;
-    max-width: 46ch;
-    font-size: 13px;
+    margin-top: 4px;
+    max-width: 52ch;
+    font-size: 12.5px;
     color: var(--color-ink-3);
   }
 
   .acct-facts {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+    gap: 22px;
   }
 
-  .acct-facts > div {
-    min-width: 132px;
-    padding: 10px 14px;
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-subtle);
+  .acct-facts > div + div {
+    padding-left: 22px;
+    border-left: 1px solid var(--color-line-soft);
   }
 
   .acct-facts dt {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -543,22 +538,85 @@
   }
 
   .acct-facts dd {
-    margin-top: 3px;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .acct-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 20px;
+    border-top: 1px solid var(--color-line-soft);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .acct-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 10px;
+    color: var(--color-ink-3);
+    font-size: 13px;
+    font-weight: 500;
+    transition: color var(--ta-dur-fast) ease;
+  }
+
+  .acct-tab:hover {
+    color: var(--color-ink);
+  }
+
+  .acct-tab:focus-visible {
+    outline: none;
+    border-radius: var(--ta-radius-sm);
+    box-shadow: var(--ta-ring);
+  }
+
+  /* An underline marks the open tab; no box. */
+  .acct-tab[aria-selected="true"] {
+    color: var(--color-brand);
+  }
+
+  .acct-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    right: 8px;
+    bottom: -1px;
+    left: 8px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--color-brand);
+  }
+
+  /* The same height for every tab, so switching never moves the page. */
+  .acct-body {
+    min-height: 372px;
+    padding: 22px 24px 24px;
+  }
+
+  .acct-section {
+    max-width: 600px;
+    animation: fade-in var(--ta-dur) ease;
+  }
+
+  .acct-section-head {
+    margin-bottom: 16px;
+  }
+
+  .acct-section-head h3 {
     font-size: 14px;
     font-weight: 600;
     color: var(--color-ink);
   }
 
-  .acct-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-    align-items: start;
-    gap: 16px;
-  }
-
-  .acct-side {
-    display: grid;
-    gap: 16px;
+  .acct-section-head p {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--color-ink-3);
   }
 
   .acct-pw-pair {
@@ -567,9 +625,48 @@
     gap: 0 14px;
   }
 
-  @media (max-width: 1099.98px) {
-    .acct-grid {
-      grid-template-columns: minmax(0, 1fr);
+  .acct-about > div {
+    display: flex;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--color-line-soft);
+    font-size: 13px;
+  }
+
+  .acct-about dt {
+    width: 110px;
+    flex-shrink: 0;
+    color: var(--color-ink-3);
+  }
+
+  .acct-about dd {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+
+  @media (max-width: 899.98px) {
+    .acct-facts {
+      width: 100%;
+    }
+  }
+
+  /* Short windows (a 768px-high screen with a browser or taskbar): tighter, still no scroll. */
+  @media (max-height: 700px) {
+    .acct-head {
+      padding-block: 14px;
+    }
+
+    .acct-tab {
+      height: 38px;
+    }
+
+    .acct-body {
+      min-height: 0;
+      padding-block: 16px 18px;
+    }
+
+    .acct-section-head {
+      margin-bottom: 12px;
     }
   }
 
@@ -578,8 +675,14 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .acct-hero {
-      padding: 18px;
+    .acct-head,
+    .acct-body {
+      padding-inline: 16px;
+    }
+
+    .acct-tabs {
+      padding-inline: 8px;
+      overflow-x: auto;
     }
   }
 
@@ -694,12 +797,19 @@
     color: var(--color-tag-red);
   }
 
+  .acct-signin-time {
+    flex-shrink: 0;
+    color: var(--color-ink-3);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* Theme cards */
 
   .theme-cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 150px));
+    gap: 12px;
   }
 
   .theme-card {

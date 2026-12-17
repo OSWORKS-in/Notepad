@@ -159,58 +159,44 @@ defmodule NotepadWeb.NotesLive.Panel do
       |> assign(:editor, assigns.note.id && (assigns.note.updated_by || assigns.note.owner))
 
     ~H"""
-    <div id="note-stats" class="panel-stats">
-      <div class="panel-stat">
-        <p class="panel-stat-value" id="stat-words">{group(@stats.words)}</p>
-        <p class="panel-stat-label">Words</p>
+    <p class="info-heading">Note</p>
+    <dl id="note-stats" class="info-list">
+      <div>
+        <dt>Words</dt>
+        <dd id="stat-words">{group(@stats.words)}</dd>
       </div>
-      <div class="panel-stat">
-        <p class="panel-stat-value" id="stat-characters">{group(@stats.characters)}</p>
-        <p class="panel-stat-label">Characters</p>
+      <div>
+        <dt>Characters</dt>
+        <dd id="stat-characters">{group(@stats.characters)}</dd>
       </div>
-      <div class="panel-stat">
-        <p class="panel-stat-value">{group(@stats.paragraphs)}</p>
-        <p class="panel-stat-label">Paragraphs</p>
+      <div>
+        <dt>Paragraphs</dt>
+        <dd id="stat-paragraphs">{group(@stats.paragraphs)}</dd>
       </div>
-      <div class="panel-stat">
-        <p class="panel-stat-value">{@stats.read_minutes} min</p>
-        <p class="panel-stat-label">Read time</p>
+      <div>
+        <dt>Read time</dt>
+        <dd id="stat-read-time">{@stats.read_minutes} min</dd>
       </div>
-    </div>
+    </dl>
 
     <%= if @note.id do %>
-      <dl class="panel-facts">
-        <div id="fact-edited">
-          <dt>Last edited</dt>
-          <dd>
-            <.avatar :if={@editor} name={@editor.username} size="sm" />
-            <span class="min-w-0">
-              <span class="block truncate font-medium text-ink">
-                {(@editor && @editor.username) || "—"}
-              </span>
-              <span class="block text-ink-3" title={LocalTime.format(@note.updated_at)}>
-                {LocalTime.friendly(@note.updated_at)}
-              </span>
-            </span>
-          </dd>
-        </div>
+      <p class="info-heading">Details</p>
+      <dl id="note-facts" class="info-list">
         <div id="fact-created">
           <dt>Created</dt>
           <dd>
-            <.avatar :if={@note.owner} name={@note.owner.username} size="sm" />
-            <span class="min-w-0">
-              <span class="block truncate font-medium text-ink">
-                {@note.owner && @note.owner.username}
-              </span>
-              <span class="block text-ink-3" title={LocalTime.format(@note.inserted_at)}>
-                {LocalTime.friendly(@note.inserted_at)}
-              </span>
-            </span>
+            <.person user={@note.owner} at={@note.inserted_at} />
           </dd>
         </div>
-        <div>
+        <div id="fact-edited">
+          <dt>Last edited</dt>
+          <dd>
+            <.person user={@editor} at={@note.updated_at} />
+          </dd>
+        </div>
+        <div id="fact-amount">
           <dt>Amount</dt>
-          <dd class="font-medium tabular-nums text-ink">
+          <dd>
             {if @note.amount_paise, do: Money.format(@note.amount_paise), else: "None"}
           </dd>
         </div>
@@ -218,6 +204,22 @@ defmodule NotepadWeb.NotesLive.Panel do
     <% else %>
       <p class="panel-note">The rest fills in once the note is saved: give it a title.</p>
     <% end %>
+    """
+  end
+
+  attr :user, :any, required: true
+  attr :at, :any, required: true
+
+  # Who and when, right-aligned in an Info row.
+  defp person(assigns) do
+    ~H"""
+    <span class="info-person">
+      <span class="min-w-0 text-right">
+        <span class="block truncate">{(@user && @user.username) || "—"}</span>
+        <span class="info-sub" title={LocalTime.format(@at)}>{LocalTime.friendly(@at)}</span>
+      </span>
+      <.avatar :if={@user} name={@user.username} size="sm" />
+    </span>
     """
   end
 
