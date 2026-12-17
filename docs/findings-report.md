@@ -78,7 +78,7 @@ backend-and-data budget.
    32-byte token and gives it only to the backend. It opens the window only if the
    backend's "ready" message returns the token (compared in constant time). We will report
    this upstream.
-2. **ElixirKit needs Elixir 1.19; Debian 13 ships 1.18.** The build container downloads
+2. **ElixirKit needs Elixir 1.19; Debian 13 ships 1.18 (Debian 12, 1.14).** The build container downloads
    Elixir 1.19.5 and checks its checksum. Nothing extra is installed on the PC, because
    the release carries its own runtime.
 3. **Debian's `/bin/sh` drops the `notepad` group.** The Elixir release starts through a
@@ -138,10 +138,17 @@ backend-and-data budget.
     folder, and the copy step skipped the folder of built scripts and styles, so every
     build added its files to those of earlier builds. Only the newest were used, but all
     were shipped. *Fix:* the build now clears that folder and the old release first.
-12. **Licences.** Tauri brings in five small Rust crates under MPL-2.0 (§7 of the proposal).
+12. **A package built on Debian 13 did not start on Debian 12.** Programs built on a
+    newer Debian ask for a newer C library (glibc) than older releases have. On a
+    Debian 12 PC the shell and the Erlang runtime stopped at once with "GLIBC_2.39 not
+    found". *Fix:* the package is now built on Debian 12 (glibc 2.36) with Erlang/OTP 27,
+    and it starts on Debian 12 and on Debian 13. The build fails if any bundled
+    program needs a newer glibc than Debian 12's. Lesson for TransAcct: build on the
+    oldest release you support.
+13. **Licences.** Tauri brings in five small Rust crates under MPL-2.0 (§7 of the proposal).
    We use them unchanged and the README says where their source is. We are waiting for
    your confirmation.
-13. **The build needs the internet; the app does not.** Hex packages, Rust crates and the
+14. **The build needs the internet; the app does not.** Hex packages, Rust crates and the
    tailwind and esbuild binaries are downloaded during the build and cached between
    builds. For fully offline builds we would mirror them.
 

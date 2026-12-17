@@ -81,7 +81,7 @@ defmodule NotepadWeb.Layouts do
       <aside id="sidebar" class="sidebar" aria-label="Main">
         <div class="sidebar-head">
           <.link navigate={~p"/"} id="brand" class="flex min-w-0 flex-1 items-center gap-2.5">
-            <span class="app-mark"><.icon name="hero-pencil-square" class="size-4" /></span>
+            <.app_logo id="brand-logo" class="app-logo size-7" />
             <span class="text-[14px] font-semibold tracking-tight">Notepad</span>
           </.link>
           <.button
@@ -253,6 +253,43 @@ defmodule NotepadWeb.Layouts do
     """
   end
 
+  @doc """
+  Notepad's logo: the same blue document tile as the desktop icon
+  (`src-tauri/icons/icon.svg`), cropped to the tile. `id` keeps the gradient's
+  id unique when the logo is on a page more than once.
+  """
+  attr :id, :string, required: true
+  attr :class, :any, default: nil
+
+  def app_logo(assigns) do
+    ~H"""
+    <svg
+      id={@id}
+      class={@class}
+      viewBox="64 64 896 896"
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label="Notepad"
+    >
+      <defs>
+        <linearGradient id={"#{@id}-bg"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3d63d8" />
+          <stop offset="1" stop-color="#2a45a8" />
+        </linearGradient>
+      </defs>
+      <rect x="64" y="64" width="896" height="896" rx="200" fill={"url(##{@id}-bg)"} />
+      <path
+        d="M300 220h300l140 140v420a24 24 0 0 1-24 24H300a24 24 0 0 1-24-24V244a24 24 0 0 1 24-24z"
+        fill="#ffffff"
+      />
+      <path d="M600 220v116a24 24 0 0 0 24 24h116z" fill="#c9d5fb" />
+      <rect x="352" y="460" width="320" height="36" rx="18" fill="#2a45a8" />
+      <rect x="352" y="560" width="320" height="36" rx="18" fill="#9db0ee" />
+      <rect x="352" y="660" width="200" height="36" rx="18" fill="#9db0ee" />
+    </svg>
+    """
+  end
+
   @doc "The layout of the sign-in and set-up pages: one centred card."
   attr :flash, :map, required: true
   attr :title, :string, required: true
@@ -264,9 +301,7 @@ defmodule NotepadWeb.Layouts do
     <div class="auth-page">
       <div class="w-full max-w-[380px]">
         <div class="mb-6 flex flex-col items-center text-center">
-          <span class="app-mark mb-4 size-11! rounded-xl!">
-            <.icon name="hero-pencil-square" class="size-5.5" />
-          </span>
+          <.app_logo id="auth-logo" class="app-logo mb-4 size-12" />
           <h1 class="text-[20px] font-semibold tracking-tight text-ink">{@title}</h1>
           <p :if={@subtitle} class="mt-1 text-ink-3">{@subtitle}</p>
         </div>

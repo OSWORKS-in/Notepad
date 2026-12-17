@@ -68,7 +68,7 @@ WebKit's small document-viewer cache (see the findings report, §3).
 | `lib/notepad_web/` | LiveViews, the session controller and `DesktopGuard` |
 | `src-tauri/` | The Tauri desktop shell (`src/main.rs`) |
 | `src-tauri/helper/` | `notepad-poc-backend`, the setgid helper that starts the Elixir release |
-| `packaging/` | The trixie build image, the in-container build script, `postinst` and `postrm` |
+| `packaging/` | The Debian 12 build image, the in-container build script, `postinst` and `postrm` |
 | `scripts/` | `env.sh` (toolchain PATH), `build-deb.sh`, `licenses.sh` |
 
 ## Development
@@ -124,8 +124,11 @@ CI (`.github/workflows/ci.yml`) runs:
 scripts/build-deb.sh        # needs Docker; output in dist/notepad-poc_0.1.0_amd64.deb
 ```
 
-The build runs in a `debian:trixie` container (`packaging/Dockerfile.build`), so the
-package links against Debian 13's libraries. It builds:
+The build runs in a Debian 12 (bookworm) container with Erlang/OTP 27
+(`packaging/Dockerfile.build`). Programs built on Debian 12 also run on Debian 13, but
+not the other way round, so one package installs and starts on both Debian 12 and
+Debian 13 / aBCOS. After building, the script checks that no bundled program needs a
+newer C library (glibc 2.36) than Debian 12 has. It builds:
 
 1. the helper;
 2. the Elixir release, with its own Erlang runtime;
@@ -144,8 +147,9 @@ sudo apt install ./notepad-poc_0.1.0_amd64.deb
 Then start **Notepad** from the Xfce menu (Office). On first launch it asks you to create
 the Admin account.
 
-The package needs `libwebkit2gtk-4.1-0` and GTK from Debian 13. If aBCOS does not include
-them, an offline install fails (see the proposal).
+The package runs on Debian 12 and Debian 13 (amd64). It needs `libwebkit2gtk-4.1-0` and
+GTK from the Debian archive. If aBCOS does not include them, an offline install fails
+(see the proposal).
 
 | Command | Effect |
 | --- | --- |
