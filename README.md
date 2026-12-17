@@ -31,6 +31,12 @@ The look follows the OSWORKS Model 2 design system: 13px Inter text, 32px contro
 thin lines, one accent colour (ink blue), and colour only where it means something.
 It has light and dark themes from the same tokens.
 
+![Notes, light theme: the sidebar, a search with two matches and the open note](docs/screenshots/notes-light.png)
+
+| Dark theme | Activity log | 720px wide |
+| --- | --- | --- |
+| ![Notes in the dark theme](docs/screenshots/notes-dark.png) | ![Activity log with old and new values](docs/screenshots/activity-dark.png) | ![The editor as a panel over the list at 720px](docs/screenshots/note-720px-dark.png) |
+
 - **Shell.** A sidebar holds Notes (with a count), the Admin pages (Users, Activity,
   Backup), and at the bottom the user, the theme switch (light, dark, system), Account
   and Sign out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
@@ -48,6 +54,11 @@ The styles are plain CSS in `assets/css/theme.css` (colour tokens for both theme
 `assets/css/osworks-ui.css` (components), plus Tailwind for layout. The chosen theme is
 kept in an `np_theme` cookie in the window's own storage, so the page opens in the right
 colours with no flash.
+
+The window opens at 1180 × 780, or smaller if the screen's free area is smaller (for
+example a 1366 × 768 laptop with a panel), and never below 720 × 520. To save memory the
+shell sets `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` unless it is already set, and uses
+WebKit's small document-viewer cache (see the findings report, §3).
 
 ## Layout
 

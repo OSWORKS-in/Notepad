@@ -96,7 +96,9 @@ jobs:
 
       - name: Check formatting
         working-directory: src-tauri
-        run: cargo fmt --all --check
+        # Only our crates. --all also checks ElixirKit (a pinned path dependency),
+        # whose style can differ from the newest rustfmt.
+        run: cargo fmt -p notepad-poc -p notepad-poc-backend --check
       - name: Clippy (warnings are errors)
         working-directory: src-tauri
         run: |
