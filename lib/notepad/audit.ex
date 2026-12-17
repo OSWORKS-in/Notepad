@@ -68,6 +68,47 @@ defmodule Notepad.Audit do
     end
   end
 
+  @doc "The newest entry with `action`, or nil. Admins only."
+  @spec last_entry(Notepad.Accounts.User.t(), String.t()) ::
+          {:ok, Entry.t() | nil} | {:error, :forbidden}
+  def last_entry(actor, action) when is_binary(action) do
+    with :ok <- Authz.authorize(actor, :view_activity) do
+      {:ok,
+       Repo.one(
+         from e in Entry,
+           where: e.action == ^action,
+           order_by: [desc: e.inserted_at, desc: e.id],
+           limit: 1
+       )}
+    end
+  end
+
+  @doc "When each user last signed in, as `%{user_id => DateTime}`. Admins only."
+  @spec last_sign_ins(Notepad.Accounts.User.t()) :: {:ok, map()} | {:error, :forbidden}
+  def last_sign_ins(actor) do
+    with :ok <- Authz.authorize(actor, :view_activity) do
+      {:ok,
+       from(e in Entry,
+         where: e.action == "sign_in" and not is_nil(e.user_id),
+         group_by: e.user_id,
+         select: {e.user_id, max(e.inserted_at)}
+       )
+       |> Repo.all()
+       |> Map.new(fn {id, at} -> {id, to_utc(at)} end)}
+    end
+  end
+
+  # SQLite gives max() of a timestamp back as text.
+  defp to_utc(%DateTime{} = at), do: at
+  defp to_utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")
+
+  defp to_utc(text) when is_binary(text) do
+    case DateTime.from_iso8601(text) do
+      {:ok, at, _} -> at
+      _ -> text |> NaiveDateTime.from_iso8601!() |> DateTime.from_naive!("Etc/UTC")
+    end
+  end
+
   defp filtered(filters) do
     Enum.reduce(filters, from(e in Entry), fn
       {"user_id", value}, q ->

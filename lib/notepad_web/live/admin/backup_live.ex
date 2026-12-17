@@ -8,7 +8,10 @@ defmodule NotepadWeb.Admin.BackupLive do
   """
   use NotepadWeb, :live_view
 
-  alias Notepad.{Backup, Drives, LocalTime}
+  alias Notepad.{Audit, Backup, Drives, LocalTime}
+
+  # The Last backup tile turns amber when the newest backup is older than this.
+  @stale_after_hours 48
 
   @impl true
   def render(assigns) do
@@ -18,10 +21,51 @@ defmodule NotepadWeb.Admin.BackupLive do
       current_user={@current_user}
       active={:backup}
       title="Backup and restore"
+      wide
     >
-      <p class="mb-4 text-ink-3">
+      <p class="page-intro">
         A backup is one file holding all users, notes and the activity log.
+        Keep a recent one on a USB drive, away from this computer.
       </p>
+
+      <div id="backup-status" class="stat-row mb-4">
+        <.stat_tile
+          id="stat-last-backup"
+          icon="hero-clock"
+          label="Last backup"
+          tone={if @status.stale?, do: "warn", else: "brand"}
+        >
+          <%= if @status.last do %>
+            <span title={LocalTime.format(@status.last.at)}>
+              {LocalTime.friendly(@status.last.at)}
+            </span>
+          <% else %>
+            Never
+          <% end %>
+          <:sub>
+            <%= cond do %>
+              <% is_nil(@status.last) -> %>
+                Make one with Back up now
+              <% @status.last.by == "system" -> %>
+                Automatic, the daily backup
+              <% true -> %>
+                By {@status.last.by}, to {@status.last.folder}
+            <% end %>
+          </:sub>
+        </.stat_tile>
+        <.stat_tile id="stat-auto" icon="hero-calendar-days" label="Automatic backups">
+          {@auto_count} of {@keep} kept
+          <:sub>One a day, the oldest removed first</:sub>
+        </.stat_tile>
+        <.stat_tile id="stat-data" icon="hero-circle-stack" label="In the database now">
+          {group(@status.counts["notes"])} {plural("note", @status.counts["notes"])}
+          <:sub>
+            {group(@status.counts["users"])} {plural("user", @status.counts["users"])} · {group(
+              @status.counts["activity_log"]
+            )} {plural("log entry", @status.counts["activity_log"])}
+          </:sub>
+        </.stat_tile>
+      </div>
 
       <div class="grid gap-4 lg:grid-cols-2">
         <%!-- Back up now --%>
@@ -108,13 +152,13 @@ defmodule NotepadWeb.Admin.BackupLive do
           <span class="font-mono text-[11.5px] break-all">{@auto_dir}</span>
         </:desc>
         <.table id="auto-backups" rows={@streams.auto_backups}>
-          <:col :let={{_id, file}} label="File" icon="hero-document">
+          <:col :let={{_id, file}} label="File">
             <span class="font-mono text-[12px] text-ink-2">{file.name}</span>
           </:col>
-          <:col :let={{_id, file}} label="Saved" class="cell-muted whitespace-nowrap">
-            {LocalTime.format(file.modified)}
+          <:col :let={{_id, file}} label="Saved" class="w-[200px] cell-muted">
+            <span title={LocalTime.format(file.modified)}>{LocalTime.friendly(file.modified)}</span>
           </:col>
-          <:col :let={{_id, file}} label="Size" class="cell-muted whitespace-nowrap tabular">
+          <:col :let={{_id, file}} label="Size" class="w-[120px] cell-num text-ink-3">
             {size_text(file.size)}
           </:col>
           <:action :let={{_id, file}}>
@@ -216,7 +260,8 @@ defmodule NotepadWeb.Admin.BackupLive do
        keep: Application.fetch_env!(:notepad, :auto_backup_keep),
        auto_dir: Backup.auto_dir()
      )
-     |> load_auto_backups()}
+     |> load_auto_backups()
+     |> load_status()}
   end
 
   ## Back up
@@ -310,7 +355,8 @@ defmodule NotepadWeb.Admin.BackupLive do
      socket
      |> assign(backing_up: false, last_backup: result)
      |> put_flash(:info, "Backup saved.")
-     |> load_auto_backups()}
+     |> load_auto_backups()
+     |> load_status()}
   end
 
   def handle_async(:backup, {:ok, {:error, reason}}, socket) do
@@ -374,8 +420,48 @@ defmodule NotepadWeb.Admin.BackupLive do
         &Map.put(&1, :id, &1.name |> Path.rootname() |> String.replace(~r/[^A-Za-z0-9_-]/, "-"))
       )
 
-    stream(socket, :auto_backups, files, reset: true)
+    socket
+    |> assign(:auto_count, length(files))
+    |> assign(:newest_auto, List.first(files))
+    |> stream(:auto_backups, files, reset: true)
   end
+
+  defp load_status(socket) do
+    actor = socket.assigns.current_user
+
+    with {:ok, entry} <- Audit.last_entry(actor, "backup"),
+         {:ok, counts} <- Backup.current_counts(actor) do
+      last = newest(from_entry(entry), from_file(socket.assigns[:newest_auto]))
+
+      stale? =
+        is_nil(last) or DateTime.diff(DateTime.utc_now(), last.at, :hour) >= @stale_after_hours
+
+      assign(socket, :status, %{last: last, stale?: stale?, counts: counts})
+    else
+      {:error, :forbidden} ->
+        socket
+        |> assign(:status, %{last: nil, stale?: false, counts: %{}})
+        |> put_flash(:error, "That page is for Admins only.")
+        |> push_navigate(to: ~p"/")
+    end
+  end
+
+  # The last backup is the newer of the logged one and the newest automatic
+  # file, so the tile stays right after a restore brings back an older log.
+  defp from_entry(nil), do: nil
+
+  defp from_entry(entry),
+    do: %{at: entry.inserted_at, by: entry.username, folder: entry.details["folder"]}
+
+  defp from_file(nil), do: nil
+  defp from_file(file), do: %{at: file.modified, by: "system", folder: Path.dirname(file.path)}
+
+  defp newest(nil, b), do: b
+  defp newest(a, nil), do: a
+  defp newest(a, b), do: if(DateTime.compare(a.at, b.at) == :lt, do: b, else: a)
+
+  defp group(nil), do: "0"
+  defp group(n), do: n |> Integer.to_string() |> NotepadWeb.NotesLive.Editor.group()
 
   defp default_folder([%{path: path} | _]), do: path
   defp default_folder([]), do: Drives.home() || ""
@@ -394,6 +480,7 @@ defmodule NotepadWeb.Admin.BackupLive do
 
   defp counts_text(_), do: ""
 
+  defp plural(word, nil), do: plural(word, 0)
   defp plural("log entry", 1), do: "log entry"
   defp plural("log entry", _), do: "log entries"
   defp plural(word, 1), do: word

@@ -74,6 +74,38 @@ defmodule NotepadWeb.AdminLiveTest do
     end
   end
 
+  describe "users page summary" do
+    test "shows the Notepad logo, counts, notes per user and last sign-in", %{conn: conn} do
+      anu = user_fixture(username: "anu")
+      off = user_fixture(username: "kavi")
+      {:ok, _} = Accounts.set_active(Repo.get_by!(User, role: :admin), off.id, false)
+      note_fixture(anu)
+      {:ok, _} = Accounts.authenticate("anu", valid_password())
+
+      {:ok, view, _html} = live(conn, ~p"/admin/users")
+      assert has_element?(view, "#brand svg#brand-logo")
+      assert has_element?(view, "#stat-admins", "1")
+      assert has_element?(view, "#stat-users", "1")
+      assert has_element?(view, "#stat-off.stat-tile-warn", "1")
+      assert has_element?(view, "#users-#{anu.id} td", "Today")
+      assert has_element?(view, "#users-#{off.id} td", "Never")
+    end
+
+    test "search narrows the list", %{conn: conn} do
+      anu = user_fixture(username: "anu")
+      babu = user_fixture(username: "babu")
+      {:ok, view, _html} = live(conn, ~p"/admin/users")
+
+      view |> form("#users-search-form", search: %{q: "AN"}) |> render_change()
+      assert has_element?(view, "#users-#{anu.id}")
+      refute has_element?(view, "#users-#{babu.id}")
+      assert has_element?(view, "#users-shown", "1 of")
+
+      view |> form("#users-search-form", search: %{q: "zzz"}) |> render_change()
+      assert has_element?(view, "#users-empty")
+    end
+  end
+
   describe "activity log (FR-13, FR-14)" do
     test "lists entries and filters by action", %{conn: conn} do
       user = user_fixture(username: "dev")
@@ -90,6 +122,15 @@ defmodule NotepadWeb.AdminLiveTest do
       refute has_element?(view, "#entries", "Sign in failed")
     end
 
+    test "rows line up at the top and empty dates look empty", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/admin/activity")
+      assert has_element?(view, "table.dt-top tbody#entries")
+      assert has_element?(view, "#filter_from.input-empty")
+
+      view |> form("#filter-form", filter: %{from: "2026-12-01"}) |> render_change()
+      refute has_element?(view, "#filter_from.input-empty")
+    end
+
     test "shows old and new values of an edit", %{conn: conn} do
       user = user_fixture()
       note = note_fixture(user, title: "Rent", amount: "100")
@@ -104,15 +145,29 @@ defmodule NotepadWeb.AdminLiveTest do
   describe "backup and restore (FR-15, FR-17)" do
     setup do
       File.rm_rf!(Backup.pre_restore_dir())
+      File.rm_rf!(Backup.auto_dir())
       %{dir: tmp_folder("live-backup")}
+    end
+
+    test "last backup falls back to the newest automatic file", %{conn: conn} do
+      File.mkdir_p!(Backup.auto_dir())
+      File.write!(Path.join(Backup.auto_dir(), "notepad-poc-backup-2026-12-01_010000.npbak"), "x")
+
+      {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      assert has_element?(view, "#stat-last-backup", "Today")
+      assert has_element?(view, "#stat-last-backup", "Automatic")
+      assert has_element?(view, "#stat-auto", "1 of")
     end
 
     test "backs up to a chosen folder", %{conn: conn, dir: dir} do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      assert has_element?(view, "#stat-last-backup.stat-tile-warn", "Never")
       view |> form("#backup-form", backup: %{folder: dir}) |> render_submit()
       render_async(view)
 
       assert has_element?(view, "#backup-done")
+      assert has_element?(view, "#stat-last-backup", "Today")
+      refute has_element?(view, "#stat-last-backup.stat-tile-warn")
       assert [name] = File.ls!(dir)
       assert name =~ ~r/\.npbak$/
     end

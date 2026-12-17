@@ -13,6 +13,12 @@ defmodule Notepad.DataFiles do
   read-write on the database and its `-wal` and `-shm` files. Only the owner of
   a file may change its mode; files owned by someone else are left as they are,
   and the package's postinst repairs them on the next install or upgrade.
+
+  A database it creates is also switched to WAL mode here, from one
+  connection. Otherwise every connection of the Repo's pool makes that switch
+  at the same moment on the first start, and SQLite fails the ones that lose
+  with "database is locked" at once, without waiting (they reconnect, but the
+  log shows errors). WAL mode is stored in the file, so it is done only once.
   """
 
   import Bitwise
@@ -22,13 +28,17 @@ defmodule Notepad.DataFiles do
   @other_all 0o007
 
   @doc """
-  Creates the database file if missing and makes it and its `-wal` and `-shm`
-  files group read-write and closed to other users. Returns `:ok`.
+  Creates the database file if missing, in WAL mode, and makes it and its
+  `-wal` and `-shm` files group read-write and closed to other users. Returns
+  `:ok`.
   """
   @spec prepare(Path.t()) :: :ok
   def prepare(db_path) do
-    create_if_missing(db_path)
-    Enum.each([db_path, db_path <> "-wal", db_path <> "-shm"], &share_with_group/1)
+    created? = create_if_missing(db_path)
+    # The mode first: SQLite gives the -wal and -shm files the database's mode.
+    share_with_group(db_path)
+    if created?, do: use_wal(db_path)
+    Enum.each([db_path <> "-wal", db_path <> "-shm"], &share_with_group/1)
   end
 
   @doc "Runs `prepare/1` for the installed app's SQLite database; does nothing otherwise."
@@ -45,12 +55,37 @@ defmodule Notepad.DataFiles do
     end
   end
 
+  # Returns whether it created the file.
   defp create_if_missing(path) do
     case File.open(path, [:write, :exclusive]) do
-      {:ok, io} -> File.close(io)
-      {:error, :eexist} -> :ok
-      {:error, reason} -> Logger.warning("could not create #{path}: #{inspect(reason)}")
+      {:ok, io} ->
+        File.close(io)
+        true
+
+      {:error, :eexist} ->
+        false
+
+      {:error, reason} ->
+        Logger.warning("could not create #{path}: #{inspect(reason)}")
+        false
     end
+  end
+
+  defp use_wal(path) do
+    case Exqlite.Sqlite3.open(path) do
+      {:ok, conn} ->
+        result = Exqlite.Sqlite3.execute(conn, "PRAGMA journal_mode = WAL")
+        Exqlite.Sqlite3.close(conn)
+
+        with {:error, reason} <- result do
+          Logger.warning("could not switch #{path} to WAL: #{inspect(reason)}")
+        end
+
+      {:error, reason} ->
+        Logger.warning("could not open #{path}: #{inspect(reason)}")
+    end
+
+    :ok
   end
 
   defp share_with_group(path) do

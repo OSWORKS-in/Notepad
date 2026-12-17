@@ -45,6 +45,25 @@ defmodule Notepad.LocalTime do
     end
   end
 
+  @doc """
+  A local time that reads naturally: `Today, 14:05`, `Yesterday, 09:30`, or the
+  full date and time before that.
+  """
+  @spec friendly(DateTime.t() | nil, NaiveDateTime.t()) :: String.t()
+  def friendly(utc, now \\ NaiveDateTime.local_now())
+  def friendly(nil, _now), do: ""
+
+  def friendly(%DateTime{} = utc, now) do
+    local = to_local(utc)
+    today = NaiveDateTime.to_date(now)
+
+    case Date.diff(today, NaiveDateTime.to_date(local)) do
+      0 -> Calendar.strftime(local, "Today, %H:%M")
+      1 -> Calendar.strftime(local, "Yesterday, %H:%M")
+      _ -> format(utc)
+    end
+  end
+
   @doc "Local timestamp for file names, e.g. `2026-12-16_140501`."
   @spec file_stamp(DateTime.t()) :: String.t()
   def file_stamp(%DateTime{} = utc \\ DateTime.utc_now()),
