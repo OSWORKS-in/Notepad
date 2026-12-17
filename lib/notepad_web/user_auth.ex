@@ -35,6 +35,7 @@ defmodule NotepadWeb.UserAuth do
     |> put_session(DesktopGuard.session_key(), window)
     |> put_session(@token_key, token)
     |> put_session(:live_socket_id, Accounts.live_socket_id(token))
+    |> forget_panel()
     |> redirect(to: ~p"/")
   end
 
@@ -49,8 +50,13 @@ defmodule NotepadWeb.UserAuth do
     |> configure_session(renew: true)
     |> clear_session()
     |> put_session(DesktopGuard.session_key(), window)
+    |> forget_panel()
     |> redirect(to: ~p"/login")
   end
+
+  # The note side panel starts closed at every sign-in: drop the choice the
+  # last user made (the session copy is already gone with clear_session).
+  defp forget_panel(conn), do: delete_resp_cookie(conn, "np_panel")
 
   ## Plugs
 

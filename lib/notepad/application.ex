@@ -2,9 +2,12 @@ defmodule Notepad.Application do
   @moduledoc false
 
   use Application
+  require Logger
 
   @impl true
   def start(_type, _args) do
+    # The installed app's warning and error log file (config/runtime.exs).
+    Logger.add_handlers(:notepad)
     NotepadWeb.DesktopGuard.setup()
     # Before the Repo opens the file, so SQLite does not create it as 0640.
     Notepad.DataFiles.prepare_installed()

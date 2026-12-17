@@ -28,6 +28,7 @@ defmodule Notepad.Notes do
   """
 
   import Ecto.Query
+  require Logger
   alias Ecto.Multi
   alias Notepad.{Audit, Authz, Paging, Repo}
   alias Notepad.Notes.{Asset, Mark, Note, Version}
@@ -177,7 +178,9 @@ defmodule Notepad.Notes do
 
   @doc "Creates a note owned by the actor."
   @spec create_note(Notepad.Accounts.User.t(), map()) ::
-          {:ok, Note.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
+          {:ok, Note.t()}
+          | {:error, :forbidden | {:not_saved, atom()}}
+          | {:error, Ecto.Changeset.t()}
   def create_note(actor, attrs) do
     with :ok <- Authz.authorize(actor, :create_note) do
       changeset = %Note{owner_id: actor.id, updated_by_id: actor.id} |> Note.changeset(attrs)
@@ -194,9 +197,28 @@ defmodule Notepad.Notes do
       |> case do
         {:ok, %{note: note}} -> {:ok, note}
         {:error, :note, changeset, _} -> {:error, changeset}
+        {:error, step, reason, _} -> not_saved("create", nil, step, reason)
       end
     end
   end
+
+  # A step after the note itself failed (its history or its log entry): the
+  # transaction rolled back, so nothing was saved. The reason is logged (no
+  # note text) and the caller gets {:error, {:not_saved, step}} to retry.
+  defp not_saved(action, note_id, step, reason) do
+    Logger.error(
+      "note #{action} not saved: step #{step} failed for note #{inspect(note_id)}: " <>
+        describe_failure(reason)
+    )
+
+    {:error, {:not_saved, step}}
+  end
+
+  defp describe_failure(%Ecto.Changeset{errors: errors}) do
+    Enum.map_join(errors, ", ", fn {field, {message, _opts}} -> "#{field} #{message}" end)
+  end
+
+  defp describe_failure(reason), do: inspect(reason, limit: 5, printable_limit: 80)
 
   @doc """
   Updates a note the actor may edit, as one finished change: the log entry
@@ -204,7 +226,9 @@ defmodule Notepad.Notes do
   added to the version history. Saving without changes writes nothing.
   """
   @spec update_note(Notepad.Accounts.User.t(), term(), map()) ::
-          {:ok, Note.t()} | {:error, :not_found | :forbidden} | {:error, Ecto.Changeset.t()}
+          {:ok, Note.t()}
+          | {:error, :not_found | :forbidden | {:not_saved, atom()}}
+          | {:error, Ecto.Changeset.t()}
   def update_note(actor, id, attrs) do
     with {:ok, note} <- fetch(id),
          :ok <- authorize_logged(actor, :edit_note, note) do
@@ -242,6 +266,7 @@ defmodule Notepad.Notes do
       |> case do
         {:ok, %{note: note}} -> {:ok, note}
         {:error, :note, changeset, _} -> {:error, changeset}
+        {:error, step, reason, _} -> not_saved(kind, note.id, step, reason)
       end
     end
   end
@@ -282,7 +307,7 @@ defmodule Notepad.Notes do
   """
   @spec autosave(Notepad.Accounts.User.t(), term(), map(), term()) ::
           {:ok, Note.t()}
-          | {:error, :not_found | :forbidden | {:conflict, String.t()}}
+          | {:error, :not_found | :forbidden | {:conflict, String.t()} | {:not_saved, atom()}}
           | {:error, Ecto.Changeset.t()}
   def autosave(actor, id, attrs, lock_version) do
     with {:ok, note} <- fetch(id),
@@ -320,6 +345,9 @@ defmodule Notepad.Notes do
               if Keyword.has_key?(errors, :lock_version),
                 do: conflict(note.id),
                 else: {:error, changeset}
+
+            {:error, step, reason, _} ->
+              not_saved("autosave", note.id, step, reason)
           end
       end
     end

@@ -26,6 +26,7 @@ defmodule NotepadWeb.NotesLive do
   `NotepadWeb.NotesLive.Panel`.
   """
   use NotepadWeb, :live_view
+  require Logger
 
   alias Notepad.{Authz, Drives, Export, LocalTime, Money, Notes}
   alias Notepad.Notes.{Content, Note}
@@ -140,7 +141,7 @@ defmodule NotepadWeb.NotesLive do
             >
               <span class="note-row-title">
                 <span :if={note.pinned} class="note-row-mark" title="Pinned">
-                  <.icon name="hero-map-pin-solid" class="note-row-pin size-3" />
+                  <.icon name="np-pin-solid" class="note-row-pin size-3" />
                   <span class="sr-only">Pinned:</span>
                 </span>
                 <span class="truncate">{note.title}</span>
@@ -350,15 +351,17 @@ defmodule NotepadWeb.NotesLive do
      )}
   end
 
-  # The side panel stays as the user left it: a cookie, sent with each join
-  # (and copied into the session for the first, static render).
+  # The side panel starts closed and opens only when the user asks (the
+  # panel button). Once opened it stays as the user left it while they move
+  # between notes: a cookie, sent with each join (and copied into the session
+  # for the first, static render). Sign-in and sign-out clear it.
   defp panel_open?(socket, session) do
     # The browser sends its current choice when it connects; the session
     # copy (from the cookie) draws the first page the same way.
     value =
       (connected?(socket) && get_connect_params(socket)["panel"]) || session["note_panel"]
 
-    value != "closed"
+    value == "open"
   end
 
   @impl true
@@ -562,6 +565,14 @@ defmodule NotepadWeb.NotesLive do
       socket.assigns.note.id == nil -> create(socket, attrs)
       true -> save_existing(socket, attrs)
     end
+  rescue
+    # The database could not take the write just now (SQLite busy or locked,
+    # a dropped connection). Nothing was saved; the editor keeps the text and
+    # tries again, and the reason is in the log.
+    error in [Exqlite.Error, DBConnection.ConnectionError, Postgrex.Error] ->
+      note_id = socket.assigns.note && socket.assigns.note.id
+      Logger.error("autosave of note #{inspect(note_id)} failed: " <> Exception.message(error))
+      {:reply, %{status: "retry", message: database_trouble(error)}, socket}
   end
 
   def handle_event("autosave", _params, socket), do: {:reply, %{status: "stale"}, socket}
@@ -653,8 +664,14 @@ defmodule NotepadWeb.NotesLive do
        |> refresh_row(note, true)
        |> put_flash(:info, "Restored. The version you replaced is still in the history.")}
     else
-      {:error, %Ecto.Changeset{}} ->
-        {:noreply, put_flash(socket, :error, "That version could not be restored.")}
+      {:error, %Ecto.Changeset{} = changeset} ->
+        reason = changeset.errors |> Keyword.values() |> Enum.map_join("; ", &elem(&1, 0))
+
+        {:noreply, put_flash(socket, :error, "That version could not be restored. #{reason}")}
+
+      {:error, {:not_saved, _step}} ->
+        {:noreply,
+         put_flash(socket, :error, "That version could not be restored just now. Try again.")}
 
       {:error, reason} ->
         {:noreply, refuse(socket, reason)}
@@ -745,6 +762,7 @@ defmodule NotepadWeb.NotesLive do
       {:reply, saved_reply(note), socket}
     else
       {:error, %Ecto.Changeset{} = changeset} -> invalid(socket, changeset)
+      {:error, {:not_saved, _step}} -> not_saved_reply(socket)
       {:error, reason} -> gone(socket, reason)
     end
   end
@@ -783,6 +801,9 @@ defmodule NotepadWeb.NotesLive do
       {:error, %Ecto.Changeset{} = changeset} ->
         invalid(socket, changeset)
 
+      {:error, {:not_saved, _step}} ->
+        not_saved_reply(socket)
+
       {:error, reason} ->
         gone(socket, reason)
     end
@@ -792,21 +813,52 @@ defmodule NotepadWeb.NotesLive do
     %{status: "saved", saved_at: LocalTime.short(note.updated_at)}
   end
 
+  # The save was refused: the reply names every reason, in the order the
+  # fields are on screen. The text's own reasons are whole sentences
+  # (Notepad.Notes.Content.clean/2); other fields get their name in front.
   defp invalid(socket, changeset) do
     title_error = field_error(changeset, :title)
     amount_error = field_error(changeset, :amount)
-    other = field_error(changeset, :content) || field_error(changeset, :body)
+
+    reasons =
+      changeset.errors
+      |> Keyword.keys()
+      |> Enum.uniq()
+      |> Enum.sort_by(&Enum.find_index([:title, :amount, :content, :body], fn f -> f == &1 end))
+      |> Enum.map(fn
+        :content -> field_error(changeset, :content)
+        field -> "#{field_label(field)}: #{field_error(changeset, field)}"
+      end)
 
     message =
-      cond do
-        title_error -> "Title: " <> title_error
-        amount_error -> "Amount: " <> amount_error
-        other -> "Not saved: " <> other
-        true -> "Not saved: please check the note."
+      case reasons do
+        [] -> "Not saved – Notepad could not check this change. Try typing again."
+        reasons -> "Not saved – " <> Enum.join(reasons, "; ")
       end
+
+    note_id = socket.assigns.note && socket.assigns.note.id
+    Logger.warning("autosave of note #{inspect(note_id)} refused: " <> message)
 
     {:reply, %{status: "invalid", message: message},
      assign(socket, title_error: title_error, amount_error: amount_error)}
+  end
+
+  defp field_label(:title), do: "Title"
+  defp field_label(:amount), do: "Amount"
+  defp field_label(:body), do: "Text"
+  defp field_label(field), do: Phoenix.Naming.humanize(field)
+
+  # A step after the note (its history or its log entry) failed and was
+  # rolled back: the editor tries again.
+  defp not_saved_reply(socket) do
+    {:reply, %{status: "retry", message: "Couldn't write the change history – trying again…"},
+     socket}
+  end
+
+  defp database_trouble(error) do
+    if Exception.message(error) =~ ~r/busy|locked/i,
+      do: "The database is busy – trying again…",
+      else: "Couldn't reach the database – trying again…"
   end
 
   defp field_error(changeset, field) do

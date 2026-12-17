@@ -11,7 +11,8 @@ defmodule NotepadWeb.Plugs.Theme do
   It also carries the note side panel's open or closed state (the `np_panel`
   cookie, written by app.js) into the session, where the notes screen reads
   it when it mounts, so the panel is drawn the right way from the first
-  frame.
+  frame. With no cookie the panel is closed; `NotepadWeb.UserAuth` deletes
+  the cookie at sign-in and sign-out, so each sign-in starts with it closed.
   """
 
   import Plug.Conn

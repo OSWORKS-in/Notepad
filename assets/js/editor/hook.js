@@ -19,6 +19,9 @@ import {FONTS, FONT_LABELS, escapeHTML, fontChoice} from "./schema"
 const SAVE_DELAY = 1200
 const REPLY_TIMEOUT = 10000
 const RETRY_DELAY = 4000
+// When the app answers "try again" (database busy, history not written) or
+// does not answer at all, each new try waits longer, up to the last delay.
+const RETRY_DELAYS = [RETRY_DELAY, 8000, 15000]
 const UNDO_LIMIT = 100
 const TYPING_BURST = 700
 const MAX_INDENT = 6
@@ -421,6 +424,7 @@ export default {
     reply = reply || {}
     switch (reply.status) {
       case "saved":
+        this.retries = 0
         this.savedJSON = sent
         this.savedText = reply.saved_at ? `Saved · ${reply.saved_at}` : "Saved"
         this.el.dataset.savedLabel = this.savedText
@@ -435,22 +439,52 @@ export default {
         this.setStatus("warn", "Add a title to save")
         return false
       case "invalid":
+        // The server names the reason (and the field) every time.
         this.setStatus("error", reply.message || "Not saved – check the highlighted fields")
         return false
       case "conflict":
         this.conflict = true
         this.setStatus("error", `Not saved – ${reply.by || "someone"} changed this note`)
         return false
+      case "retry":
+        // The app answered but could not write just now; it says why.
+        this.retryLater("retry", reply.message || "Not saved yet – trying again…")
+        return false
       case "stale":
+        // This editor was replaced (the note was reopened): nothing to report.
+        this.showIdle()
         return false
       case "gone":
+        this.setStatus("error", "Not saved – this note was deleted or you can no longer edit it")
+        return false
+      case "timeout":
+        if (this.isOnline()) {
+          this.retryLater("retry", "Notepad is taking too long to reply – trying again…")
+          return false
+        }
+        this.retryLater("offline", "Offline – will save when back")
         return false
       default:
         // No answer: the app is restarting or the connection dropped.
-        this.setStatus("offline", "Offline – will retry")
-        this.retryTimer = setTimeout(() => this.save(), RETRY_DELAY)
+        this.retryLater("offline", "Offline – will save when back")
         return false
     }
+  },
+
+  isOnline() {
+    try {
+      return !this.offline && !!this.liveSocket && this.liveSocket.isConnected()
+    } catch (_) {
+      return false
+    }
+  },
+
+  retryLater(state, text) {
+    const n = this.retries || 0
+    this.retries = n + 1
+    this.setStatus(state, text)
+    clearTimeout(this.retryTimer)
+    this.retryTimer = setTimeout(() => this.save(), RETRY_DELAYS[Math.min(n, RETRY_DELAYS.length - 1)])
   },
 
   // Nothing to send: green "Saved" once the note exists, or a neutral

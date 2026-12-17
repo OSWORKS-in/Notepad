@@ -57,7 +57,7 @@ defmodule NotepadWeb.NotesLive.Panel do
             phx-click="toggle_pin"
           >
             <.icon
-              name={if @note.pinned, do: "hero-map-pin-solid", else: "hero-map-pin"}
+              name={if @note.pinned, do: "np-pin-solid", else: "np-pin"}
               class="size-4"
             />
           </button>
