@@ -75,6 +75,19 @@ defmodule NotepadWeb.SessionControllerTest do
                Accounts.session_user(get_session(conn, "user_token"))
     end
 
+    test "starts with the note side panel closed", %{conn: conn} do
+      conn =
+        conn
+        |> put_req_cookie("np_panel", "open")
+        |> post(~p"/login", %{
+          "session" => %{"username" => "lakshmi", "password" => valid_password()}
+        })
+
+      assert redirected_to(conn) == ~p"/"
+      assert %{max_age: 0} = conn.resp_cookies["np_panel"]
+      refute get_session(conn, "note_panel")
+    end
+
     test "with a wrong password shows one plain message", %{conn: conn} do
       conn =
         post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => "wrong"}})
@@ -163,6 +176,7 @@ defmodule NotepadWeb.SessionControllerTest do
       conn = delete(conn, ~p"/logout")
       assert redirected_to(conn) == ~p"/login"
       assert Repo.aggregate(Session, :count) == 0
+      assert %{max_age: 0} = conn.resp_cookies["np_panel"]
     end
 
     test "after 15 idle minutes the next page goes to sign in with a message", %{conn: conn} do

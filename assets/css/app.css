@@ -57,3 +57,31 @@
 
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }
+
+/* Notepad's own icons, used like the hero ones: <.icon name="np-pin" />.
+   Drawn for Notepad on the same 24px grid and 1.5px stroke as Heroicons
+   outline, and painted with currentColor through a mask.
+
+   np-pin / np-pin-solid  a pushpin, tilted, so "Pin" does not read as a
+                          map location marker. */
+@layer components {
+  .np-pin,
+  .np-pin-solid {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
+    background-color: currentColor;
+    -webkit-mask: var(--np-icon) no-repeat center / 100% 100%;
+    mask: var(--np-icon) no-repeat center / 100% 100%;
+  }
+
+  .np-pin {
+    --np-icon: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(45 12 12)'%3E%3Cpath d='M8.75 3h6.5M10 3v5.25L7 12.5h10l-3-4.25V3M12 12.5v8.75'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  .np-pin-solid {
+    --np-icon: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='rotate(45 12 12)'%3E%3Cpath d='M8.75 2.25a.75.75 0 0 0 0 1.5h.5v4.26l-2.86 4.05A.75.75 0 0 0 7 13.25h4.25v8a.75.75 0 0 0 1.5 0v-8H17a.75.75 0 0 0 .61-1.19l-2.86-4.05V3.75h.5a.75.75 0 0 0 0-1.5h-6.5Z'/%3E%3C/g%3E%3C/svg%3E");
+  }
+}
