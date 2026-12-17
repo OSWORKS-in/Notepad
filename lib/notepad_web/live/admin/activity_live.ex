@@ -2,6 +2,11 @@ defmodule NotepadWeb.Admin.ActivityLive do
   @moduledoc """
   Admin: the activity log (FR-13, FR-14). Read-only; filters live in the URL so
   the browser's back button and a reload keep them.
+
+  Every autosave is its own `note_update` entry (FR-12). The saves of one edit
+  session are shown as one row: each field's value before the session's first
+  change to it and after its last, the session's times and how many saves it
+  took.
   """
   use NotepadWeb, :live_view
 
@@ -112,23 +117,29 @@ defmodule NotepadWeb.Admin.ActivityLive do
       assign(assigns,
         title_now: details["title_now"],
         session: session_text(details["session"]),
+        saves: details["saves"],
         format_only: details["format_only"] == true,
+        net_unchanged: details["net_unchanged"] == true,
         restored: restored_text(details["restored_from"]),
         changes:
           details
-          |> Map.drop(~w(title_now session format_only restored_from))
+          |> Map.drop(~w(title_now session saves format_only net_unchanged restored_from))
           |> Enum.sort()
       )
 
     ~H"""
     <div class="log-details">
       <p :if={@title_now} class="font-medium text-ink">{@title_now}</p>
-      <p :if={@session || @format_only || @restored} class="log-note">
+      <p :if={@session || @format_only || @net_unchanged || @restored} class="log-note">
         <span :if={@session} class="log-session">
           <.icon name="hero-clock-micro" class="size-3 text-ink-4" /> {@session}
+          <span :if={@saves && @saves > 1} class="log-saves">· {@saves} saves</span>
         </span>
         <span :if={@format_only}>
           <.tag color="gray">Formatting only</.tag>
+        </span>
+        <span :if={@net_unchanged}>
+          <.tag color="gray">Changed back</.tag>
         </span>
         <span :if={@restored} class="log-session">
           <.icon name="hero-arrow-uturn-left-micro" class="size-3 text-ink-4" /> {@restored}
@@ -285,7 +296,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
            filter_form: to_form(filters, as: :filter),
            page: Map.delete(page, :entries)
          )
-         |> stream(:entries, page.entries, reset: true)}
+         |> stream(:entries, fold_sessions(page.entries), reset: true)}
 
       {:error, :forbidden} ->
         {:noreply,
@@ -300,6 +311,58 @@ defmodule NotepadWeb.Admin.ActivityLive do
   end
 
   defp group(n), do: n |> Integer.to_string() |> NotepadWeb.NotesLive.Editor.group()
+
+  # The page's entries (newest first) as rows: the saves of one edit session
+  # become one row, where its newest save is.
+  defp fold_sessions(entries) do
+    sessions = entries |> Enum.filter(& &1.session_id) |> Enum.group_by(& &1.session_id)
+
+    entries
+    |> Enum.flat_map_reduce(MapSet.new(), fn
+      %Entry{session_id: nil} = entry, seen ->
+        {[entry], seen}
+
+      %Entry{session_id: id}, seen ->
+        if MapSet.member?(seen, id),
+          do: {[], seen},
+          else: {[fold(Map.fetch!(sessions, id))], MapSet.put(seen, id)}
+    end)
+    |> elem(0)
+  end
+
+  # One row for a session's saves, newest first.
+  defp fold([newest | _] = saves) do
+    oldest = List.last(saves)
+
+    changes =
+      saves
+      |> Enum.reverse()
+      |> Enum.flat_map(&Map.take(&1.details, ~w(title body amount_paise)))
+      |> Enum.reduce(%{}, fn {field, %{"old" => old, "new" => new}}, acc ->
+        Map.update(acc, field, %{"old" => old, "new" => new}, &Map.put(&1, "new", new))
+      end)
+      |> Map.reject(fn {_field, %{"old" => old, "new" => new}} -> old == new end)
+
+    details =
+      changes
+      |> Map.merge(%{
+        "title_now" => newest.details["title_now"],
+        "saves" => length(saves),
+        "session" => %{
+          "from" => DateTime.to_iso8601(oldest.inserted_at),
+          "to" => DateTime.to_iso8601(newest.inserted_at)
+        }
+      })
+      |> Map.merge(
+        cond do
+          changes != %{} -> %{}
+          Enum.all?(saves, &(&1.details["format_only"] == true)) -> %{"format_only" => true}
+          true -> %{"net_unchanged" => true}
+        end
+      )
+
+    %{newest | details: details}
+  end
 
   defp log_path(filters, page) do
     query = if page > 1, do: Map.put(filters, "page", page), else: filters

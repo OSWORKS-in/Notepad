@@ -45,6 +45,7 @@ defmodule Notepad.Audit do
       username: String.slice(username, 0, 64),
       action: action,
       note_id: opts[:note_id],
+      session_id: opts[:session_id],
       details: opts[:details] || %{}
     })
   end
@@ -55,6 +56,11 @@ defmodule Notepad.Audit do
   @doc """
   Lists entries for an Admin, newest first.
 
+  Paging counts *rows*: an entry, or all the saves of one edit session (the
+  entries sharing a `session_id`), which are always on the same page and
+  count as one. `total_count` is the number of rows; `entries` holds every
+  entry of the page's rows.
+
   Filters (all optional): `"user_id"`, `"action"`, `"from"` and `"to"` (local
   dates, `YYYY-MM-DD`, inclusive), `"page"`.
   """
@@ -63,8 +69,38 @@ defmodule Notepad.Audit do
   def list(actor, filters, opts \\ []) do
     with :ok <- Authz.authorize(actor, :view_activity) do
       query = filtered(filters)
-      ordered = order_by(query, [e], desc: e.inserted_at, desc: e.id)
-      {:ok, Paging.paginate(ordered, query, filters["page"], Keyword.get(opts, :per_page, 50))}
+
+      # A row's key: the session id, or minus the entry's id when it has none.
+      rows =
+        from e in query,
+          group_by: fragment("COALESCE(?, -?)", e.session_id, e.id),
+          select: %{key: fragment("COALESCE(?, -?)", e.session_id, e.id)}
+
+      ordered =
+        from e in query,
+          group_by: fragment("COALESCE(?, -?)", e.session_id, e.id),
+          order_by: [desc: max(e.inserted_at), desc: max(e.id)],
+          select: fragment("COALESCE(?, -?)", e.session_id, e.id)
+
+      page =
+        Paging.paginate(
+          ordered,
+          subquery(rows),
+          filters["page"],
+          Keyword.get(opts, :per_page, 50)
+        )
+
+      session_ids = for key <- page.entries, key > 0, do: key
+      entry_ids = for key <- page.entries, key < 0, do: -key
+
+      entries =
+        Repo.all(
+          from e in query,
+            where: e.session_id in ^session_ids or e.id in ^entry_ids,
+            order_by: [desc: e.inserted_at, desc: e.id]
+        )
+
+      {:ok, %{page | entries: entries}}
     end
   end
 
