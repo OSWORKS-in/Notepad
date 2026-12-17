@@ -53,6 +53,35 @@ if config_env() == :prod do
         pool_size: String.to_integer(System.get_env("POOL_SIZE", "10"))
   end
 
+  # Warnings and errors (a save that failed, and why) go to a small log file
+  # of the OS user running the app, so there is something to read when a
+  # problem is reported: $XDG_STATE_HOME/notepad-poc/notepad.log, else
+  # ~/.local/state/notepad-poc/notepad.log. At most 3 files of 1 MB; it never
+  # holds the text of a note.
+  log_dir =
+    System.get_env("NOTEPAD_LOG_DIR") ||
+      Path.join(
+        System.get_env("XDG_STATE_HOME") ||
+          Path.join(System.user_home() || "/tmp", ".local/state"),
+        "notepad-poc"
+      )
+
+  if File.mkdir_p(log_dir) == :ok do
+    config :notepad, :logger, [
+      {:handler, :notepad_file, :logger_std_h,
+       %{
+         level: :warning,
+         config: %{
+           file: String.to_charlist(Path.join(log_dir, "notepad.log")),
+           max_no_bytes: 1_000_000,
+           max_no_files: 3,
+           compress_on_rotate: false
+         },
+         formatter: Logger.Formatter.new(format: "$date $time [$level] $message\n")
+       }}
+    ]
+  end
+
   # The secret is generated at install time by the package's postinst (NFR-09).
   secret_file = System.get_env("NOTEPAD_SECRET_FILE", "/etc/notepad-poc/secret_key_base")
 

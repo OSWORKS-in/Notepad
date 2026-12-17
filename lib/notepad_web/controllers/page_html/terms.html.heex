@@ -5,74 +5,102 @@
   back={@back}
   back_label={@back_label}
 >
+  <:point icon="hero-user-plus" title="Accounts come from the Admin">
+    There is no public sign-up.
+  </:point>
+  <:point icon="hero-building-office" title="Notes belong to your organisation">
+    Not to you personally, and not to OS Works.
+  </:point>
+  <:point icon="hero-clipboard-document-list" title="Everything is logged">
+    Sign-ins and every saved change, with old and new values.
+  </:point>
+  <:point icon="hero-beaker" title="A proof of concept">
+    Provided "as is" to try out the idea.
+  </:point>
+
   <p class="doc-lead">
     These terms explain how you may use Notepad on this computer. By signing in, you agree to them.
   </p>
 
-  <h2 id="terms-who">1. Who provides Notepad</h2>
-  <p>
-    Notepad is made by OS Works and provided to your organisation as a proof of concept. Your
-    organisation decides who may use it. The person who looks after it on this computer is called
-    the <strong>Admin</strong>.
-  </p>
+  <:section id="terms-who" title="Who provides Notepad" icon="hero-building-office-2">
+    <p>
+      Notepad is made by OS Works and provided to your organisation as a proof of concept. Your
+      organisation decides who may use it. The person who looks after it on this computer is
+      called the <strong>Admin</strong>.
+    </p>
+  </:section>
 
-  <h2 id="terms-accounts">2. Your account</h2>
-  <ul>
-    <li>Only the Admin can create accounts. There is no public sign-up.</li>
-    <li>
-      Keep your password to yourself. Anything done while signed in as you is recorded as you.
-    </li>
-    <li>If you forget your password, ask your Admin to set a new one.</li>
-    <li>
-      You are signed out after 15 minutes without activity. "Remember me" keeps only your username
-      on this computer, never your password.
-    </li>
-    <li>The Admin can switch an account off at any time.</li>
-  </ul>
+  <:section id="terms-accounts" title="Your account" icon="hero-user-circle">
+    <ul>
+      <li>Only the Admin can create accounts. There is no public sign-up.</li>
+      <li>
+        Keep your password to yourself. Anything done while signed in as you is recorded as you.
+      </li>
+      <li>If you forget your password, ask your Admin to set a new one.</li>
+      <li>
+        Sign out asks you to confirm first. You are also signed out after 15 minutes without
+        activity.
+      </li>
+      <li>"Remember me" keeps only your username on this computer, never your password.</li>
+      <li>The Admin can switch an account off at any time.</li>
+    </ul>
+  </:section>
 
-  <h2 id="terms-use">3. Using Notepad</h2>
-  <p>Use Notepad for your organisation's work. Do not:</p>
-  <ul>
-    <li>try to open notes or pages that are not yours to see;</li>
-    <li>store content that is unlawful or that your organisation does not allow;</li>
-    <li>try to change or remove the activity log, or get around sign-in.</li>
-  </ul>
+  <:section id="terms-use" title="Using Notepad" icon="hero-check-badge">
+    <p>Use Notepad for your organisation's work. Do not:</p>
+    <ul>
+      <li>try to open notes or pages that are not yours to see;</li>
+      <li>store content that is unlawful or that your organisation does not allow;</li>
+      <li>try to change or remove the activity log, or get around sign-in.</li>
+    </ul>
+  </:section>
 
-  <h2 id="terms-notes">4. Your notes</h2>
-  <ul>
-    <li>Your notes and images belong to your organisation, not to OS Works.</li>
-    <li>You can see, change and delete your own notes.</li>
-    <li>
-      <strong>The Admin can read, change and delete every note</strong>, and can export them.
-    </li>
-    <li>
-      Changes are saved as you type. Earlier versions of a note are kept so a change can be undone.
-    </li>
-  </ul>
+  <:section id="terms-notes" title="Your notes" icon="hero-document-text">
+    <ul>
+      <li>Your notes and images belong to your organisation, not to OS Works.</li>
+      <li>You can see, change and delete your own notes.</li>
+      <li>
+        <strong>The Admin can read, change and delete every note</strong>, and can export them.
+      </li>
+      <li>
+        Changes are saved about a second after you stop typing, and when you leave the note.
+        Earlier versions of a note are kept so a change can be undone.
+      </li>
+      <li>
+        If a change cannot be saved, the status at the top of the note says why, and Notepad tries
+        again on its own when it can. Keep the note open until it shows <strong>Saved</strong>.
+      </li>
+    </ul>
+  </:section>
 
-  <h2 id="terms-activity">5. Activity log</h2>
-  <p>
-    Notepad keeps a log of sign-ins, failed sign-ins, sign-outs, note changes, account changes,
-    backups and restores, with the time and the username. The Admin can read and export it. Nobody
-    can change or delete entries from inside the app.
-  </p>
+  <:section id="terms-activity" title="Activity log" icon="hero-clipboard-document-list">
+    <p>
+      Notepad keeps a log of sign-ins, failed sign-ins, sign-outs, account changes, backups and
+      restores, and of <strong>every saved change to a note, with its old and new values</strong>,
+      each with the time and the username. The Admin can read and export it. Nobody can change or
+      delete entries from inside the app.
+    </p>
+  </:section>
 
-  <h2 id="terms-backups">6. Backups</h2>
-  <p>
-    Notepad makes a daily backup on this computer, and the Admin can make more, for example on a
-    USB drive. A backup holds all notes, images, accounts and the activity log. Restoring a backup
-    replaces what is in Notepad now.
-  </p>
+  <:section id="terms-backups" title="Backups" icon="hero-archive-box">
+    <p>
+      Notepad makes a daily backup on this computer, and the Admin can make more, for example on a
+      USB drive. A backup holds all notes, images, accounts and the activity log. Restoring a
+      backup replaces what is in Notepad now.
+    </p>
+  </:section>
 
-  <h2 id="terms-as-is">7. Proof of concept</h2>
-  <p>
-    This is a proof of concept. It is provided "as is", to try out the idea, and may change. Keep
-    your own copy of anything you cannot afford to lose.
-  </p>
+  <:section id="terms-as-is" title="Proof of concept" icon="hero-beaker">
+    <p>
+      This is a proof of concept. It is provided "as is", to try out the idea, and may change. Keep
+      your own copy of anything you cannot afford to lose.
+    </p>
+  </:section>
 
-  <h2 id="terms-changes">8. Changes to these terms</h2>
-  <p>
-    If these terms change, the new version will be shown here with a new date. Questions go to your
-    Admin.
-  </p>
+  <:section id="terms-changes" title="Changes to these terms" icon="hero-arrow-path">
+    <p>
+      If these terms change, the new version will be shown here with a new date. Questions go to
+      your Admin.
+    </p>
+  </:section>
 </Layouts.doc>

@@ -67,7 +67,8 @@ defmodule Notepad.Notes.Note do
             |> put_body(Notepad.Notes.Content.derive_body(clean))
 
           {:error, message} ->
-            add_error(changeset, :content, "the text " <> message)
+            # A whole sentence the user can act on (see Content.clean/2).
+            add_error(changeset, :content, message)
         end
 
       :error ->

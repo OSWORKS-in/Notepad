@@ -16,6 +16,30 @@ defmodule NotepadWeb.PageControllerTest do
       end
     end
 
+    test "have a contents list, an At a glance strip and a Print button", %{conn: conn} do
+      for {path, first} <- [{~p"/terms", "terms-who"}, {~p"/privacy", "privacy-what"}] do
+        doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
+
+        assert [_] = doc |> LazyHTML.query("#doc-toc a[href='##{first}']") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query("section##{first}.doc-section") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query("#doc-summary .doc-point") |> Enum.take(1)
+        assert [_] = doc |> LazyHTML.query("#doc-print[data-print]") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query("#doc-terms[href='/terms']") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query("#doc-privacy[href='/privacy']") |> Enum.to_list()
+      end
+    end
+
+    test "every contents link points at a section on the page", %{conn: conn} do
+      for path <- [~p"/terms", ~p"/privacy"] do
+        doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
+        links = doc |> LazyHTML.query("#doc-toc a") |> LazyHTML.attribute("href")
+        ids = doc |> LazyHTML.query(".doc-section") |> LazyHTML.attribute("id")
+
+        assert length(links) > 5
+        assert links == Enum.map(ids, &("#" <> &1))
+      end
+    end
+
     test "can be read signed in", %{conn: conn} do
       conn = sign_in(conn, user_fixture())
       assert html_response(get(conn, ~p"/privacy"), 200) =~ ~s(id="doc")

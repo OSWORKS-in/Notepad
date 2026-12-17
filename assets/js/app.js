@@ -30,10 +30,11 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   // Read at every join, so a live navigation back to the notes screen sees
-  // the side panel as the user last left it.
+  // the side panel as the user last left it. No cookie (a new install, or
+  // just signed in: sign-in clears it) means closed.
   params: () => ({
     _csrf_token: csrfToken,
-    panel: (document.cookie.match(/(?:^|; )np_panel=(open|closed)/) || [])[1] || "open",
+    panel: (document.cookie.match(/(?:^|; )np_panel=(open|closed)/) || [])[1] || "closed",
   }),
   hooks: {...colocatedHooks, RichEditor},
   dom: {
@@ -74,6 +75,56 @@ document.addEventListener("click", e => {
   try { input.setSelectionRange(end, end) } catch (_) {}
 })
 
+// The Print button on the Terms and Privacy pages.
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-print]")) window.print()
+})
+
+// Terms and Privacy: the "On this page" list marks the section being read.
+function watchDocSections() {
+  const links = document.querySelectorAll("[data-toc-link]")
+  if (links.length === 0 || !("IntersectionObserver" in window)) return
+  const mark = id => links.forEach(a => {
+    if (a.dataset.tocLink === id) a.setAttribute("aria-current", "true")
+    else a.removeAttribute("aria-current")
+  })
+  const visible = new Map()
+  // A section opened from the list (or the address) stays marked until the
+  // reader scrolls on their own: near the end of the page it cannot reach the
+  // top, and the section above it would otherwise take the mark.
+  let pinned = location.hash.slice(1) || null
+  const unpin = () => { pinned = null }
+  ;["wheel", "touchmove", "keydown"].forEach(type =>
+    window.addEventListener(type, unpin, { passive: true }))
+  if (pinned) mark(pinned)
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) visible.set(entry.target.id, entry.target.offsetTop)
+      else visible.delete(entry.target.id)
+    })
+    if (pinned || visible.size === 0) return
+    const [first] = [...visible.entries()].sort((a, b) => a[1] - b[1])
+    mark(first[0])
+  }, { rootMargin: "-72px 0px -55% 0px" })
+  new Set([...links].map(a => a.dataset.tocLink)).forEach(id => {
+    const section = document.getElementById(id)
+    if (section) observer.observe(section)
+  })
+  // A contents link on a narrow window also closes the list it is in.
+  links.forEach(a => a.addEventListener("click", () => {
+    pinned = a.dataset.tocLink
+    mark(pinned)
+    const details = a.closest("details")
+    if (details) details.open = false
+  }))
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", watchDocSections)
+} else {
+  watchDocSections()
+}
+
 // A shown password is hidden again before its form is sent, so the browser
 // never offers to remember it as plain text.
 document.addEventListener("submit", e => {
@@ -106,8 +157,9 @@ window.addEventListener("notepad:set-theme", e => {
 })
 
 // The note side panel (#panel-toggle): the server draws it open or closed;
-// the choice is kept in a cookie so the next start shows it the same way
-// (NotepadWeb.Plugs.Theme copies it into the session).
+// it starts closed, and once the user opens it the choice is kept in a
+// cookie so moving to another note shows it the same way (NotepadWeb.Plugs.Theme
+// copies it into the session). Signing in or out clears the cookie.
 window.addEventListener("notepad:toggle-panel", () => {
   const screen = document.getElementById("notes-screen")
   const open = screen ? screen.dataset.panel !== "open" : true

@@ -34,18 +34,98 @@ defmodule Notepad.NotesContentTest do
       refute Map.has_key?(para["attrs"] || %{}, "style")
     end
 
-    test "rejects marks that are not offered" do
-      assert {:error, _} = Content.clean(doc([p("x", [%{"type" => "link"}])]), 1)
+    test "drops marks that are not offered and keeps the text" do
+      input = doc([p("x", [%{"type" => "link"}, %{"type" => "bold"}, %{"type" => "bold"}])])
+
+      assert {:ok, %{"content" => [%{"content" => [piece]}]}} = Content.clean(input, 1)
+      assert piece == %{"type" => "text", "text" => "x", "marks" => [%{"type" => "bold"}]}
     end
 
-    test "rejects unknown node types and parts in the wrong place" do
-      assert {:error, _} = Content.clean(doc([%{"type" => "script", "content" => []}]), 1)
-      assert {:error, _} = Content.clean(doc([text("loose text", nil)]), 1)
-      assert {:error, _} = Content.clean(%{"type" => "paragraph"}, 1)
-      assert {:error, _} = Content.clean("<p>html</p>", 1)
+    test "unwraps unknown nodes and wraps loose text in a paragraph" do
+      assert {:ok, %{"content" => [%{"type" => "paragraph", "content" => [%{"text" => "hi"}]}]}} =
+               Content.clean(doc([%{"type" => "script", "content" => [p("hi")]}]), 1)
+
+      assert {:ok, %{"type" => "doc"} = empty} =
+               Content.clean(doc([%{"type" => "script", "content" => []}]), 1)
+
+      refute Map.has_key?(empty, "content")
+
+      assert {:ok,
+              %{"content" => [%{"type" => "paragraph", "content" => [%{"text" => "loose"}]}]}} =
+               Content.clean(doc([text("loose", nil)]), 1)
     end
 
-    test "colours must be hex and fonts one of the three offered" do
+    test "something that is not a document is still refused, with a reason" do
+      for bad <- [%{"type" => "paragraph"}, "<p>html</p>"] do
+        assert {:error, message} = Content.clean(bad, 1)
+        assert message =~ "could not be read"
+      end
+    end
+
+    test "drops empty pieces of text" do
+      input = doc([para([text("", nil), text("a", nil), %{"type" => "text"}])])
+
+      assert {:ok, %{"content" => [%{"content" => [%{"text" => "a"}]}]}} =
+               Content.clean(input, 1)
+    end
+
+    test "puts text sitting straight in a table cell into a paragraph" do
+      input =
+        doc([
+          %{
+            "type" => "table",
+            "content" => [
+              %{
+                "type" => "tableRow",
+                "content" => [%{"type" => "tableCell", "content" => [text("cell", nil)]}]
+              }
+            ]
+          }
+        ])
+
+      assert {:ok, %{"content" => [table]}} = Content.clean(input, 1)
+
+      assert %{
+               "type" => "table",
+               "content" => [
+                 %{
+                   "type" => "tableRow",
+                   "content" => [
+                     %{
+                       "type" => "tableCell",
+                       "content" => [%{"type" => "paragraph", "content" => [%{"text" => "cell"}]}]
+                     }
+                   ]
+                 }
+               ]
+             } = table
+    end
+
+    test "a heading level outside 1 to 3 is brought into range" do
+      for {given, kept} <- [{5, 3}, {0, 1}, {"2", 2}, {nil, 1}] do
+        input =
+          doc([
+            %{"type" => "heading", "attrs" => %{"level" => given}, "content" => [text("H", nil)]}
+          ])
+
+        assert {:ok, %{"content" => [heading]}} = Content.clean(input, 1)
+        assert heading["attrs"]["level"] == kept
+      end
+    end
+
+    test "a block inside a paragraph is lifted out next to it" do
+      input = doc([para([text("before", nil), p("inner"), text("after", nil)])])
+
+      assert {:ok, %{"content" => blocks}} = Content.clean(input, 1)
+
+      assert Enum.map(blocks, fn b -> {b["type"], Enum.map(b["content"], & &1["text"])} end) == [
+               {"paragraph", ["before"]},
+               {"paragraph", ["inner"]},
+               {"paragraph", ["after"]}
+             ]
+    end
+
+    test "a colour must be hex and a font one of the three offered, or it is dropped" do
       bad_colour = doc([p("x", [%{"type" => "textStyle", "attrs" => %{"color" => "red;x"}}])])
       good = doc([p("x", [%{"type" => "textStyle", "attrs" => %{"color" => "#ff0000"}}])])
       bad_font = doc([p("x", [%{"type" => "textStyle", "attrs" => %{"fontFamily" => "Comic"}}])])
@@ -56,13 +136,8 @@ defmodule Notepad.NotesContentTest do
       assert [%{"type" => "textStyle", "attrs" => %{"color" => "#ff0000"}}] = marks
 
       for bad <- [bad_colour, bad_font] do
-        case Content.clean(bad, 1) do
-          {:error, _} ->
-            :ok
-
-          {:ok, %{"content" => [%{"content" => [piece]}]}} ->
-            refute Map.has_key?(piece, "marks")
-        end
+        assert {:ok, %{"content" => [%{"content" => [piece]}]}} = Content.clean(bad, 1)
+        refute Map.has_key?(piece, "marks")
       end
     end
 
@@ -71,19 +146,30 @@ defmodule Notepad.NotesContentTest do
       other = doc([%{"type" => "image", "attrs" => %{"src" => "/notes/8/assets/3"}}])
       outside = doc([%{"type" => "image", "attrs" => %{"src" => "https://example.com/a.png"}}])
 
-      assert {:ok, _} = Content.clean(own, 7)
-      assert {:error, _} = Content.clean(other, 7)
-      assert {:error, _} = Content.clean(outside, 7)
+      assert {:ok, %{"content" => [%{"type" => "image"}]}} = Content.clean(own, 7)
+      assert {:error, message} = Content.clean(other, 7)
+      assert message =~ "belongs to another note"
+      assert {:ok, empty} = Content.clean(outside, 7)
+      assert empty == %{"type" => "doc"}
       assert {:error, _} = Content.clean(own, nil)
     end
 
-    test "rejects documents nested too deeply" do
+    test "refuses documents nested too deeply, saying so" do
       deep =
         Enum.reduce(1..40, p("x"), fn _, inner ->
           %{"type" => "blockquote", "content" => [inner]}
         end)
 
-      assert {:error, _} = Content.clean(doc([deep]), 1)
+      assert {:error, message} = Content.clean(doc([deep]), 1)
+      assert message =~ "nested more than 24 levels"
+    end
+
+    test "refuses a document that is too long, giving its size" do
+      long = doc([p(String.duplicate("a", Content.max_bytes() + 10))])
+
+      assert {:error, message} = Content.clean(long, 1)
+      assert message =~ "too long to save"
+      assert message =~ "the limit is 2 MB"
     end
   end
 
