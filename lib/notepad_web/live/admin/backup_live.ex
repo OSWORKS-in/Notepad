@@ -471,7 +471,12 @@ defmodule NotepadWeb.Admin.BackupLive do
   defp error_text(_), do: "Something went wrong."
 
   defp counts_text(counts) when is_map(counts) do
-    [{"users", "user"}, {"notes", "note"}, {"activity_log", "log entry"}]
+    [
+      {"users", "user"},
+      {"notes", "note"},
+      {"note_assets", "image"},
+      {"activity_log", "log entry"}
+    ]
     |> Enum.map_join(", ", fn {key, word} ->
       n = Map.get(counts, key, 0)
       "#{n} #{plural(word, n)}"

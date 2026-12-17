@@ -1,143 +1,91 @@
 defmodule NotepadWeb.NotesLive.Editor do
   @moduledoc """
-  The editor pane of the notes screen: writing a new note, and editing or
-  deleting an existing one (FR-06).
+  The open note (FR-06): a bar with the save status, a formatting toolbar, a
+  large title with a character counter, the optional amount and the note's
+  rich text.
 
-  The pane only draws; `NotepadWeb.NotesLive` handles its events, and every
-  load, save and delete goes through `Notepad.Notes`, which checks the
-  signed-in user's permission in the backend (FR-07, FR-08).
+  The text box, the toolbar and the title are run in the browser by the
+  `RichEditor` hook (`assets/js/editor/hook.js`), which saves on its own a
+  moment after typing stops: there is no Save button. Those parts are drawn
+  here once per opened note and then left alone by LiveView
+  (`phx-update="ignore"`); `editor_key` changes when the note must be drawn
+  afresh (another note, a reload after a conflict, a restored version).
 
-  There is no autosave: every save writes an audit entry with the old and new
-  values (FR-12), so saving stays a deliberate act (the Save button or
-  Ctrl/⌘-S). Leaving with unsaved edits asks first (the `.UnsavedGuard` hook).
+  The note's text is drawn as escaped HTML by `NotepadWeb.NotesLive.Doc`.
   """
   use NotepadWeb, :html
 
   alias Notepad.{LocalTime, Money}
+  alias NotepadWeb.NotesLive.Doc
 
-  attr :form, :any, required: true
+  @text_colors [
+    {"Default", nil},
+    {"Grey", "#6b7280"},
+    {"Red", "#dc2626"},
+    {"Orange", "#ea580c"},
+    {"Amber", "#ca8a04"},
+    {"Green", "#16a34a"},
+    {"Teal", "#0d9488"},
+    {"Blue", "#2563eb"},
+    {"Purple", "#7c3aed"},
+    {"Pink", "#db2777"}
+  ]
+
+  @highlights [
+    {"None", nil},
+    {"Yellow", "#fef08a"},
+    {"Green", "#bbf7d0"},
+    {"Blue", "#bfdbfe"},
+    {"Purple", "#e9d5ff"},
+    {"Pink", "#fbcfe8"},
+    {"Orange", "#fed7aa"},
+    {"Grey", "#e5e7eb"}
+  ]
+
   attr :note, :any, required: true
-  attr :live_action, :atom, required: true
-  attr :dirty?, :boolean, required: true
-  attr :saved_at, :any, required: true
-  attr :confirm_delete, :boolean, required: true
+  attr :editor_key, :string, required: true
   attr :close_path, :string, required: true
+  attr :confirm_delete, :boolean, required: true
+  attr :conflict, :any, default: nil
+  attr :title_error, :string, default: nil
+  attr :amount_error, :string, default: nil
+  attr :panel_open, :boolean, required: true
+  attr :uploads, :map, required: true
+  attr :can_delete, :boolean, default: false
 
   def pane(assigns) do
     ~H"""
-    <header class="editor-head">
-      <.icon name="hero-pencil-square" class="size-4" />
-      <span class="flex-1 truncate">
-        {if @live_action == :new, do: "New note", else: "Edit note"}
-      </span>
+    <header class="editor-bar">
       <.button
         id="close-editor"
         variant="ghost"
         size="sm"
         square
         icon="hero-x-mark"
-        aria-label="Close"
+        aria-label="Close the note"
         title="Close (Esc)"
         patch={@close_path}
       />
-    </header>
-
-    <.form
-      for={@form}
-      id="note-form"
-      class="editor-form"
-      phx-change="validate"
-      phx-submit="save"
-      phx-hook=".UnsavedGuard"
-      data-note-key={@note.id || "new"}
-      data-saved-at={@saved_at && DateTime.to_unix(@saved_at, :millisecond)}
-    >
-      <div class="editor-scroll">
-        <div class="editor-inner">
-          <.input
-            field={@form[:title]}
-            class="editor-title"
-            wrapper_class="mb-0! gap-1!"
-            maxlength="200"
-            placeholder="Untitled note"
-            aria-label="Title"
-            autocomplete="off"
-            autofocus={@live_action == :new}
-            phx-debounce="300"
-            required
-          />
-
-          <div class="editor-meta">
-            <.amount_field field={@form[:amount]} />
-            <span :if={@note.id} class="inline-flex items-center gap-1.5">
-              <.avatar name={@note.owner.username} size="sm" />
-              {@note.owner.username}
-            </span>
-            <span :if={@note.id} title={"Last changed " <> LocalTime.format(@note.updated_at)}>
-              Edited {LocalTime.short(@note.updated_at)}
-            </span>
-          </div>
-
-          <.input
-            field={@form[:body]}
-            type="textarea"
-            class="editor-body"
-            wrapper_class="mb-0!"
-            placeholder="Start writing…"
-            aria-label="Note"
-            phx-debounce="500"
-            phx-hook=".AutoGrow"
-          />
-        </div>
+      <div
+        id="save-status"
+        class="save-status"
+        phx-update="ignore"
+        data-state="saved"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="save-status-icon" aria-hidden="true">
+          <.icon name="hero-check-circle-mini" class="save-icon-saved size-4" />
+          <.icon name="hero-arrow-path-mini" class="save-icon-saving size-4" />
+          <.icon name="hero-signal-slash-mini" class="save-icon-offline size-4" />
+          <.icon name="hero-exclamation-triangle-mini" class="save-icon-warn size-4" />
+        </span>
+        <span data-status-text></span>
       </div>
 
-      <footer class="editor-foot">
+      <div class="ml-auto flex items-center gap-1">
         <.button
-          type="submit"
-          variant="primary"
-          id="save-note"
-          icon="hero-check"
-          title="Save (Ctrl+S)"
-        >
-          {if @live_action == :new, do: "Save note", else: "Save"}
-        </.button>
-        <.save_state dirty?={@dirty?} saved_at={@saved_at} new?={@live_action == :new} />
-
-        <span class="ml-auto hidden text-[12px] text-ink-4 tabular sm:inline" id="body-count">
-          {body_length(@form)} / 1,00,000
-        </span>
-
-        <div :if={@note.id} class="relative">
-          <.button
-            id="details-toggle"
-            variant="ghost"
-            size="sm"
-            square
-            icon="hero-information-circle"
-            aria-label="Details"
-            title="Details"
-            phx-click={JS.toggle(to: "#note-details", in: "fade-in", out: "fade-out")}
-          />
-          <div
-            id="note-details"
-            class="popover right-0 bottom-10 hidden"
-            phx-click-away={JS.hide(to: "#note-details")}
-          >
-            <.list>
-              <:item title="Owner">{@note.owner.username}</:item>
-              <:item title="Amount">
-                <span class="tabular">
-                  {if @note.amount_paise, do: Money.format(@note.amount_paise), else: "–"}
-                </span>
-              </:item>
-              <:item title="Created">{LocalTime.format(@note.inserted_at)}</:item>
-              <:item title="Last changed">{LocalTime.format(@note.updated_at)}</:item>
-            </.list>
-          </div>
-        </div>
-
-        <.button
-          :if={@note.id}
+          :if={@note.id && @can_delete}
           id="delete-note"
           variant="danger-ghost"
           size="sm"
@@ -147,8 +95,144 @@ defmodule NotepadWeb.NotesLive.Editor do
           title="Delete note"
           phx-click="ask_delete"
         />
-      </footer>
-    </.form>
+        <button
+          type="button"
+          id="panel-toggle"
+          class={["btn btn-ghost btn-sm btn-square panel-toggle", @panel_open && "is-on"]}
+          aria-controls="note-panel"
+          aria-expanded={to_string(@panel_open)}
+          aria-label={if @panel_open, do: "Hide the side panel", else: "Show the side panel"}
+          title={if @panel_open, do: "Hide panel (Ctrl+.)", else: "Show panel (Ctrl+.)"}
+          phx-click={JS.dispatch("notepad:toggle-panel") |> JS.push("toggle_panel")}
+        >
+          <.icon name="hero-view-columns" class="size-4" />
+        </button>
+      </div>
+    </header>
+
+    <div :if={@conflict} id="conflict-banner" class="conflict-banner" role="alert">
+      <.icon name="hero-exclamation-triangle" class="size-5 shrink-0" />
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">{@conflict} changed this note while you were editing.</p>
+        <p class="text-ink-3">
+          Your latest changes are not saved. Load their version, or keep yours and save over it.
+        </p>
+      </div>
+      <div class="flex shrink-0 gap-2">
+        <.button id="load-theirs" size="sm" phx-click="load_theirs">Load their version</.button>
+        <.button id="keep-mine" size="sm" variant="primary" phx-click="keep_mine">
+          Keep mine
+        </.button>
+      </div>
+    </div>
+
+    <div id="note-editor" class="note-editor">
+      <div
+        id={"rt-" <> @editor_key}
+        class="rt"
+        phx-hook="RichEditor"
+        data-rt-root
+        data-key={@editor_key}
+        data-note-id={@note.id}
+        data-saved-label={saved_label(@note)}
+        data-focus={if @note.id, do: "none", else: "title"}
+      >
+        <.toolbar editor_key={@editor_key} />
+
+        <div class="editor-scroll">
+          <div class="editor-inner">
+            <form id="note-form" class="note-head" autocomplete="off" phx-submit="noop">
+              <div id={"title-wrap-" <> @editor_key} class="title-wrap" phx-update="ignore">
+                <input
+                  type="text"
+                  id="note_title"
+                  name="note[title]"
+                  value={@note.title}
+                  class="editor-title"
+                  maxlength="200"
+                  placeholder="Untitled"
+                  aria-label="Title"
+                  aria-describedby="title-error"
+                  spellcheck="true"
+                />
+                <span class="title-count" data-title-count aria-hidden="true">
+                  {String.length(@note.title || "")} / 200
+                </span>
+              </div>
+              <p :if={@title_error} id="title-error" class="field-error">
+                <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@title_error}
+              </p>
+
+              <div class="editor-meta">
+                <span id={"amount-wrap-" <> @editor_key} phx-update="ignore">
+                  <label class="amount-chip" title="Amount in rupees (optional)">
+                    <span aria-hidden="true">₹</span>
+                    <input
+                      type="text"
+                      id="note_amount"
+                      name="note[amount]"
+                      value={Money.to_input(@note.amount_paise)}
+                      inputmode="decimal"
+                      placeholder="0.00"
+                      aria-label="Amount in rupees (optional)"
+                      aria-describedby="amount-error"
+                    />
+                  </label>
+                </span>
+                <span :if={@note.id} class="meta-item">
+                  <.avatar name={@note.owner.username} size="sm" />
+                  {@note.owner.username}
+                </span>
+                <span
+                  :if={@note.id}
+                  class="meta-item"
+                  title={"Last changed " <> LocalTime.format(@note.updated_at)}
+                >
+                  <.icon name="hero-clock-mini" class="size-3.5" />
+                  Edited {LocalTime.short(@note.updated_at)}
+                  <span :if={editor_name(@note) != @note.owner.username}>
+                    by {editor_name(@note)}
+                  </span>
+                </span>
+                <span :if={!@note.id} class="meta-item text-ink-4">
+                  New note · saved as soon as it has a title
+                </span>
+              </div>
+              <p :if={@amount_error} id="amount-error" class="field-error">
+                <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@amount_error}
+              </p>
+            </form>
+
+            <div
+              id={"rt-content-" <> @editor_key}
+              class="rt-content"
+              contenteditable="true"
+              phx-update="ignore"
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Note text"
+              spellcheck="true"
+              data-rt-content
+            >{Doc.to_html(@note.content, @note.body || "")}</div>
+          </div>
+        </div>
+
+        <div
+          id={"rt-slash-" <> @editor_key}
+          class="rt-slash"
+          role="listbox"
+          aria-label="Insert"
+          phx-update="ignore"
+          data-rt-slash
+          hidden
+        >
+        </div>
+      </div>
+    </div>
+
+    <form id="image-upload-form" class="hidden" phx-change="upload_change" phx-submit="noop">
+      <.live_file_input upload={@uploads.image} />
+    </form>
 
     <.dialog
       :if={@confirm_delete}
@@ -157,7 +241,7 @@ defmodule NotepadWeb.NotesLive.Editor do
       on_close="cancel_delete"
     >
       <strong class="font-semibold text-ink">“{@note.title}”</strong>
-      will be deleted. It can only be brought back from a backup.
+      will be deleted with its history and images. It can only be brought back from a backup.
       <:actions>
         <.button phx-click="cancel_delete" id="cancel-delete">Keep it</.button>
         <.button
@@ -170,153 +254,283 @@ defmodule NotepadWeb.NotesLive.Editor do
         </.button>
       </:actions>
     </.dialog>
-
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".AutoGrow">
-      // The note's text box grows with its text, so the pane scrolls as one page.
-      export default {
-        mounted() {
-          this.resize = () => {
-            this.el.style.height = "auto"
-            this.el.style.height = Math.max(this.el.scrollHeight, 320) + "px"
-          }
-          this.el.addEventListener("input", this.resize)
-          this.resize()
-        },
-        updated() { this.resize() }
-      }
-    </script>
-
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".UnsavedGuard">
-      // Asks before leaving a note with unsaved changes (FR-06). It compares the
-      // form with a snapshot taken when the note was opened or last saved.
-      //
-      // Only in-app navigation is guarded (links and Back / Forward, through
-      // LiveView's cancelable phx:before-navigate). Server-side moves, such as
-      // the idle sign-out (FR-04), are never held up.
-      export default {
-        mounted() {
-          this.key = this.el.dataset.noteKey
-          this.savedAt = this.el.dataset.savedAt
-          this.snap = this.serialize()
-
-          this.onBeforeNavigate = (e) => {
-            if (this.bypass || !this.dirty()) return
-            const target = new URL(e.detail.href, window.location.href)
-            // Same note, other list page or search: the form stays open.
-            if (target.pathname === window.location.pathname) return
-            e.preventDefault()
-            this.ask(e.detail)
-          }
-          window.addEventListener("phx:before-navigate", this.onBeforeNavigate)
-        },
-        updated() {
-          // The title's autofocus works only when the form is first drawn. When
-          // the editor moves from an open note to a new one, the form is kept
-          // and redrawn, so put the cursor in the title here.
-          if (this.el.dataset.noteKey === "new" && this.key !== "new") {
-            this.el.querySelector("[name='note[title]']")?.focus()
-          }
-          if (this.el.dataset.noteKey !== this.key || this.el.dataset.savedAt !== this.savedAt) {
-            this.key = this.el.dataset.noteKey
-            this.savedAt = this.el.dataset.savedAt
-            this.snap = this.serialize()
-          }
-        },
-        destroyed() {
-          window.removeEventListener("phx:before-navigate", this.onBeforeNavigate)
-          this.closeDialog()
-        },
-        serialize() {
-          const data = new FormData(this.el)
-          return JSON.stringify(["title", "amount", "body"].map(k => data.get(`note[${k}]`) || ""))
-        },
-        dirty() { return this.serialize() !== this.snap },
-        ask(detail) {
-          const dialog = document.getElementById("unsaved-dialog")
-          if (!dialog) return
-          dialog.hidden = false
-          const keep = dialog.querySelector("#unsaved-keep")
-          const discard = dialog.querySelector("#unsaved-discard")
-          keep.focus()
-          this.closeDialog = () => {
-            dialog.hidden = true
-            keep.onclick = discard.onclick = dialog.onkeydown = null
-            this.closeDialog = () => {}
-          }
-          keep.onclick = () => this.closeDialog()
-          dialog.onkeydown = (e) => { if (e.key === "Escape") this.closeDialog() }
-          discard.onclick = () => {
-            this.closeDialog()
-            this.bypass = true
-            if (detail.patch) this.js().patch(detail.href)
-            else this.js().navigate(detail.href)
-            setTimeout(() => { this.bypass = false }, 0)
-          }
-        },
-        closeDialog() {}
-      }
-    </script>
     """
   end
 
-  attr :field, Phoenix.HTML.FormField, required: true
+  defp saved_label(%{id: nil}), do: "Not saved yet"
+  defp saved_label(note), do: "Saved · " <> LocalTime.short(note.updated_at)
 
-  defp amount_field(assigns) do
-    field = assigns.field
-    errors = if used_input?(field), do: field.errors, else: []
-    assigns = assign(assigns, :errors, Enum.map(errors, &translate_error/1))
+  defp editor_name(%{updated_by: %{username: name}}), do: name
+  defp editor_name(%{owner: %{username: name}}), do: name
+  defp editor_name(_), do: ""
+
+  # ── Toolbar ─────────────────────────────────────────────────────────────
+
+  attr :editor_key, :string, required: true
+
+  defp toolbar(assigns) do
+    assigns =
+      assigns
+      |> assign(:text_colors, @text_colors)
+      |> assign(:highlights, @highlights)
 
     ~H"""
-    <div class="flex flex-col gap-1">
-      <label
-        class={["amount-chip", @errors != [] && "input-error"]}
-        title="Amount in rupees (optional)"
-      >
-        <span aria-hidden="true">₹</span>
-        <input
-          type="text"
-          id={@field.id}
-          name={@field.name}
-          value={@field.value}
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="0.00"
-          aria-label="Amount in rupees (optional)"
-          aria-invalid={@errors != [] && "true"}
-          phx-debounce="300"
+    <div
+      id={"rt-toolbar-" <> @editor_key}
+      class="rt-toolbar"
+      role="toolbar"
+      aria-label="Formatting"
+      phx-update="ignore"
+      data-rt-toolbar
+    >
+      <div class="rt-group">
+        <.tool cmd="undo" icon="hero-arrow-uturn-left" label="Undo" keys="Ctrl+Z" />
+        <.tool cmd="redo" icon="hero-arrow-uturn-right" label="Redo" keys="Ctrl+Y" />
+      </div>
+
+      <div class="rt-group">
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn rt-btn-wide"
+            data-menu="block"
+            aria-haspopup="true"
+            aria-expanded="false"
+            title="Text style"
+          >
+            <span data-block-label class="rt-btn-label">Normal text</span>
+            <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
+          </button>
+          <div class="rt-menu rt-menu-blocks" role="menu" data-rt-menu hidden>
+            <.menu_item cmd="block" value="p" keys="Ctrl+Alt+0">
+              <span class="rt-prev-p">Normal text</span>
+            </.menu_item>
+            <.menu_item cmd="block" value="h1" keys="Ctrl+Alt+1">
+              <span class="rt-prev-h1">Heading 1</span>
+            </.menu_item>
+            <.menu_item cmd="block" value="h2" keys="Ctrl+Alt+2">
+              <span class="rt-prev-h2">Heading 2</span>
+            </.menu_item>
+            <.menu_item cmd="block" value="h3" keys="Ctrl+Alt+3">
+              <span class="rt-prev-h3">Heading 3</span>
+            </.menu_item>
+            <.menu_item cmd="block" value="blockquote">
+              <span class="rt-prev-quote">Quote</span>
+            </.menu_item>
+            <.menu_item cmd="block" value="pre">
+              <span class="rt-prev-code">Code block</span>
+            </.menu_item>
+          </div>
+        </div>
+
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn rt-btn-wide"
+            data-menu="font"
+            aria-haspopup="true"
+            aria-expanded="false"
+            title="Font"
+          >
+            <span data-font-label class="rt-btn-label">Inter</span>
+            <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
+          </button>
+          <div class="rt-menu" role="menu" data-rt-menu hidden>
+            <.menu_item cmd="font" value="sans"><span class="font-sans">Inter</span></.menu_item>
+            <.menu_item cmd="font" value="serif">
+              <span style={"font-family: " <> Doc.fonts()["serif"]}>Serif</span>
+            </.menu_item>
+            <.menu_item cmd="font" value="mono">
+              <span style={"font-family: " <> Doc.fonts()["mono"]}>Mono</span>
+            </.menu_item>
+          </div>
+        </div>
+
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn"
+            data-menu="color"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Text colour and highlight"
+            title="Colour"
+          >
+            <span class="rt-color-icon" aria-hidden="true">
+              A<span class="rt-color-bar" data-color-bar></span>
+            </span>
+            <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
+          </button>
+          <div class="rt-menu rt-menu-colors" role="menu" data-rt-menu hidden>
+            <p class="rt-menu-title">Text colour</p>
+            <div class="rt-swatches">
+              <button
+                :for={{name, hex} <- @text_colors}
+                type="button"
+                role="menuitem"
+                class={["rt-swatch", !hex && "rt-swatch-none"]}
+                style={hex && "--swatch: #{hex}"}
+                data-cmd="color"
+                data-value={hex || ""}
+                title={name}
+                aria-label={"Text colour: " <> name}
+              >
+                A
+              </button>
+            </div>
+            <p class="rt-menu-title">Highlight</p>
+            <div class="rt-swatches">
+              <button
+                :for={{name, hex} <- @highlights}
+                type="button"
+                role="menuitem"
+                class={["rt-swatch rt-swatch-fill", !hex && "rt-swatch-none"]}
+                style={hex && "--swatch: #{hex}"}
+                data-cmd="highlight"
+                data-value={hex || ""}
+                title={name}
+                aria-label={"Highlight: " <> name}
+              >
+                <.icon :if={!hex} name="hero-no-symbol-mini" class="size-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rt-group">
+        <.tool cmd="bold" icon="hero-bold" label="Bold" keys="Ctrl+B" />
+        <.tool cmd="italic" icon="hero-italic" label="Italic" keys="Ctrl+I" />
+        <.tool cmd="underline" icon="hero-underline" label="Underline" keys="Ctrl+U" />
+        <.tool
+          cmd="strikeThrough"
+          icon="hero-strikethrough"
+          label="Strikethrough"
+          keys="Ctrl+Shift+X"
         />
-      </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+        <.tool cmd="code" icon="hero-code-bracket" label="Inline code" keys="Ctrl+E" />
+      </div>
+
+      <div class="rt-group">
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn rt-align-btn"
+            data-menu="align"
+            data-align="left"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Alignment"
+            title="Alignment"
+          >
+            <.icon name="hero-bars-3-bottom-left" class="size-4 rt-align-left" />
+            <.icon name="hero-bars-3" class="size-4 rt-align-center" />
+            <.icon name="hero-bars-3-bottom-right" class="size-4 rt-align-right" />
+            <.icon name="hero-bars-4" class="size-4 rt-align-justify" />
+            <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
+          </button>
+          <div class="rt-menu" role="menu" data-rt-menu hidden>
+            <.menu_item cmd="align" value="left" icon="hero-bars-3-bottom-left">Left</.menu_item>
+            <.menu_item cmd="align" value="center" icon="hero-bars-3">Centre</.menu_item>
+            <.menu_item cmd="align" value="right" icon="hero-bars-3-bottom-right">Right</.menu_item>
+            <.menu_item cmd="align" value="justify" icon="hero-bars-4">Justify</.menu_item>
+          </div>
+        </div>
+        <.tool cmd="ul" icon="hero-list-bullet" label="Bulleted list" keys="Ctrl+Shift+8" />
+        <.tool cmd="ol" icon="hero-numbered-list" label="Numbered list" keys="Ctrl+Shift+7" />
+        <.tool cmd="task" icon="hero-check-circle" label="Checklist" keys="Ctrl+Shift+9" />
+        <.tool cmd="outdent" icon="hero-chevron-double-left" label="Decrease indent" keys="Shift+Tab" />
+        <.tool cmd="indent" icon="hero-chevron-double-right" label="Increase indent" keys="Tab" />
+      </div>
+
+      <div class="rt-group">
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn"
+            data-menu="table"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="Table"
+            title="Table"
+          >
+            <.icon name="hero-table-cells" class="size-4" />
+            <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
+          </button>
+          <div class="rt-menu" role="menu" data-rt-menu hidden>
+            <.menu_item cmd="table" icon="hero-table-cells">Insert table</.menu_item>
+            <div class="rt-menu-sep" role="separator"></div>
+            <.menu_item cmd="rowAbove" table_op>Row above</.menu_item>
+            <.menu_item cmd="rowBelow" table_op>Row below</.menu_item>
+            <.menu_item cmd="colLeft" table_op>Column left</.menu_item>
+            <.menu_item cmd="colRight" table_op>Column right</.menu_item>
+            <div class="rt-menu-sep" role="separator"></div>
+            <.menu_item cmd="deleteRow" table_op danger>Delete row</.menu_item>
+            <.menu_item cmd="deleteCol" table_op danger>Delete column</.menu_item>
+            <.menu_item cmd="deleteTable" table_op danger>Delete table</.menu_item>
+          </div>
+        </div>
+        <.tool cmd="image" icon="hero-photo" label="Image" />
+        <.tool cmd="hr" icon="hero-minus" label="Divider" />
+      </div>
+
+      <div class="rt-group">
+        <.tool cmd="clear" icon="hero-backspace" label="Clear formatting" />
+      </div>
     </div>
     """
   end
 
-  attr :dirty?, :boolean, required: true
-  attr :saved_at, :any, required: true
-  attr :new?, :boolean, required: true
+  attr :cmd, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  attr :keys, :string, default: nil
 
-  defp save_state(assigns) do
+  defp tool(assigns) do
     ~H"""
-    <span id="save-state" class="save-state" aria-live="polite">
-      <%= cond do %>
-        <% @dirty? -> %>
-          <span class="save-state-dot" aria-hidden="true"></span> Unsaved changes
-        <% @saved_at -> %>
-          <span class="save-state-saved inline-flex items-center gap-1">
-            <.icon name="hero-check-circle-mini" class="size-4" /> Saved {LocalTime.short(@saved_at)}
-          </span>
-        <% @new? -> %>
-          <span class="hidden sm:inline">
-            <.kbd>Ctrl</.kbd>
-            <.kbd>S</.kbd>
-            to save
-          </span>
-        <% true -> %>
-          <span></span>
-      <% end %>
-    </span>
+    <button
+      type="button"
+      class="rt-btn"
+      data-cmd={@cmd}
+      aria-label={@label}
+      aria-pressed={pressable?(@cmd) && "false"}
+      title={if @keys, do: "#{@label} (#{@keys})", else: @label}
+    >
+      <.icon name={@icon} class="size-4" />
+    </button>
     """
   end
+
+  defp pressable?(cmd), do: cmd in ~w(bold italic underline strikeThrough code ul ol task)
+
+  attr :cmd, :string, required: true
+  attr :value, :string, default: nil
+  attr :icon, :string, default: nil
+  attr :keys, :string, default: nil
+  attr :table_op, :boolean, default: false
+  attr :danger, :boolean, default: false
+  slot :inner_block, required: true
+
+  defp menu_item(assigns) do
+    ~H"""
+    <button
+      type="button"
+      role="menuitemradio"
+      class={["rt-menu-item", @danger && "rt-menu-danger"]}
+      data-cmd={@cmd}
+      data-value={@value}
+      data-table-op={@table_op && "true"}
+      aria-pressed="false"
+    >
+      <.icon :if={@icon} name={@icon} class="size-4 text-ink-3" />
+      <span class="flex-1">{render_slot(@inner_block)}</span>
+      <span :if={@keys} class="rt-menu-keys">{@keys}</span>
+      <.icon name="hero-check-mini" class="rt-menu-check size-4" />
+    </button>
+    """
+  end
+
+  # ── Other parts ───────────────────────────────────────────────────────
 
   @doc "The empty editor pane, shown on wide windows when no note is open."
   attr :new_path, :string, required: true
@@ -340,7 +554,10 @@ defmodule NotepadWeb.NotesLive.Editor do
     """
   end
 
-  @doc "The \"Leave without saving?\" dialog the `.UnsavedGuard` hook opens."
+  @doc """
+  The dialog the editor opens when a note can't be saved before leaving it
+  (no title, or someone else changed it). The hook fills in the reason.
+  """
   def unsaved_dialog(assigns) do
     ~H"""
     <div id="unsaved-dialog" class="dialog-wrap" phx-update="ignore" hidden>
@@ -349,6 +566,7 @@ defmodule NotepadWeb.NotesLive.Editor do
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="unsaved-title"
+        aria-describedby="unsaved-reason"
       >
         <div class="dialog-body">
           <div class="dialog-icon dialog-icon-warn">
@@ -356,27 +574,18 @@ defmodule NotepadWeb.NotesLive.Editor do
           </div>
           <div class="min-w-0 flex-1">
             <h2 id="unsaved-title" class="dialog-title">Leave without saving?</h2>
-            <p class="dialog-text">This note has changes that are not saved yet.</p>
+            <p id="unsaved-reason" class="dialog-text" data-reason></p>
           </div>
         </div>
         <div class="dialog-foot">
           <button type="button" id="unsaved-discard" class="btn btn-danger-ghost">
-            Discard changes
+            Leave without saving
           </button>
           <button type="button" id="unsaved-keep" class="btn btn-primary">Keep editing</button>
         </div>
       </div>
     </div>
     """
-  end
-
-  @doc "The number of characters in the note's text, with Indian digit grouping."
-  def body_length(form) do
-    (form[:body].value || "")
-    |> to_string()
-    |> String.length()
-    |> Integer.to_string()
-    |> group()
   end
 
   @doc """

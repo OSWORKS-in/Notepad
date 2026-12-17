@@ -14,8 +14,8 @@ and installed from a single `.deb`.
 - **Accounts.** The first Admin is created on first launch. There are no default users.
   Passwords are stored with bcrypt. Five wrong passwords lock a username for 5 minutes.
   Users are signed out after 15 minutes idle.
-- **Notes.** Each note has a title, a body and an optional rupee amount, stored as whole
-  paise. The list pages, searches, and shows both the page total and the total of all
+- **Notes.** Each note has a title, formatted text and an optional rupee amount, stored
+  as whole paise. The list pages, searches, and shows both the page total and the total of all
   matching notes. Users see only their own notes; Admins see all of them. Every rule is
   checked on the server.
 - **Activity log.** Every change is written in the same transaction as the log entry. The
@@ -24,6 +24,10 @@ and installed from a single `.deb`.
   the file, warns, and saves a copy of the current data first. One automatic backup a day
   is made and the newest 7 are kept.
 - **CSV export.** Any user can export the notes they can see.
+- **Version history.** Every edit session is kept as a version (who, when, what changed).
+  Anyone who can edit the note can preview an earlier version and restore it.
+- **Terms and Privacy.** `/terms` and `/privacy` can be read signed in or out. They are a
+  draft written for this PoC and need the client's legal review before release.
 
 ## The interface
 
@@ -37,16 +41,34 @@ It has light and dark themes from the same tokens.
 | --- | --- | --- |
 | ![Notes in the dark theme](docs/screenshots/notes-dark.png) | ![Activity log with old and new values](docs/screenshots/activity-dark.png) | ![The editor as a panel over the list at 720px](docs/screenshots/note-720px-dark.png) |
 
-- **Shell.** A sidebar holds Notes (with a count), the Admin pages (Users, Activity,
+- **Shell.** A sidebar holds Notes (with a count), Starred, the Admin pages (Users, Activity,
   Backup), and at the bottom the user, the theme switch (light, dark, system), Account
   and Sign out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
 - **Notes.** One screen with three panes: the sidebar, the notes list, and the editor.
-  Clicking a note opens it beside the list; the list keeps its search and page. The
-  editor footer shows Save, whether there are unsaved changes, the character count,
-  details and Delete. Below 1100px wide the editor slides over the list as a panel.
-- **Saving is explicit.** There is no autosave, because every save writes an activity log
-  entry with the old and new values. Leaving a note with unsaved changes asks first.
-- **Keyboard.** Ctrl+K or `/` search, Ctrl+N new note, Ctrl+S save, Esc close the note.
+  Clicking a note opens it beside the list; the list keeps its search and page. Below
+  1100px wide the editor slides over the list as a panel.
+- **Editor.** A toolbar with undo/redo, text style (normal, headings, quote, code block),
+  font (sans, serif, mono), text colour and highlight, bold/italic/underline/strike,
+  alignment, bullet, numbered and check lists, indent, inline code, tables, images
+  (PNG/JPEG/GIF/WebP up to 5 MB, stored in the app) and dividers. Typing `/` opens the
+  same blocks as a menu. The editor is plain JavaScript in `assets/js/editor/` with no npm
+  packages; the server checks every document against a whitelist
+  (`Notepad.Notes.Content`) and escapes it when drawing it (`NotepadWeb.NotesLive.Doc`).
+- **Autosave.** Changes are saved about 1.5 seconds after typing stops, and at once when
+  leaving the note or the window. The bar shows Saving…, Saved, or Offline (retries on
+  its own). A new note is saved once it has a title. If someone else saved the note in
+  the meantime, a banner offers their version or yours. The activity log gets **one entry
+  per edit session** (first value → last value), written when the user leaves the note or
+  after 2 minutes idle, and on the next start after a crash.
+- **Side panel.** Opened and closed with the panel button or Ctrl+. (kept per computer in
+  the `np_panel` cookie). Tabs: Outline (headings, click to jump), Info (words,
+  characters, paragraphs, read time, created and edited by), History (versions, preview,
+  restore) and Images. Pin and star are personal: pinned notes sit at the top of your
+  list, starred notes are under Starred. Below 1280px the panel slides over the editor.
+- **Sign-in.** Every password box has a show/hide eye. "Remember me" keeps only the
+  username (signed cookie, one year); the 15-minute idle sign-out still applies.
+- **Keyboard.** Ctrl+K or `/` search, Ctrl+N new note, Ctrl+. side panel, Esc close the
+  note. Ctrl+B/I/U and the usual editor keys work in the text.
 - **Other pages.** Users, Activity and Backup use the same tables, tags and side panels.
   Confirmations (delete a note, deactivate a user, restore a backup) are centred dialogs.
 
@@ -121,7 +143,7 @@ CI (`.github/workflows/ci.yml`) runs:
 ## Building the .deb
 
 ```sh
-scripts/build-deb.sh        # needs Docker; output in dist/notepad-poc_0.1.0_amd64.deb
+scripts/build-deb.sh        # needs Docker; output in dist/notepad-poc_0.2.0_amd64.deb
 ```
 
 The build runs in a Debian 12 (bookworm) container with Erlang/OTP 27
@@ -141,7 +163,7 @@ never uses the network.
 ## Install and remove
 
 ```sh
-sudo apt install ./notepad-poc_0.1.0_amd64.deb
+sudo apt install ./notepad-poc_0.2.0_amd64.deb
 ```
 
 Then start **Notepad** from the Xfce menu (Office). On first launch it asks you to create

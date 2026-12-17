@@ -144,6 +144,63 @@ defmodule Notepad.BackupTest do
       assert {:error, _} = Backup.inspect_file(cut)
     end
 
+    test "keeps version history, pins and images, byte for byte", %{
+      admin: admin,
+      user: user,
+      dir: dir
+    } do
+      note = note_fixture(user, title: "with history")
+      {:ok, _} = Notes.autosave(user, note.id, %{"body" => "edited"}, note.lock_version)
+      :ok = Notes.close_edits(note.id, user.id)
+      {:ok, true} = Notes.toggle_pin(user, note.id)
+      png = <<0x89, "PNG\r\n", 0x1A, "\n", 0, 255, 10, 13>>
+      {:ok, asset} = Notes.add_asset(user, note.id, %{filename: "a.png", data: png})
+
+      {:ok, %{path: path, counts: counts}} = Backup.create(admin, dir)
+      assert counts["note_versions"] == 2 and counts["note_assets"] == 1
+
+      {:ok, _} = Notes.delete_note(user, note.id)
+      assert {:ok, _} = Backup.restore(admin, path)
+
+      assert {:ok, %{data: ^png}} = Notes.get_asset(user, note.id, asset.id)
+      assert {:ok, %{pinned: true, body: "edited"}} = Notes.get_note(user, note.id)
+      assert {:ok, [_, _]} = Notes.list_versions(user, note.id)
+    end
+
+    test "a backup from release 0.1.0 (no formatting, history or images) restores", %{
+      admin: admin,
+      user: user,
+      dir: dir
+    } do
+      note_fixture(user, title: "old note", amount: "5.00")
+      {:ok, %{path: path}} = Backup.create(admin, dir)
+      old = Path.join(dir, "old.npbak")
+      File.write!(old, as_old_backup(path))
+
+      assert {:ok, %{schema_version: 20_261_216_000_004}} = Backup.inspect_file(old)
+      assert {:ok, _} = Backup.restore(admin, old)
+
+      assert %Note{title: "old note", lock_version: 1, content: nil, amount_paise: 500} =
+               Repo.one!(from n in Note, where: n.title == "old note")
+    end
+
+    test "a backup from a newer version is refused", %{admin: admin, dir: dir} do
+      {:ok, %{path: path}} = Backup.create(admin, dir)
+      newer = Path.join(dir, "newer.npbak")
+
+      File.write!(
+        newer,
+        rewrite(
+          path,
+          fn header -> Map.put(header, "schema_version", 99_991_231_000_000) end,
+          & &1
+        )
+      )
+
+      assert {:error, message} = Backup.inspect_file(newer)
+      assert message =~ "newer"
+    end
+
     test "a missing file gives a plain message", %{admin: admin, dir: dir} do
       assert {:error, "That file does not exist."} =
                Backup.restore(admin, Path.join(dir, "nope.npbak"))
@@ -197,5 +254,47 @@ defmodule Notepad.BackupTest do
 
       assert {:ok, %{count: 1}} = Export.export_notes(user, tmp_folder("user-export"))
     end
+  end
+
+  # Rewrites a backup as release 0.1.0 would have written it.
+  defp as_old_backup(path) do
+    new_tables = ~w(note_versions note_marks note_assets)
+
+    rewrite(
+      path,
+      fn header ->
+        header
+        |> Map.put("schema_version", 20_261_216_000_004)
+        |> Map.update!("counts", &Map.drop(&1, new_tables))
+      end,
+      fn
+        %{"t" => table} when table in ~w(note_versions note_marks note_assets) ->
+          nil
+
+        %{"t" => "notes", "r" => row} = line ->
+          %{line | "r" => Map.drop(row, ~w(content lock_version updated_by_id))}
+
+        line ->
+          line
+      end
+    )
+  end
+
+  # Applies the functions to the header and each row line, then writes a
+  # fresh checksum.
+  defp rewrite(path, header_fun, row_fun) do
+    [header | rows] =
+      path |> File.read!() |> :zlib.gunzip() |> String.split("\n", trim: true) |> Enum.drop(-1)
+
+    lines =
+      [Jason.encode!(header_fun.(Jason.decode!(header)))] ++
+        (rows
+         |> Enum.map(&row_fun.(Jason.decode!(&1)))
+         |> Enum.reject(&is_nil/1)
+         |> Enum.map(&Jason.encode!/1))
+
+    text = Enum.map_join(lines, &(&1 <> "\n"))
+    sum = :crypto.hash(:sha256, text) |> Base.encode16(case: :lower)
+    :zlib.gzip(text <> Jason.encode!(%{"sha256" => sum}) <> "\n")
   end
 end

@@ -111,12 +111,29 @@ defmodule NotepadWeb.Admin.ActivityLive do
     assigns =
       assign(assigns,
         title_now: details["title_now"],
-        changes: details |> Map.delete("title_now") |> Enum.sort()
+        session: session_text(details["session"]),
+        format_only: details["format_only"] == true,
+        restored: restored_text(details["restored_from"]),
+        changes:
+          details
+          |> Map.drop(~w(title_now session format_only restored_from))
+          |> Enum.sort()
       )
 
     ~H"""
     <div class="log-details">
       <p :if={@title_now} class="font-medium text-ink">{@title_now}</p>
+      <p :if={@session || @format_only || @restored} class="log-note">
+        <span :if={@session} class="log-session">
+          <.icon name="hero-clock-micro" class="size-3 text-ink-4" /> {@session}
+        </span>
+        <span :if={@format_only}>
+          <.tag color="gray">Formatting only</.tag>
+        </span>
+        <span :if={@restored} class="log-session">
+          <.icon name="hero-arrow-uturn-left-micro" class="size-3 text-ink-4" /> {@restored}
+        </span>
+      </p>
       <dl class="log-changes">
         <%= for {field, %{"old" => old, "new" => new}} <- @changes do %>
           <dt>{field_label(field)}</dt>
@@ -187,6 +204,35 @@ defmodule NotepadWeb.Admin.ActivityLive do
   end
 
   defp plain_details(_), do: []
+
+  # One autosave session, for example "Editing 10:02 – 10:14".
+  defp session_text(%{"from" => from, "to" => to}) do
+    with {:ok, from, _} <- DateTime.from_iso8601(from),
+         {:ok, to, _} <- DateTime.from_iso8601(to) do
+      from_text = hhmm(from)
+      to_text = hhmm(to)
+
+      if from_text == to_text,
+        do: "Edited at #{from_text}",
+        else: "Editing #{from_text} – #{to_text}"
+    else
+      _ -> nil
+    end
+  end
+
+  defp session_text(_), do: nil
+
+  defp hhmm(utc), do: utc |> LocalTime.to_local() |> Calendar.strftime("%H:%M")
+
+  defp restored_text(%{"by" => by, "at" => at}) do
+    case DateTime.from_iso8601(at) do
+      {:ok, at, _} -> "Restored the version #{by} saved #{LocalTime.format(at)}"
+      _ -> "Restored an earlier version"
+    end
+  end
+
+  defp restored_text(%{}), do: "Restored an earlier version"
+  defp restored_text(_), do: nil
 
   defp field_label("amount_paise"), do: "amount"
   defp field_label(field), do: field

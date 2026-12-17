@@ -174,6 +174,10 @@ defmodule NotepadWeb.CoreComponents do
   A `Phoenix.HTML.FormField` may be passed as `field`, which fills in the
   name, id and value. Otherwise those are given directly.
 
+  `icon` puts a small icon at the start of the box. A password box always gets
+  an eye button at its end that shows or hides what was typed (app.js handles
+  the click, so it works on pages without LiveView too).
+
   ## Examples
 
       <.input field={@form[:title]} label="Title" />
@@ -199,6 +203,7 @@ defmodule NotepadWeb.CoreComponents do
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
   attr :class, :any, default: nil, doc: "the input class to use over defaults"
   attr :wrapper_class, :any, default: nil
+  attr :icon, :string, default: nil, doc: "a hero icon shown at the start of the box"
 
   attr :rest, :global,
     include:
@@ -286,6 +291,62 @@ defmodule NotepadWeb.CoreComponents do
         aria-invalid={@errors != [] && "true"}
         {@rest}
       >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
+      <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  def input(%{type: "password"} = assigns) do
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <.label :if={@label} for={@id}>{@label}</.label>
+      <div class={["input-wrap input-wrap-reveal", @icon && "input-wrap-icon"]}>
+        <.icon :if={@icon} name={@icon} class="input-lead" />
+        <input
+          type="password"
+          name={@name}
+          id={@id}
+          value={Phoenix.HTML.Form.normalize_value("password", @value)}
+          class={@class || ["input", @errors != [] && "input-error"]}
+          aria-invalid={@errors != [] && "true"}
+          {@rest}
+        />
+        <button
+          type="button"
+          class="reveal-btn"
+          data-reveal={@id}
+          aria-controls={@id}
+          aria-pressed="false"
+          aria-label="Show password"
+          title="Show password"
+        >
+          <.icon name="hero-eye" class="reveal-show" />
+          <.icon name="hero-eye-slash" class="reveal-hide" />
+        </button>
+      </div>
+      <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
+      <.error :for={msg <- @errors}>{msg}</.error>
+    </div>
+    """
+  end
+
+  def input(%{icon: icon} = assigns) when is_binary(icon) do
+    ~H"""
+    <div class={["field", @wrapper_class]}>
+      <.label :if={@label} for={@id}>{@label}</.label>
+      <div class="input-wrap input-wrap-icon">
+        <.icon name={@icon} class="input-lead" />
+        <input
+          type={@type}
+          name={@name}
+          id={@id}
+          value={Phoenix.HTML.Form.normalize_value(@type, @value)}
+          class={@class || ["input", @errors != [] && "input-error"]}
+          aria-invalid={@errors != [] && "true"}
+          {@rest}
+        />
+      </div>
       <p :if={@hint && @errors == []} class="field-hint">{@hint}</p>
       <.error :for={msg <- @errors}>{msg}</.error>
     </div>

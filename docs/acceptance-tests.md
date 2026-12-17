@@ -53,3 +53,20 @@ The package is now built on Debian 12 (bookworm), and the build refuses any bund
 that needs a glibc newer than 2.36. A first start no longer fails with "database is locked":
 the database is switched to WAL when it is created. In 5 clean start runs (3 on Debian 12,
 2 on Debian 13) the app reached the setup screen each time, with no lock or glibc errors.
+
+## Version 0.2.0: what changed and what must be re-run
+
+0.2.0 adds autosave, formatted text, a side panel with version history, pin and star,
+images in notes, a new sign-in page with Remember me and a password eye, and Terms and
+Privacy pages. The results above are for 0.1.0. These tests touch the changed parts and
+must be run again on 0.2.0 before sign-off:
+
+| # | What changed |
+| --- | --- |
+| AT-01, AT-15 | New package `notepad-poc_0.2.0_amd64.deb`. Installing it over 0.1.0 upgrades in place; the new tables are added on the first start and existing notes are kept. |
+| AT-04 | The forged request is now an `autosave` event naming another note id and owner (`notes_live_test.exs`). It changes only the user's own note; the body is always rebuilt from the content on the server. |
+| AT-06 | Edits are saved as you type. Activity shows **one entry per edit session** (first value → last value, with the session's start and end time), written when the user leaves the note, after 2 minutes idle, or on the next start after a crash. |
+| AT-10 | Killing the app while a session is open: the session is closed and logged on the next start. |
+| AT-11 | Backups now also hold versions, pins and stars, and images. Backups made by 0.1.0 still restore. |
+| AT-14 | Run the full suite on PostgreSQL again. |
+

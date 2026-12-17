@@ -1,17 +1,19 @@
 <Layouts.auth
   flash={@flash}
-  title="Sign in"
-  subtitle="Use the username and password your Admin gave you."
+  title="Welcome back"
+  subtitle="Sign in with the username and password your Admin gave you."
 >
-  <div :if={@error} id="login-error" role="alert" class="callout callout-danger mb-4">
+  <div :if={@error} id="login-error" role="alert" class="callout callout-danger mb-5">
     <.icon name="hero-exclamation-triangle" class="callout-icon" />
     <span>{@error}</span>
   </div>
 
-  <.form for={@form} id="login-form" action={~p"/login"}>
+  <.form for={@form} id="login-form" action={~p"/login"} class="auth-form">
     <.input
       field={@form[:username]}
       label="Username"
+      icon="hero-user"
+      placeholder="Your username"
       autocomplete="username"
       autofocus={@form[:username].value in [nil, ""]}
       spellcheck="false"
@@ -22,22 +24,50 @@
       id="session_password"
       type="password"
       label="Password"
+      icon="hero-lock-closed"
+      placeholder="Your password"
       value=""
       autocomplete="current-password"
       autofocus={@form[:username].value not in [nil, ""]}
       required
     />
+
+    <div class="auth-row">
+      <label class="check" for="session_remember_me">
+        <input type="hidden" name="session[remember_me]" value="false" />
+        <input
+          type="checkbox"
+          id="session_remember_me"
+          name="session[remember_me]"
+          value="true"
+          checked={@remember}
+        /> Remember me
+      </label>
+      <details id="forgot-password" class="forgot">
+        <summary>Forgot password?</summary>
+        <div class="forgot-pop" role="note">
+          <.icon name="hero-key" class="size-4 shrink-0 text-brand" />
+          <span>
+            Passwords are kept only on this computer, so there is no reset email.
+            Ask your Admin: they can set a new password for you from <b>Users</b>.
+          </span>
+        </div>
+      </details>
+    </div>
+
     <.button
+      id="login-submit"
       variant="primary"
       type="submit"
-      class="btn-block mt-1"
+      class="btn-block auth-submit"
       phx-disable-with="Signing in…"
     >
-      Sign in <.icon name="hero-arrow-right" />
+      Continue <.icon name="hero-arrow-right" />
     </.button>
   </.form>
 
-  <p class="mt-5 text-center text-[12px] text-ink-3">
-    Forgot your password? Your Admin can set a new one.
+  <p id="login-agree" class="auth-agree">
+    By signing in, you agree to our <.link href={~p"/terms"}>Terms of Service</.link>
+    and <.link href={~p"/privacy"}>Privacy Policy</.link>.
   </p>
 </Layouts.auth>

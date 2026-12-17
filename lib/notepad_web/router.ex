@@ -34,8 +34,17 @@ defmodule NotepadWeb.Router do
     delete "/logout", SessionController, :delete
   end
 
+  # Readable signed in or out (linked from the sign-in page).
+  scope "/", NotepadWeb do
+    pipe_through [:browser]
+    get "/terms", PageController, :terms
+    get "/privacy", PageController, :privacy
+  end
+
   scope "/", NotepadWeb do
     pipe_through [:browser, :require_user]
+
+    get "/notes/:note_id/assets/:id", NoteAssetController, :show
 
     live_session :signed_in,
       on_mount: [{NotepadWeb.UserAuth, :require_user}],

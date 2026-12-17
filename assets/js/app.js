@@ -24,13 +24,69 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/notepad"
 import topbar from "../vendor/topbar"
+import RichEditor from "./editor/hook"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
-  params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks},
+  // Read at every join, so a live navigation back to the notes screen sees
+  // the side panel as the user last left it.
+  params: () => ({
+    _csrf_token: csrfToken,
+    panel: (document.cookie.match(/(?:^|; )np_panel=(open|closed)/) || [])[1] || "open",
+  }),
+  hooks: {...colocatedHooks, RichEditor},
+  dom: {
+    // A password the user chose to show stays shown when LiveView updates
+    // the form (the server always renders type="password").
+    onBeforeElUpdated(from, to) {
+      if (from.dataset && from.dataset.revealed === "true" && from.tagName === "INPUT") {
+        to.setAttribute("type", "text")
+        to.dataset.revealed = "true"
+      }
+      if (from.dataset && from.dataset.reveal && from.getAttribute("aria-pressed") === "true") {
+        to.setAttribute("aria-pressed", "true")
+        to.setAttribute("aria-label", "Hide password")
+        to.setAttribute("title", "Hide password")
+      }
+    },
+  },
 })
+
+// The eye button on every password box (core_components input/1): shows or
+// hides what was typed. One listener for the whole page, so it also works on
+// the sign-in and set-up pages, which are not LiveViews.
+document.addEventListener("click", e => {
+  const button = e.target.closest("[data-reveal]")
+  if (!button) return
+  const input = document.getElementById(button.dataset.reveal)
+  if (!input) return
+  const show = input.type === "password"
+  input.type = show ? "text" : "password"
+  input.dataset.revealed = show ? "true" : "false"
+  const label = show ? "Hide password" : "Show password"
+  button.setAttribute("aria-pressed", show ? "true" : "false")
+  button.setAttribute("aria-label", label)
+  button.setAttribute("title", label)
+  // Keep typing where the user was.
+  const end = input.value.length
+  input.focus()
+  try { input.setSelectionRange(end, end) } catch (_) {}
+})
+
+// A shown password is hidden again before its form is sent, so the browser
+// never offers to remember it as plain text.
+document.addEventListener("submit", e => {
+  for (const input of e.target.querySelectorAll("input[data-revealed='true']")) {
+    input.type = "password"
+    input.dataset.revealed = "false"
+  }
+  for (const button of e.target.querySelectorAll("[data-reveal][aria-pressed='true']")) {
+    button.setAttribute("aria-pressed", "false")
+    button.setAttribute("aria-label", "Show password")
+    button.setAttribute("title", "Show password")
+  }
+}, true)
 
 // Show progress bar on live navigation and form submits, in the brand colour.
 const brand = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim()
@@ -47,6 +103,24 @@ window.addEventListener("notepad:set-theme", e => {
   root.dataset.theme = theme
   root.classList.toggle("dark", theme === "dark")
   document.cookie = `np_theme=${theme}; path=/; max-age=31536000; samesite=lax`
+})
+
+// The same switch on pages that are not LiveViews (sign-in, set-up), where
+// phx-click commands do not run. Setting the same theme twice is harmless.
+document.addEventListener("click", e => {
+  const button = e.target.closest("#theme-switch [data-choice]")
+  if (button && !button.closest("[data-phx-session]")) {
+    window.dispatchEvent(new CustomEvent("notepad:set-theme", {detail: {theme: button.dataset.choice}}))
+  }
+})
+
+// The note side panel (#panel-toggle): the server draws it open or closed;
+// the choice is kept in a cookie so the next start shows it the same way
+// (NotepadWeb.Plugs.Theme copies it into the session).
+window.addEventListener("notepad:toggle-panel", () => {
+  const screen = document.getElementById("notes-screen")
+  const open = screen ? screen.dataset.panel !== "open" : true
+  document.cookie = `np_panel=${open ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`
 })
 
 // connect if there are any LiveViews on the page

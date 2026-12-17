@@ -106,6 +106,14 @@ defmodule NotepadWeb.Layouts do
           >
             {if Authz.admin?(@current_user), do: "All notes", else: "My notes"}
           </.nav_item>
+          <.nav_item
+            navigate={~p"/?filter=starred"}
+            active={@active == :starred}
+            icon="hero-star"
+            id="nav-starred"
+          >
+            Starred
+          </.nav_item>
           <%= if Authz.admin?(@current_user) do %>
             <p class="nav-section">Admin</p>
             <.nav_item
@@ -159,6 +167,13 @@ defmodule NotepadWeb.Layouts do
           <.link href={~p"/logout"} method="delete" id="sign-out" class="nav-item">
             <.icon name="hero-arrow-right-start-on-rectangle" class="nav-icon" /> Sign out
           </.link>
+          <p class="sidebar-legal">
+            <.link href={~p"/terms"} id="nav-terms">Terms</.link>
+            <span aria-hidden="true">·</span>
+            <.link href={~p"/privacy"} id="nav-privacy">Privacy</.link>
+            <span aria-hidden="true">·</span>
+            <span>v{app_version()}</span>
+          </p>
         </div>
       </aside>
 
@@ -198,6 +213,7 @@ defmodule NotepadWeb.Layouts do
   end
 
   defp page_icon(:notes), do: "hero-document-text"
+  defp page_icon(:starred), do: "hero-star"
   defp page_icon(:users), do: "hero-users"
   defp page_icon(:activity), do: "hero-clock"
   defp page_icon(:backup), do: "hero-archive-box"
@@ -290,7 +306,11 @@ defmodule NotepadWeb.Layouts do
     """
   end
 
-  @doc "The layout of the sign-in and set-up pages: one centred card."
+  @doc """
+  The layout of the sign-in and set-up pages: the brand at the top left, one
+  left-aligned column in the middle, and the version with the Terms and
+  Privacy links at the bottom.
+  """
   attr :flash, :map, required: true
   attr :title, :string, required: true
   attr :subtitle, :string, default: nil
@@ -298,25 +318,95 @@ defmodule NotepadWeb.Layouts do
 
   def auth(assigns) do
     ~H"""
-    <div class="auth-page">
-      <div class="w-full max-w-[380px]">
-        <div class="mb-6 flex flex-col items-center text-center">
-          <.app_logo id="auth-logo" class="app-logo mb-4 size-12" />
-          <h1 class="text-[20px] font-semibold tracking-tight text-ink">{@title}</h1>
-          <p :if={@subtitle} class="mt-1 text-ink-3">{@subtitle}</p>
-        </div>
-        <div class="auth-card">
+    <div class="auth-shell">
+      <header class="auth-top">
+        <span id="auth-brand" class="auth-brand">
+          <.app_logo id="auth-logo" class="app-logo size-8" />
+          <span class="auth-brand-name">Notepad</span>
+          <span class="auth-brand-by">by OS Works</span>
+        </span>
+        <div class="ml-auto"><.theme_switch /></div>
+      </header>
+
+      <main class="auth-main">
+        <div class="auth-col">
+          <div class="auth-head">
+            <h1 class="auth-title">{@title}</h1>
+            <p :if={@subtitle} class="auth-subtitle">{@subtitle}</p>
+          </div>
           {render_slot(@inner_block)}
         </div>
-        <p class="mt-5 flex items-center justify-center gap-1.5 text-[12px] text-ink-4">
-          <.icon name="hero-lock-closed-mini" class="size-3.5" />
-          Notepad · works offline on this computer
-        </p>
-      </div>
+      </main>
+
+      <footer class="auth-foot">
+        <span class="inline-flex items-center gap-1.5">
+          <.icon name="hero-lock-closed-mini" class="size-3.5" /> Works offline on this computer
+        </span>
+        <span aria-hidden="true">·</span>
+        <span id="app-version">v{app_version()}</span>
+        <span aria-hidden="true">·</span>
+        <.link href={~p"/terms"} class="auth-foot-link">Terms</.link>
+        <.link href={~p"/privacy"} class="auth-foot-link">Privacy</.link>
+      </footer>
     </div>
     <.flash_group flash={@flash} />
     """
   end
+
+  @doc """
+  The reading layout of the Terms of Service and Privacy Policy pages, open
+  to everyone, signed in or not.
+  """
+  attr :flash, :map, required: true
+  attr :title, :string, required: true
+  attr :updated, :string, required: true
+  attr :back, :string, required: true, doc: "where the back link goes"
+  attr :back_label, :string, required: true
+  slot :inner_block, required: true
+
+  def doc(assigns) do
+    ~H"""
+    <div class="doc-shell">
+      <header class="doc-top">
+        <.link href={@back} id="doc-back" class="btn btn-ghost btn-sm">
+          <.icon name="hero-arrow-left" /> {@back_label}
+        </.link>
+        <span class="auth-brand ml-auto">
+          <.app_logo id="doc-logo" class="app-logo size-6" />
+          <span class="auth-brand-name">Notepad</span>
+        </span>
+      </header>
+      <main class="doc-main">
+        <article id="doc" class="doc-prose">
+          <p class="doc-kicker">Notepad · OS Works</p>
+          <h1>{@title}</h1>
+          <p class="doc-updated">Last updated {@updated}</p>
+          {render_slot(@inner_block)}
+        </article>
+        <nav class="doc-nav" aria-label="Documents">
+          <.link
+            href={~p"/terms"}
+            id="doc-terms"
+            aria-current={@title == "Terms of Service" && "page"}
+          >
+            Terms of Service
+          </.link>
+          <.link
+            href={~p"/privacy"}
+            id="doc-privacy"
+            aria-current={@title == "Privacy Policy" && "page"}
+          >
+            Privacy Policy
+          </.link>
+        </nav>
+      </main>
+    </div>
+    <.flash_group flash={@flash} />
+    """
+  end
+
+  @doc "The app's version, as shown to users (from mix.exs)."
+  def app_version, do: :notepad |> Application.spec(:vsn) |> to_string()
 
   @doc """
   Shows the flash group with standard titles and content.
