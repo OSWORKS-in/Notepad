@@ -1508,6 +1508,11 @@
     align-items: center;
     gap: 4px;
   }
+
+  .log-saves {
+    color: var(--color-ink-4);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Icon switches: hero-* icons set display in the utilities layer, so the rules

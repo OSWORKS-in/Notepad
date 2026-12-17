@@ -14,6 +14,8 @@ defmodule Notepad.Audit.Entry do
     field :username, :string
     field :action, :string
     field :note_id, :integer
+    # The edit session an autosave belongs to (`Notepad.Notes.Version` id).
+    field :session_id, :integer
     field :details, :map, default: %{}
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

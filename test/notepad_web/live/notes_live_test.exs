@@ -19,6 +19,14 @@ defmodule NotepadWeb.NotesLiveTest do
     )
   end
 
+  defp row_ids(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#notes > [id^='notes-']:not(#notes-empty)")
+    |> LazyHTML.attribute("id")
+  end
+
   describe "signed out" do
     test "is sent to sign in", %{conn: conn} do
       user_fixture()
@@ -122,10 +130,12 @@ defmodule NotepadWeb.NotesLiveTest do
       assert Repo.get!(Note, note.id).title == "New"
       assert has_element?(view, "#notes-#{note.id}", "New")
 
-      # One Activity entry is written when the edit session ends, not per save.
-      view |> element("#close-editor") |> render_click()
+      # The save and its Activity entry are written together (FR-12);
+      # leaving the note adds nothing.
       assert [entry] = note_updates(note.id)
       assert entry.details["title"] == %{"old" => "Old", "new" => "New"}
+      view |> element("#close-editor") |> render_click()
+      assert [_] = note_updates(note.id)
 
       view |> element("#notes-#{note.id}") |> render_click()
       view |> element("#delete-note") |> render_click()
@@ -351,7 +361,8 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#note-panel[hidden]")
     end
 
-    test "pins and stars are personal and move the note to the top", %{conn: conn, user: user} do
+    test "pins and stars are personal; pinned first is a sort the user picks",
+         %{conn: conn, user: user} do
       a = note_fixture(user, title: "Alpha")
       b = note_fixture(user, title: "Beta")
       c = note_fixture(user, title: "Gamma")
@@ -366,22 +377,29 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#star-note.is-on")
       assert has_element?(view, "#notes-#{a.id} .note-row-star")
 
-      # Pinned first, then starred, then the rest newest first. No Starred
-      # list or filter any more.
+      # The list is newest first (FR-09). The sort button puts pinned, then
+      # starred notes first, and the choice lives in the URL. No Starred list
+      # or filter any more.
       {:ok, view, _html} = live(conn, ~p"/notes/#{b.id}")
       view |> element("#star-note") |> render_click()
       {:ok, view, _html} = live(conn, ~p"/")
       refute has_element?(view, "#nav-starred")
       refute has_element?(view, "#filter-starred")
 
-      ids =
-        view
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("#notes > [id^='notes-']:not(#notes-empty)")
-        |> LazyHTML.attribute("id")
+      assert row_ids(view) == ["notes-#{c.id}", "notes-#{b.id}", "notes-#{a.id}"]
+      assert has_element?(view, "#sort-toggle[data-sort='newest']")
 
-      assert ids == ["notes-#{a.id}", "notes-#{b.id}", "notes-#{c.id}"]
+      view |> element("#sort-toggle") |> render_click()
+      assert_patch(view, ~p"/?sort=pinned")
+      assert has_element?(view, "#sort-toggle[data-sort='pinned']")
+      assert row_ids(view) == ["notes-#{a.id}", "notes-#{b.id}", "notes-#{c.id}"]
+
+      # Opening a note keeps the sort.
+      assert has_element?(view, ~s|#notes-#{c.id}[href="/notes/#{c.id}?sort=pinned"]|)
+
+      view |> element("#sort-toggle") |> render_click()
+      assert_patch(view, ~p"/")
+      assert row_ids(view) == ["notes-#{c.id}", "notes-#{b.id}", "notes-#{a.id}"]
 
       # Someone else (an Admin who can open the note) does not see these marks.
       admin = admin_fixture()
