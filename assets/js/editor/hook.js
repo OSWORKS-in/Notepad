@@ -86,7 +86,7 @@ export default {
     this.markEmpty()
     this.savedJSON = this.payloadJSON()
     this.countTitle()
-    this.setStatus("saved", this.el.dataset.savedLabel || "")
+    this.showIdle()
     this.syncToolbar()
     this.updateImageButton()
 
@@ -116,7 +116,7 @@ export default {
   reconnected() {
     this.offline = false
     if (this.isDirty()) this.save()
-    else if (!this.inFlight) this.setStatus("saved", this.savedText || "Saved")
+    else if (!this.inFlight) this.showIdle()
   },
 
   destroyed() {
@@ -294,7 +294,9 @@ export default {
     })
 
     this.handleEvent("editor:upload-failed", ({key}) => {
-      if (key === this.key) this.setStatus(this.isDirty() ? "pending" : "saved", this.isDirty() ? "Saving…" : this.savedText || "Saved")
+      if (key !== this.key) return
+      if (this.isDirty()) this.setStatus("pending", "Saving…")
+      else this.showIdle()
     })
 
     // The side panel's outline and image list scroll the text.
@@ -360,7 +362,7 @@ export default {
 
     if (this.conflict) return Promise.resolve(false)
     if (!this.isDirty()) {
-      if (!this.inFlight) this.setStatus("saved", this.savedText || this.el.dataset.savedLabel || "")
+      if (!this.inFlight) this.showIdle()
       return this.inFlight || Promise.resolve(true)
     }
     if (!this.hasTitle()) {
@@ -442,6 +444,16 @@ export default {
         this.setStatus("offline", "Offline – will retry")
         this.retryTimer = setTimeout(() => this.save(), RETRY_DELAY)
         return false
+    }
+  },
+
+  // Nothing to send: green "Saved" once the note exists, or a neutral
+  // "Not saved yet" for a new note that has never been saved.
+  showIdle() {
+    if (this.savedText || this.noteId) {
+      this.setStatus("saved", this.savedText || this.el.dataset.savedLabel || "Saved")
+    } else {
+      this.setStatus("new", "Not saved yet")
     }
   },
 
