@@ -10,6 +10,27 @@
     flex-direction: row;
   }
 
+  /* "No note open": centred in the space beside the list, hint underneath. */
+  .editor-empty {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding-bottom: 40px;
+  }
+
+  .editor-empty .empty-state {
+    padding-bottom: 20px;
+  }
+
+  .editor-empty-keys {
+    font-size: 12px;
+    color: var(--color-ink-4);
+    text-align: center;
+  }
+
   .editor-main {
     display: flex;
     flex: 1;
@@ -29,8 +50,14 @@
     background: var(--color-surface);
   }
 
+  /* On is shown by the icon colour alone, no box around it. */
   .panel-toggle.is-on {
-    background: var(--color-brand-soft);
+    background: transparent;
+    color: var(--color-brand);
+  }
+
+  .panel-toggle.is-on:hover {
+    background: var(--color-hover);
     color: var(--color-brand);
   }
 
@@ -62,32 +89,33 @@
     flex-shrink: 0;
   }
 
-
+  /* Saved is green, saving is yellow, failed is red. "Add a title" and a new
+     note that was never saved stay neutral: nothing has gone wrong. */
   .save-status[data-state="saved"] {
-    color: var(--color-pos);
+    background: var(--color-tag-green-bg);
+    color: var(--color-tag-green);
   }
 
-  .save-status[data-state="saved"] [data-status-text] {
-    color: var(--color-ink-3);
+  .save-status[data-state="pending"],
+  .save-status[data-state="saving"] {
+    background: var(--color-tag-yellow-bg);
+    color: var(--color-tag-yellow);
   }
 
   .save-status[data-state="saving"] .save-icon-saving {
     animation: spin 0.9s linear infinite;
   }
 
-  .save-status[data-state="pending"] .save-icon-saving {
-    opacity: 0.5;
-  }
-
   .save-status[data-state="offline"],
-  .save-status[data-state="warn"] {
-    background: var(--color-tag-yellow-bg);
-    color: var(--color-tag-yellow);
-  }
-
   .save-status[data-state="error"] {
     background: var(--color-tag-red-bg);
     color: var(--color-tag-red);
+  }
+
+  .save-status[data-state="warn"],
+  .save-status[data-state="new"] {
+    background: var(--color-press);
+    color: var(--color-ink-3);
   }
 
   .conflict-banner {
@@ -174,7 +202,7 @@
   }
 
   .rt-btn:active:not(:disabled) {
-    background: var(--color-press);
+    background: var(--color-hover);
   }
 
   .rt-btn:focus-visible {
@@ -182,10 +210,18 @@
     box-shadow: var(--ta-ring);
   }
 
+  /* A format that is on (bold, a list, an open menu) shows by the icon
+     colour alone, no box around it. Hover still tints lightly. */
+  .rt-btn[aria-pressed="true"],
+  .rt-btn[aria-expanded="true"],
+  .rt-btn[aria-pressed="true"]:hover:not(:disabled),
+  .rt-btn[aria-expanded="true"]:hover:not(:disabled) {
+    color: var(--color-brand);
+  }
+
   .rt-btn[aria-pressed="true"],
   .rt-btn[aria-expanded="true"] {
-    background: var(--color-brand-soft);
-    color: var(--color-brand);
+    background: transparent;
   }
 
   .rt-btn:disabled {
@@ -1422,8 +1458,9 @@
   .save-status[data-state="saving"] .save-icon-saving,
   .save-status[data-state="pending"] .save-icon-saving,
   .save-status[data-state="offline"] .save-icon-offline,
-  .save-status[data-state="warn"] .save-icon-warn,
-  .save-status[data-state="error"] .save-icon-warn {
+  .save-status[data-state="error"] .save-icon-warn,
+  .save-status[data-state="warn"] .save-icon-info,
+  .save-status[data-state="new"] .save-icon-info {
     display: block;
   }
 

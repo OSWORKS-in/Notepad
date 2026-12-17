@@ -79,6 +79,7 @@ defmodule NotepadWeb.NotesLive.Editor do
           <.icon name="hero-arrow-path-mini" class="save-icon-saving size-4" />
           <.icon name="hero-signal-slash-mini" class="save-icon-offline size-4" />
           <.icon name="hero-exclamation-triangle-mini" class="save-icon-warn size-4" />
+          <.icon name="hero-information-circle-mini" class="save-icon-info size-4" />
         </span>
         <span data-status-text></span>
       </div>
@@ -98,7 +99,7 @@ defmodule NotepadWeb.NotesLive.Editor do
         <button
           type="button"
           id="panel-toggle"
-          class={["btn btn-ghost btn-sm btn-square panel-toggle", @panel_open && "is-on"]}
+          class={["btn btn-ghost btn-sm btn-icon panel-toggle", @panel_open && "is-on"]}
           aria-controls="note-panel"
           aria-expanded={to_string(@panel_open)}
           aria-label={if @panel_open, do: "Hide the side panel", else: "Show the side panel"}
@@ -274,13 +275,15 @@ defmodule NotepadWeb.NotesLive.Editor do
       |> assign(:text_colors, @text_colors)
       |> assign(:highlights, @highlights)
 
+    # No phx-update="ignore": LiveView already leaves an unchanged toolbar
+    # (and the hook's pressed states) alone, and inside a newly added ignored
+    # element it drew the buttons empty after switching notes.
     ~H"""
     <div
       id={"rt-toolbar-" <> @editor_key}
       class="rt-toolbar"
       role="toolbar"
       aria-label="Formatting"
-      phx-update="ignore"
       data-rt-toolbar
     >
       <div class="rt-group">
@@ -537,20 +540,22 @@ defmodule NotepadWeb.NotesLive.Editor do
 
   def empty(assigns) do
     ~H"""
-    <.empty_state id="editor-empty" icon="hero-pencil-square" title="No note open" class="h-full">
-      Pick a note from the list, or start a new one.
-      <:actions>
-        <.button variant="primary" icon="hero-plus" patch={@new_path}>New note</.button>
-      </:actions>
-    </.empty_state>
-    <p class="-mt-10 pb-10 text-center text-[12px] text-ink-4">
-      <.kbd>Ctrl</.kbd>
-      <.kbd>N</.kbd>
-      new note ·
-      <.kbd>Ctrl</.kbd>
-      <.kbd>K</.kbd>
-      search
-    </p>
+    <div id="editor-empty-wrap" class="editor-empty">
+      <.empty_state id="editor-empty" icon="hero-pencil-square" title="No note open">
+        Pick a note from the list, or start a new one.
+        <:actions>
+          <.button variant="primary" icon="hero-plus" patch={@new_path}>New note</.button>
+        </:actions>
+      </.empty_state>
+      <p class="editor-empty-keys">
+        <.kbd>Ctrl</.kbd>
+        <.kbd>N</.kbd>
+        new note ·
+        <.kbd>Ctrl</.kbd>
+        <.kbd>K</.kbd>
+        search
+      </p>
+    </div>
     """
   end
 
