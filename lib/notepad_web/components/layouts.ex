@@ -1,8 +1,8 @@
 defmodule NotepadWeb.Layouts do
   @moduledoc """
   Page layouts: `app/1` for signed-in screens (a sidebar with navigation,
-  the theme switch, the account and sign-out on every screen, FR-04, then a
-  top bar and the page) and `auth/1` for the sign-in and set-up pages.
+  the account and sign-out on every screen, FR-04, with a confirmation before
+  signing out, then a top bar and the page) and `auth/1` for the sign-in and set-up pages.
   """
   use NotepadWeb, :html
 
@@ -152,9 +152,15 @@ defmodule NotepadWeb.Layouts do
             </span>
             <.icon name="hero-chevron-right-mini" class="size-4 text-ink-4" />
           </.link>
-          <.link href={~p"/logout"} method="delete" id="sign-out" class="nav-item">
+          <button
+            type="button"
+            id="sign-out"
+            class="nav-item w-full cursor-pointer"
+            aria-haspopup="dialog"
+            phx-click={show_sign_out()}
+          >
             <.icon name="hero-arrow-right-start-on-rectangle" class="nav-icon" /> Sign out
-          </.link>
+          </button>
           <p class="sidebar-legal">
             <.link href={~p"/terms"} id="nav-terms">Terms</.link>
             <span aria-hidden="true">·</span>
@@ -164,6 +170,31 @@ defmodule NotepadWeb.Layouts do
           </p>
         </div>
       </aside>
+
+      <%!-- Shown and hidden in the browser only, so every screen gets it without its own events.
+           Fixed, so the wrapper never takes a cell of the shell grid. --%>
+      <div id="sign-out-modal" class="fixed inset-0 z-[70] hidden">
+        <.dialog
+          id="sign-out-dialog"
+          title="Sign out of Notepad?"
+          tone="warn"
+          icon="hero-arrow-right-start-on-rectangle"
+          on_close={JS.hide(to: "#sign-out-modal")}
+        >
+          You will need your username and password to come back in.
+          <:actions>
+            <.button id="sign-out-cancel" phx-click={hide_sign_out()}>Cancel</.button>
+            <.link
+              href={~p"/logout"}
+              method="delete"
+              id="sign-out-confirm"
+              class="btn btn-primary"
+            >
+              Sign out
+            </.link>
+          </:actions>
+        </.dialog>
+      </div>
 
       <div class="main-col">
         <div class="main-card">
@@ -352,6 +383,18 @@ defmodule NotepadWeb.Layouts do
     </div>
     <.flash_group flash={@flash} />
     """
+  end
+
+  defp show_sign_out do
+    JS.show(to: "#sign-out-modal")
+    |> JS.focus_first(to: "#sign-out-dialog-actions")
+  end
+
+  # Esc and the backdrop only hide it (Esc fires on every screen, so it must not
+  # move focus); Cancel also puts focus back on the Sign out button.
+  defp hide_sign_out do
+    JS.hide(to: "#sign-out-modal")
+    |> JS.focus(to: "#sign-out")
   end
 
   @doc "The app's version, as shown to users (from mix.exs)."
