@@ -1046,7 +1046,8 @@
     color: var(--color-ink-4);
   }
 
-  .outline {
+  /* Not ".outline": that is also a Tailwind utility (a 1px outline). */
+  .outline-list {
     display: flex;
     flex-direction: column;
     gap: 1px;

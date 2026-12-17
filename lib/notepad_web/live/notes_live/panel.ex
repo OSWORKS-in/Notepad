@@ -135,7 +135,7 @@ defmodule NotepadWeb.NotesLive.Panel do
         </p>
       </div>
     <% else %>
-      <ol id="outline" class="outline">
+      <ol id="outline" class="outline-list">
         <li :for={h <- @headings}>
           <button
             type="button"
