@@ -106,14 +106,6 @@ defmodule NotepadWeb.Layouts do
           >
             {if Authz.admin?(@current_user), do: "All notes", else: "My notes"}
           </.nav_item>
-          <.nav_item
-            navigate={~p"/?filter=starred"}
-            active={@active == :starred}
-            icon="hero-star"
-            id="nav-starred"
-          >
-            Starred
-          </.nav_item>
           <%= if Authz.admin?(@current_user) do %>
             <p class="nav-section">Admin</p>
             <.nav_item
@@ -144,10 +136,6 @@ defmodule NotepadWeb.Layouts do
         </nav>
 
         <div class="sidebar-foot">
-          <div class="flex items-center justify-between gap-2 px-2 py-1">
-            <span class="text-[12px] text-ink-3">Theme</span>
-            <.theme_switch />
-          </div>
           <.link
             navigate={~p"/account"}
             id="nav-account"
@@ -213,7 +201,6 @@ defmodule NotepadWeb.Layouts do
   end
 
   defp page_icon(:notes), do: "hero-document-text"
-  defp page_icon(:starred), do: "hero-star"
   defp page_icon(:users), do: "hero-users"
   defp page_icon(:activity), do: "hero-clock"
   defp page_icon(:backup), do: "hero-archive-box"
@@ -239,35 +226,6 @@ defmodule NotepadWeb.Layouts do
 
   defp format_count(n) when is_integer(n) and n >= 10_000, do: "#{div(n, 1000)}k"
   defp format_count(n), do: to_string(n)
-
-  @doc """
-  The light / dark / system switch. The active choice is drawn from
-  `<html data-theme>` in CSS, and app.js stores the choice in a cookie.
-  """
-  def theme_switch(assigns) do
-    ~H"""
-    <div id="theme-switch" class="seg" role="group" aria-label="Colour theme">
-      <button
-        :for={
-          {choice, icon, label} <- [
-            {"light", "hero-sun-mini", "Light"},
-            {"dark", "hero-moon-mini", "Dark"},
-            {"system", "hero-computer-desktop-mini", "Same as the desktop"}
-          ]
-        }
-        type="button"
-        id={"theme-#{choice}"}
-        class="seg-btn"
-        data-choice={choice}
-        title={label}
-        aria-label={label}
-        phx-click={JS.dispatch("notepad:set-theme", detail: %{theme: choice})}
-      >
-        <.icon name={icon} />
-      </button>
-    </div>
-    """
-  end
 
   @doc """
   Notepad's logo: the same blue document tile as the desktop icon
@@ -308,8 +266,8 @@ defmodule NotepadWeb.Layouts do
 
   @doc """
   The layout of the sign-in and set-up pages: the brand at the top left, one
-  left-aligned column in the middle, and the version with the Terms and
-  Privacy links at the bottom.
+  left-aligned column in the middle, and the version at the bottom. The
+  colour theme is chosen on the Account page.
   """
   attr :flash, :map, required: true
   attr :title, :string, required: true
@@ -323,9 +281,7 @@ defmodule NotepadWeb.Layouts do
         <span id="auth-brand" class="auth-brand">
           <.app_logo id="auth-logo" class="app-logo size-8" />
           <span class="auth-brand-name">Notepad</span>
-          <span class="auth-brand-by">by OS Works</span>
         </span>
-        <div class="ml-auto"><.theme_switch /></div>
       </header>
 
       <main class="auth-main">
@@ -339,14 +295,7 @@ defmodule NotepadWeb.Layouts do
       </main>
 
       <footer class="auth-foot">
-        <span class="inline-flex items-center gap-1.5">
-          <.icon name="hero-lock-closed-mini" class="size-3.5" /> Works offline on this computer
-        </span>
-        <span aria-hidden="true">·</span>
         <span id="app-version">v{app_version()}</span>
-        <span aria-hidden="true">·</span>
-        <.link href={~p"/terms"} class="auth-foot-link">Terms</.link>
-        <.link href={~p"/privacy"} class="auth-foot-link">Privacy</.link>
       </footer>
     </div>
     <.flash_group flash={@flash} />

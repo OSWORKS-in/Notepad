@@ -46,9 +46,9 @@ defmodule Notepad.Notes do
         }
 
   @doc """
-  Lists notes, newest first (FR-09), with the ones the actor pinned on top. An
-  Admin sees every note; a User sees only their own. `params` may hold `"q"`
-  (search text, FR-10), `"filter" => "starred"` and `"page"`.
+  Lists notes, newest first (FR-09): the ones the actor pinned on top, then
+  the ones they starred, then the rest. An Admin sees every note; a User sees
+  only their own. `params` may hold `"q"` (search text, FR-10) and `"page"`.
 
   Returns the page of notes, the total of the amounts on this page and the
   total of the amounts of all matching notes.
@@ -57,14 +57,20 @@ defmodule Notepad.Notes do
           {:ok, list_result()} | {:error, :forbidden}
   def list_notes(actor, params \\ %{}, opts \\ []) do
     with :ok <- Authz.authorize(actor, :list_notes) do
-      filtered = actor |> visible_to() |> search(params["q"]) |> filter(actor, params["filter"])
+      filtered = actor |> visible_to() |> search(params["q"])
 
       ordered =
         from n in filtered,
           join: o in assoc(n, :owner),
           left_join: m in Mark,
           on: m.note_id == n.id and m.user_id == ^actor.id,
-          order_by: [asc: is_nil(m.pinned_at), desc: m.pinned_at, desc: n.updated_at, desc: n.id],
+          order_by: [
+            asc: is_nil(m.pinned_at),
+            desc: m.pinned_at,
+            asc: is_nil(m.starred_at),
+            desc: n.updated_at,
+            desc: n.id
+          ],
           select_merge: %{
             pinned: type(fragment("? IS NOT NULL", m.pinned_at), :boolean),
             starred: type(fragment("? IS NOT NULL", m.starred_at), :boolean)
@@ -133,17 +139,6 @@ defmodule Notepad.Notes do
   end
 
   defp search(query, _), do: query
-
-  defp filter(query, actor, "starred") do
-    starred =
-      from m in Mark,
-        where: m.user_id == ^actor.id and not is_nil(m.starred_at),
-        select: m.note_id
-
-    where(query, [n], n.id in subquery(starred))
-  end
-
-  defp filter(query, _actor, _), do: query
 
   defp escape_like(text), do: String.replace(text, ~r/([\\%_])/, "\\\\\\1")
 

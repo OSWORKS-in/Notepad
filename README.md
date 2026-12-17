@@ -41,9 +41,9 @@ It has light and dark themes from the same tokens.
 | --- | --- | --- |
 | ![Notes in the dark theme](docs/screenshots/notes-dark.png) | ![Activity log with old and new values](docs/screenshots/activity-dark.png) | ![The editor as a panel over the list at 720px](docs/screenshots/note-720px-dark.png) |
 
-- **Shell.** A sidebar holds Notes (with a count), Starred, the Admin pages (Users, Activity,
-  Backup), and at the bottom the user, the theme switch (light, dark, system), Account
-  and Sign out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
+- **Shell.** A sidebar holds Notes (with a count), the Admin pages (Users, Activity,
+  Backup), and at the bottom the user (opens Account, where the theme is chosen: light,
+  dark or system) and Sign out. Below 1024px wide the sidebar becomes a drawer opened from the top bar.
 - **Notes.** One screen with three panes: the sidebar, the notes list, and the editor.
   Clicking a note opens it beside the list; the list keeps its search and page. Below
   1100px wide the editor slides over the list as a panel.
@@ -63,8 +63,9 @@ It has light and dark themes from the same tokens.
 - **Side panel.** Opened and closed with the panel button or Ctrl+. (kept per computer in
   the `np_panel` cookie). Tabs: Outline (headings, click to jump), Info (words,
   characters, paragraphs, read time, created and edited by), History (versions, preview,
-  restore) and Images. Pin and star are personal: pinned notes sit at the top of your
-  list, starred notes are under Starred. Below 1280px the panel slides over the editor.
+  restore) and Images. Pin and star are personal: your pinned notes sit at the top of
+  your list, your starred notes come next, then the rest, newest first. Below 1280px the
+  panel slides over the editor.
 - **Sign-in.** Every password box has a show/hide eye. "Remember me" keeps only the
   username (signed cookie, one year); the 15-minute idle sign-out still applies.
 - **Keyboard.** Ctrl+K or `/` search, Ctrl+N new note, Ctrl+. side panel, Esc close the

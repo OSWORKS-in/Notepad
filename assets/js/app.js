@@ -105,15 +105,6 @@ window.addEventListener("notepad:set-theme", e => {
   document.cookie = `np_theme=${theme}; path=/; max-age=31536000; samesite=lax`
 })
 
-// The same switch on pages that are not LiveViews (sign-in, set-up), where
-// phx-click commands do not run. Setting the same theme twice is harmless.
-document.addEventListener("click", e => {
-  const button = e.target.closest("#theme-switch [data-choice]")
-  if (button && !button.closest("[data-phx-session]")) {
-    window.dispatchEvent(new CustomEvent("notepad:set-theme", {detail: {theme: button.dataset.choice}}))
-  }
-})
-
 // The note side panel (#panel-toggle): the server draws it open or closed;
 // the choice is kept in a cookie so the next start shows it the same way
 // (NotepadWeb.Plugs.Theme copies it into the session).
