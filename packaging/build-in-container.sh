@@ -13,6 +13,10 @@ rsync -a --delete \
   /src/ /build/
 cd /build
 
+# rsync --delete leaves excluded paths alone, so digested assets and the old
+# release would pile up in the cached volume and ship in every later .deb.
+rm -rf priv/static/assets priv/static/cache_manifest.json src-tauri/target/rel
+
 mix deps.get --only prod
 mix assets.setup
 
