@@ -84,7 +84,7 @@ defmodule Notepad.MixProject do
   defp releases do
     [
       notepad: [
-        include_executables_for: [:unix],
+        include_executables_for: [:unix, :windows],
         include_erts: true,
         strip_beams: true
       ]

@@ -163,13 +163,6 @@ defmodule NotepadWeb.Layouts do
           >
             <.icon name="hero-arrow-right-start-on-rectangle" class="nav-icon" /> Sign out
           </button>
-          <p class="sidebar-legal">
-            <.link href={~p"/terms"} id="nav-terms">Terms</.link>
-            <span aria-hidden="true">·</span>
-            <.link href={~p"/privacy"} id="nav-privacy">Privacy</.link>
-            <span aria-hidden="true">·</span>
-            <span>v{app_version()}</span>
-          </p>
         </div>
       </aside>
 
@@ -181,7 +174,7 @@ defmodule NotepadWeb.Layouts do
           title="Sign out of Notepad?"
           tone="warn"
           icon="hero-arrow-right-start-on-rectangle"
-          on_close={JS.hide(to: "#sign-out-modal")}
+          on_close={fade_out_sign_out()}
         >
           You will need your username and password to come back in.
           <:actions>
@@ -347,8 +340,7 @@ defmodule NotepadWeb.Layouts do
   attr :title, :string, required: true
   attr :effective, :string, required: true, doc: "the date the text applies from"
   attr :updated, :string, required: true, doc: "the month it was last changed"
-  attr :back, :string, required: true, doc: "where the back link goes"
-  attr :back_label, :string, required: true
+  attr :back, :string, required: true, doc: "where the footer's way back goes"
 
   slot :inner_block, required: true, doc: "the lead text, shown before the sections"
 
@@ -372,22 +364,10 @@ defmodule NotepadWeb.Layouts do
     <div class="doc-shell">
       <header class="doc-top">
         <div class="doc-top-inner">
-          <.link href={@back} id="doc-back" class="doc-top-link">
-            <.icon name="hero-arrow-left-mini" class="size-4" /> {@back_label}
-          </.link>
           <span class="doc-brand">
             <.app_logo id="doc-logo" class="app-logo size-6" />
             <.brand_name />
           </span>
-          <button
-            type="button"
-            id="doc-print"
-            class="doc-top-link"
-            data-print
-            title="Print or save as PDF"
-          >
-            <.icon name="hero-printer-mini" class="size-4" /> Print
-          </button>
         </div>
       </header>
 
@@ -436,8 +416,16 @@ defmodule NotepadWeb.Layouts do
   # Esc and the backdrop only hide it (Esc fires on every screen, so it must not
   # move focus); Cancel also puts focus back on the Sign out button.
   defp hide_sign_out do
-    JS.hide(to: "#sign-out-modal")
+    fade_out_sign_out()
     |> JS.focus(to: "#sign-out")
+  end
+
+  defp fade_out_sign_out do
+    JS.hide(
+      to: "#sign-out-modal",
+      time: 120,
+      transition: {"transition-opacity ease-in duration-100", "opacity-100", "opacity-0"}
+    )
   end
 
   @doc """

@@ -413,7 +413,7 @@ defmodule NotepadWeb.CoreComponents do
 
   def header(assigns) do
     ~H"""
-    <header class={["mb-4 flex flex-wrap items-end justify-between gap-3", @class]}>
+    <header class={["mb-3 flex flex-wrap items-end justify-between gap-3", @class]}>
       <div class="min-w-0">
         <h2 class="text-base font-semibold tracking-tight text-ink">
           {render_slot(@inner_block)}
@@ -810,6 +810,12 @@ defmodule NotepadWeb.CoreComponents do
     <div
       id={"#{@id}-wrap"}
       class="dialog-wrap"
+      phx-remove={
+        JS.hide(
+          time: 120,
+          transition: {"transition-opacity ease-in duration-100", "opacity-100", "opacity-0"}
+        )
+      }
       phx-window-keydown={@on_close}
       phx-key="Escape"
     >
