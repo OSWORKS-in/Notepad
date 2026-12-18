@@ -21,7 +21,7 @@
     "targets": [
       "deb"
     ],
-    "publisher": "OS Works",
+    "publisher": "OSWORKS",
     "category": "Productivity",
     "shortDescription": "Multi-user notepad (proof of concept)",
     "longDescription": "A small multi-user notepad for one PC. Notes with amounts in rupees, an activity log, backup to a USB drive and restore. Works offline; data stays on this PC.",

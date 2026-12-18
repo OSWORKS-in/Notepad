@@ -63,7 +63,6 @@ export default {
     this.toolbar = this.el.querySelector("[data-rt-toolbar]")
     this.slash = this.el.querySelector("[data-rt-slash]")
     this.title = this.el.querySelector("#note_title")
-    this.amount = this.el.querySelector("#note_amount")
     this.counter = this.el.querySelector("[data-title-count]")
     this.key = this.el.dataset.key
     this.noteId = this.el.dataset.noteId || null
@@ -243,7 +242,7 @@ export default {
     const form = this.el.querySelector("#note-form")
     if (form) this.listen(form, "submit", e => e.preventDefault())
 
-    for (const input of [this.title, this.amount]) {
+    for (const input of [this.title]) {
       if (!input) continue
       this.listen(input, "input", () => {
         if (input === this.title) this.countTitle()
@@ -334,14 +333,13 @@ export default {
     return {
       key: this.key,
       title: this.title ? this.title.value : "",
-      amount: this.amount ? this.amount.value : "",
       content: serialize(this.content),
     }
   },
 
   payloadJSON() {
     const p = this.payload()
-    return JSON.stringify([p.title, p.amount, p.content])
+    return JSON.stringify([p.title, p.content])
   },
 
   isDirty() {
@@ -385,7 +383,7 @@ export default {
     }
 
     const payload = this.payload()
-    const sent = JSON.stringify([payload.title, payload.amount, payload.content])
+    const sent = JSON.stringify([payload.title, payload.content])
     this.setStatus("saving", "Saving…")
 
     this.inFlight = new Promise(resolve => {
@@ -890,6 +888,36 @@ export default {
     this.normalizeLists()
   },
 
+  // The browser's list command can leave the new list inside the paragraph
+  // it came from (<p><ul>…</ul></p>). Lift it out, keeping any text before
+  // and after it as paragraphs of their own, and keep the caret where it was.
+  liftLists() {
+    const blank = (el) => ![...el.childNodes].some((n) =>
+      n.nodeType === Node.TEXT_NODE ? n.data.trim() !== "" : n.nodeType === Node.ELEMENT_NODE && n.tagName !== "BR")
+
+    for (const list of this.content.querySelectorAll("p > ul, p > ol")) {
+      const p = list.parentElement
+      const sel = window.getSelection()
+      const r = sel.rangeCount ? sel.getRangeAt(0) : null
+      const saved = r && list.contains(r.startContainer) && list.contains(r.endContainer)
+        ? [r.startContainer, r.startOffset, r.endContainer, r.endOffset] : null
+
+      const after = document.createElement("p")
+      while (list.nextSibling) after.appendChild(list.nextSibling)
+      p.after(list)
+      if (!blank(after)) list.after(after)
+      if (blank(p)) p.remove()
+
+      if (saved) {
+        const range = document.createRange()
+        range.setStart(saved[0], saved[1])
+        range.setEnd(saved[2], saved[3])
+        sel.removeAllRanges()
+        sel.addRange(range)
+      }
+    }
+  },
+
   makeTaskList(ul) {
     ul.dataset.type = "taskList"
     for (const li of ul.children) {
@@ -903,6 +931,7 @@ export default {
   },
 
   normalizeLists() {
+    this.liftLists()
     for (const list of this.content.querySelectorAll("ul, ol")) {
       const task = list.tagName === "UL" && list.dataset.type === "taskList"
       if (!task) delete list.dataset.type
@@ -1769,17 +1798,22 @@ export default {
   },
 
   // "Press / for commands" on the empty line the caret is in.
+  // The browser copies the class when Enter splits the line or the line
+  // becomes a list item, so every stale copy is cleared, not just the first:
+  // a copy left in a checklist item would draw over its box.
   markHint() {
-    const current = this.content.querySelector(".rt-hint")
     const block = this.closestIn("p")
-    const want = block && block.textContent === "" && !block.querySelector("img") &&
-      !block.closest("li, td, th, blockquote") && !this.content.dataset.empty ? block : null
-    if (current === want) return
-    if (current) {
-      current.classList.remove("rt-hint")
-      if (!current.getAttribute("class")) current.removeAttribute("class")
+    // Only a plain empty paragraph gets the hint: never one that holds a
+    // list, table or picture, so it can never draw over a checkbox.
+    const plain = block && [...block.children].every((c) => c.tagName === "BR")
+    const want = plain && block.parentElement === this.content && block.textContent === "" &&
+      !this.content.dataset.empty ? block : null
+    for (const el of this.content.querySelectorAll(".rt-hint")) {
+      if (el === want) continue
+      el.classList.remove("rt-hint")
+      if (!el.getAttribute("class")) el.removeAttribute("class")
     }
-    if (want) want.classList.add("rt-hint")
+    if (want && !want.classList.contains("rt-hint")) want.classList.add("rt-hint")
   },
 
   countTitle() {

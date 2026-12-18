@@ -9,7 +9,7 @@ defmodule NotepadWeb.NotesLiveTest do
 
   # What the editor hook sends after a pause in typing.
   defp autosave(view, key, params) do
-    params = Map.merge(%{"key" => key, "title" => "", "amount" => ""}, params)
+    params = Map.merge(%{"key" => to_string(key), "title" => ""}, params)
     view |> element("#rt-#{key}") |> render_hook("autosave", params)
   end
 
@@ -37,7 +37,7 @@ defmodule NotepadWeb.NotesLiveTest do
   describe "a User" do
     setup :signed_in_user
 
-    test "sees their own notes and totals, not other people's (FR-07, FR-09)", %{
+    test "sees their own notes, not other people's, and no amounts (FR-07, FR-09)", %{
       conn: conn,
       user: user
     } do
@@ -49,8 +49,10 @@ defmodule NotepadWeb.NotesLiveTest do
 
       assert has_element?(view, "#notes-#{mine.id}", "My note")
       refute has_element?(view, "#notes-#{theirs.id}")
-      assert has_element?(view, "#grand-total", "₹0.30")
-      refute has_element?(view, "#page-total")
+      # Amounts are hidden at the client's request (18 Dec 2026): no box, no totals.
+      refute has_element?(view, "#totals")
+      refute has_element?(view, "#grand-total")
+      refute has_element?(view, ".note-row-amount")
       assert has_element?(view, "#note-count", "2")
     end
 
@@ -74,15 +76,16 @@ defmodule NotepadWeb.NotesLiveTest do
     end
 
     test "pages through many notes", %{conn: conn, user: user} do
-      for i <- 1..51, do: note_fixture(user, title: "n#{i}", amount: "1")
+      for i <- 1..51, do: note_fixture(user, title: "n#{i}")
 
       {:ok, view, _html} = live(conn, ~p"/")
-      assert has_element?(view, "#page-total", "₹50.00")
-      assert has_element?(view, "#grand-total", "₹51.00")
+
+      assert length(row_ids(view)) == 50
 
       view |> element("#next-page") |> render_click()
       assert_patch(view, ~p"/?page=2")
-      assert has_element?(view, "#page-total", "₹1.00")
+
+      assert length(row_ids(view)) == 1
     end
 
     @tag :capture_log
@@ -91,15 +94,13 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#rt-new[data-rt-root]")
       refute has_element?(view, "#save-note")
 
-      autosave(view, "new", %{"title" => "  ", "amount" => "1"})
+      refute has_element?(view, "#note_amount")
+
+      autosave(view, "new", %{"title" => "  "})
       assert_reply(view, %{status: "needs_title"})
       assert Repo.all(Note) == []
 
-      autosave(view, "new", %{"title" => "Milk", "amount" => "1.234"})
-      assert_reply(view, %{status: "invalid", message: "Not saved – Amount: " <> _})
-      assert has_element?(view, "#amount-error")
-      assert Repo.all(Note) == []
-
+      # An amount sent by an old client is ignored, not saved.
       autosave(view, "new", %{
         "title" => "Milk",
         "amount" => "54.50",
@@ -108,7 +109,7 @@ defmodule NotepadWeb.NotesLiveTest do
 
       assert_reply(view, %{status: "saved"})
 
-      assert [%Note{id: id, title: "Milk", body: "2 litres", amount_paise: 5450, owner_id: owner}] =
+      assert [%Note{id: id, title: "Milk", body: "2 litres", amount_paise: nil, owner_id: owner}] =
                Repo.all(Note)
 
       assert owner == user.id
@@ -118,7 +119,16 @@ defmodule NotepadWeb.NotesLiveTest do
       assert_patch(view, ~p"/notes/#{id}")
       assert has_element?(view, "#notes-#{id}[aria-current=true]", "Milk")
       assert has_element?(view, "#rt-new")
-      refute has_element?(view, "#amount-error")
+    end
+
+    test "autosave keeps an amount stored before it was hidden", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Rent", amount: "1200")
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      autosave(view, note.id, %{"title" => "Rent paid"})
+      assert_reply(view, %{status: "saved"})
+
+      assert %Note{title: "Rent paid", amount_paise: 120_000} = Repo.get!(Note, note.id)
     end
 
     test "autosaves edits and deletes their note", %{conn: conn, user: user} do
@@ -126,7 +136,7 @@ defmodule NotepadWeb.NotesLiveTest do
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
       key = to_string(note.id)
 
-      autosave(view, key, %{"title" => "New", "amount" => ""})
+      autosave(view, key, %{"title" => "New"})
       assert_reply(view, %{status: "saved", saved_at: _})
       assert Repo.get!(Note, note.id).title == "New"
       assert has_element?(view, "#notes-#{note.id}", "New")
@@ -484,6 +494,19 @@ defmodule NotepadWeb.NotesLiveTest do
       {:ok, view, _html} = live(sign_in(build_conn(), admin), ~p"/notes/#{a.id}")
       refute has_element?(view, "#pin-note.is-on")
       refute has_element?(view, "#star-note.is-on")
+    end
+
+    test "a note opened by its address keeps its place in the list", %{conn: conn, user: user} do
+      a = note_fixture(user, title: "Alpha")
+      b = note_fixture(user, title: "Beta")
+      c = note_fixture(user, title: "Gamma")
+      newest_first = ["notes-#{c.id}", "notes-#{b.id}", "notes-#{a.id}"]
+
+      for note <- [c, b, a] do
+        {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+        assert row_ids(view) == newest_first
+        assert has_element?(view, "#notes-#{note.id}[aria-current]")
+      end
     end
 
     test "shows who changed what and restores an earlier version", %{conn: conn, user: user} do

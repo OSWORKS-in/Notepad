@@ -9,6 +9,9 @@ defmodule NotepadWeb.AdminLiveTest do
 
   setup :signed_in_admin
 
+  # A 1x1 PNG, for the profile photo.
+  @png "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
   describe "users (FR-05)" do
     test "adds a user", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/admin/users")
@@ -165,6 +168,28 @@ defmodule NotepadWeb.AdminLiveTest do
       {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
       assert has_element?(view, "#entries", "₹100.00")
       assert has_element?(view, "#entries", "₹150.00")
+    end
+
+    test "shows profile and photo changes in plain words", %{conn: conn} do
+      user = user_fixture()
+
+      {:ok, user} =
+        Accounts.update_profile(user, %{"first_name" => "Asha", "display_as" => "full"})
+
+      {:ok, _} = Accounts.put_photo(user, Base.decode64!(@png))
+      {:ok, _} = Accounts.delete_photo(user)
+
+      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=profile_update")
+      assert has_element?(view, "#entries .log-changes dt", "first name")
+      assert has_element?(view, "#entries .log-changes dd", "Asha")
+      assert has_element?(view, "#entries .log-changes dt", "show name as")
+      assert has_element?(view, "#entries .log-changes dd", "first and last name")
+      refute render(view) =~ "%{"
+
+      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=photo_change")
+      assert has_element?(view, "#entries", "Added a new photo (1 KB)")
+      assert has_element?(view, "#entries", "Removed the photo")
+      refute render(view) =~ "%{"
     end
   end
 

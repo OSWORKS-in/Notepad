@@ -245,4 +245,110 @@ defmodule Notepad.AccountsTest do
       assert {:ok, _} = Accounts.authenticate("ravi", new)
     end
   end
+
+  describe "profile" do
+    setup do
+      %{user: user_fixture(%{"username" => unique_username("asha")})}
+    end
+
+    test "names, contact and bio are optional, trimmed, and checked", %{user: user} do
+      ok =
+        User.profile_changeset(user, %{"first_name" => "  Asha ", "email" => " ", "bio" => "hi  "})
+
+      assert ok.valid?
+      assert Ecto.Changeset.get_change(ok, :first_name) == "Asha"
+      assert Ecto.Changeset.get_field(ok, :email) == nil
+      assert Ecto.Changeset.get_change(ok, :bio) == "hi"
+
+      bad =
+        User.profile_changeset(user, %{
+          "email" => "asha@",
+          "phone" => "phone me",
+          "bio" => String.duplicate("a", 501),
+          "first_name" => String.duplicate("a", 61),
+          "display_as" => "nickname"
+        })
+
+      errors = errors_on(bad)
+      assert errors.email != []
+      assert errors.phone != []
+      assert errors.bio != []
+      assert errors.first_name != []
+      assert errors.display_as != []
+
+      assert %{first_name: [_]} =
+               errors_on(User.profile_changeset(user, %{"display_as" => "first"}))
+    end
+
+    test "display_name follows the choice", %{user: user} do
+      assert Accounts.display_name(user) == user.username
+
+      {:ok, user} =
+        Accounts.update_profile(user, %{
+          first_name: "Asha",
+          last_name: "Raman",
+          display_as: "first"
+        })
+
+      assert Accounts.display_name(user) == "Asha"
+      assert Accounts.display_name(%{user | display_as: "full"}) == "Asha Raman"
+    end
+
+    test "update_profile logs the old and new values, and nothing when unchanged",
+         %{user: user} do
+      {:ok, user} = Accounts.update_profile(user, %{"phone" => "+91 98765 43210"})
+
+      assert %{details: %{"phone" => %{"old" => nil, "new" => "+91 98765 43210"}}} =
+               Repo.get_by!(Entry, user_id: user.id, action: "profile_update")
+
+      assert {:ok, _} = Accounts.update_profile(user, %{"phone" => "+91 98765 43210"})
+
+      assert Repo.aggregate(
+               from(e in Entry, where: e.user_id == ^user.id and e.action == "profile_update"),
+               :count
+             ) == 1
+
+      assert {:error, %Ecto.Changeset{}} = Accounts.update_profile(user, %{"email" => "x"})
+    end
+
+    test "a photo must be a PNG, JPEG or WebP of at most 2 MB", %{user: user} do
+      gif = "GIF89a" <> :binary.copy(<<0>>, 20)
+      big = png() <> :binary.copy(<<0>>, Accounts.photo_max_bytes())
+
+      assert {:error, "The file is empty."} = Accounts.put_photo(user, "")
+      assert {:error, "Only PNG" <> _} = Accounts.put_photo(user, gif)
+      assert {:error, "Only PNG" <> _} = Accounts.put_photo(user, "hello")
+      assert {:error, "The photo is larger than 2 MB" <> _} = Accounts.put_photo(user, big)
+      assert Repo.get(User, user.id).photo_updated_at == nil
+    end
+
+    test "a photo is stored, replaced, read and removed", %{user: user} do
+      other = user_fixture()
+
+      assert {:ok, %{photo_updated_at: %DateTime{}} = user} = Accounts.put_photo(user, png())
+      assert {:ok, _} = Accounts.put_photo(user, png())
+      assert Repo.aggregate(Notepad.Accounts.Photo, :count) == 1
+
+      assert {:ok, %{content_type: "image/png"}} = Accounts.get_photo(other, user.id)
+      assert {:error, :not_found} = Accounts.get_photo(other, other.id)
+      assert {:error, :not_found} = Accounts.get_photo(other, "nope")
+
+      assert {:ok, %{photo_updated_at: nil}} = Accounts.delete_photo(user)
+      assert {:error, :not_found} = Accounts.get_photo(other, user.id)
+
+      assert ["added", "added", "removed"] =
+               from(e in Entry,
+                 where: e.user_id == ^user.id and e.action == "photo_change",
+                 order_by: e.id,
+                 select: e.details["photo"]
+               )
+               |> Repo.all()
+    end
+  end
+
+  defp png do
+    Base.decode64!(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )
+  end
 end

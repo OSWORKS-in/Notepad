@@ -11,7 +11,76 @@ defmodule Notepad.Accounts.User do
     field :hashed_password, :string, redact: true
     field :role, Ecto.Enum, values: [:admin, :user], default: :user
     field :active, :boolean, default: true
+
+    # The profile, all optional; the user fills it in on the Account page.
+    field :first_name, :string
+    field :last_name, :string
+    field :display_as, :string, default: "username"
+    field :email, :string
+    field :phone, :string
+    field :bio, :string
+    # Set while the user has a photo (`Notepad.Accounts.Photo`); it also busts
+    # the browser's cache of the old one.
+    field :photo_updated_at, :utc_datetime_usec
+
     timestamps(type: :utc_datetime_usec)
+  end
+
+  @profile_fields ~w(first_name last_name display_as email phone bio)a
+  @display_choices ~w(username first full)
+
+  @doc "How a user's name can be shown: `username`, `first` or `full`."
+  def display_choices, do: @display_choices
+
+  @doc "The profile fields a user may change themselves."
+  def profile_fields, do: @profile_fields
+
+  @doc """
+  Changeset for the user's own profile. Every field is optional; values are
+  trimmed and a blank one is cleared.
+  """
+  @spec profile_changeset(t(), map()) :: Ecto.Changeset.t()
+  def profile_changeset(user, attrs) do
+    user
+    |> cast(attrs, @profile_fields, empty_values: [])
+    |> trim_fields(@profile_fields -- [:display_as, :bio])
+    |> update_change(:bio, &blank_to_nil(&1 && String.trim_trailing(&1)))
+    |> update_change(:display_as, &(blank_to_nil(&1) || "username"))
+    |> validate_inclusion(:display_as, @display_choices, message: "choose one of the options")
+    |> validate_length(:first_name, max: 60)
+    |> validate_length(:last_name, max: 60)
+    |> validate_length(:bio, max: 500)
+    |> validate_length(:email, max: 254)
+    |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+      message: "enter an address like name@example.com"
+    )
+    |> validate_format(:phone, ~r/^\+?[0-9(][0-9 ()-]{4,19}$/,
+      message: "use digits, spaces, + - ( ), like +91 98765 43210"
+    )
+    |> validate_length(:phone, max: 20)
+    |> validate_name_shown()
+  end
+
+  defp trim_fields(changeset, fields) do
+    Enum.reduce(fields, changeset, fn field, cs ->
+      update_change(cs, field, &blank_to_nil(&1 && String.trim(&1)))
+    end)
+  end
+
+  defp blank_to_nil(nil), do: nil
+  defp blank_to_nil(value), do: if(String.trim(value) == "", do: nil, else: value)
+
+  # "First name" needs a first name, so the shown name is never empty.
+  defp validate_name_shown(changeset) do
+    case get_field(changeset, :display_as) do
+      choice when choice in ["first", "full"] ->
+        if get_field(changeset, :first_name),
+          do: changeset,
+          else: add_error(changeset, :first_name, "is needed to show your name this way")
+
+      _ ->
+        changeset
+    end
   end
 
   @username_format ~r/^[a-z0-9][a-z0-9._-]{2,31}$/

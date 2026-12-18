@@ -66,9 +66,8 @@
   --color-tag-red-bg: light-dark(#fde3e5, color-mix(in oklab, #e0434f 18%, #17171b));
   --color-tag-red: light-dark(#a8202f, #ff9aa3);
 
-  /* Type: Inter, bundled (priv/static/fonts), never fetched. */
-  --font-sans: "Inter", "InterVariable", system-ui, "Noto Sans", "DejaVu Sans", sans-serif,
-    "Noto Color Emoji";
+  /* Type: Noto Sans, bundled (priv/static/fonts), never fetched. */
+  --font-sans: "Noto Sans", system-ui, "DejaVu Sans", sans-serif, "Noto Color Emoji";
   --font-mono: "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
 
   /* Model 2 runs 80–220ms; reduced motion cuts it to 1ms (osworks-ui.css). */

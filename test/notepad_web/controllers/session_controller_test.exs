@@ -120,7 +120,7 @@ defmodule NotepadWeb.SessionControllerTest do
       assert LazyHTML.query(doc, "#app-version") |> Enum.count() == 1
       assert LazyHTML.query(doc, "#login-agree") |> Enum.count() == 1
       assert LazyHTML.query(doc, "#theme-switch") |> Enum.count() == 0
-      refute LazyHTML.text(doc) =~ "by OS Works"
+      refute LazyHTML.text(doc) =~ "by OSWORKS"
     end
 
     test "Remember me keeps only the username for next time", %{conn: conn} do

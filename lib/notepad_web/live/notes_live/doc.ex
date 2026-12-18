@@ -14,7 +14,7 @@ defmodule NotepadWeb.NotesLive.Doc do
   alias Notepad.Notes.Content
 
   @fonts %{
-    "sans" => "Inter, ui-sans-serif, system-ui, sans-serif",
+    "sans" => "'Noto Sans', ui-sans-serif, system-ui, sans-serif",
     "serif" => "Georgia, Cambria, serif",
     "mono" => "ui-monospace, monospace"
   }
