@@ -12,9 +12,7 @@
 
   .input-wrap > .input-lead {
     position: absolute;
-    left: 11px;
-    width: 16px;
-    height: 16px;
+    left: 10px;
     color: var(--color-ink-4);
     pointer-events: none;
     transition: color var(--ta-dur-fast) ease;
@@ -25,11 +23,11 @@
   }
 
   .input-wrap-icon > .input {
-    padding-left: 34px;
+    padding-left: 30px;
   }
 
   .input-wrap-reveal > .input {
-    padding-right: 38px;
+    padding-right: 32px;
   }
 
   /* Hide WebKit's and Edge's own reveal and caps-lock buttons so only ours shows. */
@@ -44,8 +42,8 @@
     right: 4px;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 5px;
     color: var(--color-ink-3);
     cursor: pointer;
@@ -62,11 +60,6 @@
   .reveal-btn:focus-visible {
     outline: none;
     box-shadow: var(--ta-ring);
-  }
-
-  .reveal-btn > [class*="hero-"] {
-    width: 16px;
-    height: 16px;
   }
 
   .reveal-btn[aria-pressed="true"] {
@@ -102,10 +95,9 @@
     color: var(--color-ink);
   }
 
-  .auth-brand-name {
+  .auth-brand-name > .brand-name-app {
     font-size: 16px;
     font-weight: 650;
-    letter-spacing: -0.01em;
   }
 
   .auth-main {
@@ -154,9 +146,9 @@
   }
 
   .auth-form .reveal-btn {
-    right: 4px;
-    width: 28px;
-    height: 28px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
   }
 
@@ -171,51 +163,6 @@
 
   .auth-row .check > input {
     accent-color: var(--color-brand);
-  }
-
-  .forgot {
-    position: relative;
-  }
-
-  .forgot > summary {
-    list-style: none;
-    color: var(--color-brand);
-    font-weight: 500;
-    cursor: pointer;
-    border-radius: 4px;
-  }
-
-  .forgot > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .forgot > summary:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  .forgot > summary:focus-visible {
-    outline: none;
-    box-shadow: var(--ta-ring);
-  }
-
-  .forgot-pop {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 8px);
-    z-index: 20;
-    display: flex;
-    gap: 10px;
-    width: 280px;
-    padding: 12px 14px;
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-surface);
-    box-shadow: var(--ta-shadow-pop);
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--color-ink-2);
-    animation: pop-in var(--ta-dur) var(--ease-out);
   }
 
   .auth-submit {
@@ -431,23 +378,39 @@
     color: var(--color-ink);
   }
 
-  .doc-foot {
-    margin-top: 56px;
-    padding-top: 20px;
+  /* Footer across the bottom of the page: the copyright on the left, the other
+     page and the way back on the right. */
+  .doc-footer {
     border-top: 1px solid var(--color-line-soft);
-    font-size: 13.5px;
-    line-height: 1.7;
+  }
+
+  .doc-footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 18px 20px 22px;
+    font-size: 13px;
     color: var(--color-ink-3);
   }
 
-  .doc-foot a {
-    color: var(--color-brand);
+  .doc-footer-links {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .doc-footer-links a {
+    color: var(--color-ink-2);
     font-weight: 500;
     transition: color 150ms ease;
   }
 
-  .doc-foot a:hover {
-    color: var(--color-brand-hover);
+  .doc-footer-links a:hover {
+    color: var(--color-brand);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -471,7 +434,8 @@
   }
 
   @media print {
-    .doc-top {
+    .doc-top,
+    .doc-footer {
       display: none;
     }
 
@@ -491,8 +455,7 @@
       color: #000;
     }
 
-    .doc-updated,
-    .doc-foot {
+    .doc-updated {
       color: #444;
     }
 
@@ -527,12 +490,12 @@
 
   /* One card: who you are, then tabs. Only one section shows at a time, so
      the page fits the window without scrolling. */
+  /* The page uses the whole width of the window; the Sign-ins, Appearance and
+     About tabs keep a reading width of their own (.acct-section). */
   .acct {
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 1040px;
-    margin-inline: auto;
     border: 1px solid var(--color-line);
     border-radius: var(--ta-radius-lg);
     background: var(--color-surface);
@@ -688,19 +651,37 @@
     gap: 0 14px;
   }
 
-  /* Profile tab: photo and password on the left, the profile form on the
-     right; one column on narrow windows. */
+  /* Profile tab. Wide windows: Photo | Profile information | Change password.
+     Medium: photo and password stacked on the left, the form on the right.
+     Narrow: one column. */
   .profile-grid {
     display: grid;
-    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) minmax(0, 360px);
+    grid-template-areas: "photo info password";
     gap: 20px;
     align-items: start;
     animation: fade-in var(--ta-dur) ease;
   }
 
-  .profile-side {
-    display: grid;
-    gap: 20px;
+  #photo-card {
+    grid-area: photo;
+  }
+
+  #profile-info {
+    grid-area: info;
+  }
+
+  #password-panel {
+    grid-area: password;
+  }
+
+  @media (max-width: 1399.98px) {
+    .profile-grid {
+      grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+      grid-template-areas:
+        "photo info"
+        "password info";
+    }
   }
 
   .profile-card {
@@ -823,15 +804,6 @@
     grid-column: 1 / -1;
   }
 
-  .profile-note {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: -4px;
-    font-size: 12px;
-    color: var(--color-ink-3);
-  }
-
   .profile-count {
     margin-top: -6px;
     text-align: right;
@@ -847,6 +819,10 @@
   @media (max-width: 899.98px) {
     .profile-grid {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "photo"
+        "info"
+        "password";
     }
   }
 
@@ -1016,15 +992,13 @@
   .acct-signin-icon {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: var(--color-tag-green-bg);
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
     color: var(--color-tag-green);
   }
 
   .acct-signin-failed {
-    background: var(--color-tag-red-bg);
     color: var(--color-tag-red);
   }
 
@@ -1121,8 +1095,15 @@
 }
 
 /* Icon switches. The hero-* icon classes live in the utilities layer and set
-   display, so the rules that hide or show one of two icons must be there too. */
+   display and size, so the rules that hide, show or size them must be there too. */
 @layer utilities {
+  .input-wrap > .input-lead,
+  .input-group > .input-icon,
+  .reveal-btn > [class*="hero-"] {
+    width: 14px;
+    height: 14px;
+  }
+
   .reveal-btn .reveal-hide,
   .reveal-btn[aria-pressed="true"] .reveal-show {
     display: none;

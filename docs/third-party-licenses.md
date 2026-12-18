@@ -325,8 +325,15 @@ plainly permissive licence and are discussed in the README.
 
 ## Bundled assets
 
-1 item.
+8 items.
 
 | Asset | Version | Licence | |
 |---|---|---|---|
 | Noto Sans (priv/static/fonts) | 2.004 | OFL-1.1 (licence text in priv/static/fonts/NotoSans-OFL.txt) |  |
+| Noto Serif (priv/static/fonts) | 20201225 (Debian) | OFL-1.1 (licence text in priv/static/fonts/NotoSerif-OFL.txt) |  |
+| Noto Sans Mono (priv/static/fonts) | 20201225 (Debian) | OFL-1.1 (licence text in priv/static/fonts/NotoSansMono-OFL.txt) |  |
+| Lato (priv/static/fonts) | 2.0 | OFL-1.1 (licence text in priv/static/fonts/Lato-OFL.txt) |  |
+| Quicksand (priv/static/fonts) | 0.2016 | OFL-1.1 (licence text in priv/static/fonts/Quicksand-OFL.txt) |  |
+| Carlito (priv/static/fonts) | 20220224 | OFL-1.1 (licence text in priv/static/fonts/Carlito-OFL.txt) |  |
+| Caladea (priv/static/fonts) | 20200211 | OFL-1.1 (licence text in priv/static/fonts/Caladea-OFL.txt) |  |
+| Liberation Serif (priv/static/fonts) | 2.1.5 | OFL-1.1 (licence text in priv/static/fonts/LiberationSerif-OFL.txt) |  |

@@ -13,14 +13,27 @@ defmodule NotepadWeb.NotesLive.Doc do
 
   alias Notepad.Notes.Content
 
-  @fonts %{
-    "sans" => "'Noto Sans', ui-sans-serif, system-ui, sans-serif",
-    "serif" => "Georgia, Cambria, serif",
-    "mono" => "ui-monospace, monospace"
-  }
+  # Each font choice: its key (stored in notes), its name in the menu, and
+  # its CSS font list. The files are bundled in priv/static/fonts, so a note
+  # looks the same on every computer. The editor's script has the same lists.
+  @font_options [
+    {"sans", "Noto Sans", "'Noto Sans', ui-sans-serif, system-ui, sans-serif"},
+    {"serif", "Noto Serif", "'Noto Serif', Georgia, serif"},
+    {"mono", "Noto Sans Mono", "'Noto Sans Mono', ui-monospace, monospace"},
+    {"lato", "Lato", "Lato, 'Noto Sans', sans-serif"},
+    {"quicksand", "Quicksand", "Quicksand, 'Noto Sans', sans-serif"},
+    {"carlito", "Carlito", "Carlito, Calibri, 'Noto Sans', sans-serif"},
+    {"caladea", "Caladea", "Caladea, Cambria, 'Noto Serif', serif"},
+    {"times", "Liberation Serif", "'Liberation Serif', 'Times New Roman', Times, serif"}
+  ]
+
+  @fonts Map.new(@font_options, fn {key, _label, css} -> {key, css} end)
 
   @doc "The CSS font list for each font choice; the editor uses the same lists."
   def fonts, do: @fonts
+
+  @doc "The font choices in menu order, as `{key, label, css}`."
+  def font_options, do: @font_options
 
   @doc """
   The note as HTML, ready to put in a template. Notes written before

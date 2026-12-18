@@ -29,7 +29,7 @@ defmodule Notepad.Notes.Content do
 
   @simple_marks ~w(bold italic underline strike code)
   @aligns ~w(left center right justify)
-  @fonts ~w(sans serif mono)
+  @fonts ~w(sans serif mono lato quicksand carlito caladea times)
   @colour ~r/\A#[0-9a-fA-F]{6}\z/
   @image_src ~r{\A/notes/(\d+)/assets/(\d+)\z}
   @hard_break %{"type" => "hardBreak"}

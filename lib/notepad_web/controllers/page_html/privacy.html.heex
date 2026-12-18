@@ -1,89 +1,83 @@
 <Layouts.doc
   flash={@flash}
   title={@title}
+  effective={@effective}
   updated={@updated}
   back={@back}
   back_label={@back_label}
 >
   <p>
-    Notepad runs only on this computer. This page lists what it stores, who can see it, and how
-    long it is kept.
-  </p>
-  <p>
-    <strong>Nothing leaves this computer.</strong>
-    Notepad does not use the internet, does not send data to OSWORKS or anyone else, and has no
-    tracking or analytics.
+    This policy explains what Notepad stores about you, why, who can see it, and how long it is
+    kept. Notepad is made by OSWORKS and runs only on this computer.
   </p>
 
-  <:section id="privacy-what" title="What Notepad stores">
+  <:section id="privacy-overview" title="Overview">
+    <p>
+      <strong>Nothing leaves this computer.</strong>
+      Notepad does not use the internet. It does not send your notes, your profile or anything
+      else to OSWORKS or to anyone, and it has no tracking, advertising or analytics. Your
+      organisation, through its Admin, is responsible for the data kept in Notepad.
+    </p>
+  </:section>
+
+  <:section id="privacy-what" title="Information Notepad stores">
     <ul>
       <li>
-        <strong>Your account</strong> — username, role, whether it is switched on, and when it was
-        created.
+        <strong>Your account</strong>
+        — your username, your role (Admin or User), whether the account is switched on, and when
+        it was created.
       </li>
       <li>
         <strong>Your profile</strong>
-        — if you fill them in: your first and last name, how your name
-        is shown, your photo, your email and phone or WhatsApp number, and the short "about you"
-        text.
+        — only what you choose to fill in: your first and last name, how your name is shown, your
+        photo, and a short "about you" text. Notepad does not ask for an email address or a phone
+        number.
       </li>
       <li>
-        <strong>Your password</strong> — only as a one-way hash (bcrypt). Nobody, not even the
-        Admin, can read it.
+        <strong>Your password</strong>
+        — only as a one-way hash (bcrypt). Nobody, not even the Admin, can read it.
       </li>
       <li>
-        <strong>Your notes</strong> — title, text, formatting, the images you add, and earlier
-        versions with who made each change and when.
+        <strong>Your notes</strong>
+        — the title, text, formatting and pictures, and earlier versions with who made each change
+        and when.
       </li>
       <li>
         <strong>Pins and stars</strong> — which notes you pinned or starred. Only you see them.
       </li>
       <li>
-        <strong>Activity</strong>
-        — sign-ins (including failed ones), sign-outs, account and
-        profile changes, backups and restores, and <strong>every saved change to a note, with its
-        old and new values</strong>, each with the time and the username. When a note is deleted,
-        the log keeps a copy of its last values.
+        <strong>The activity log</strong>
+        — sign-ins (including failed ones) and sign-outs; account and profile changes; backups and
+        restores; and <strong>every saved change to a note, with its old and new values</strong>,
+        each with the time and the person.
       </li>
       <li>
-        <strong>An error log</strong> — when something goes wrong, for example a note that could
-        not be saved, Notepad writes a short technical line to a file on this computer. It names
-        the note by number and the reason, but <strong>never contains the text of a note</strong>.
+        <strong>An error log</strong>
+        — when something goes wrong, such as a note that could not be saved, a short technical line
+        naming the note by number and the reason. It <strong>never contains the text of a note</strong>.
       </li>
     </ul>
   </:section>
 
-  <:section id="privacy-cookies" title="Cookies">
-    <p>Notepad's cookies stay on this computer and are only read by Notepad:</p>
+  <:section id="privacy-use" title="How it is used">
+    <p>Notepad uses this information only to:</p>
     <ul>
-      <li><strong>Sign-in</strong> — keeps you signed in; it ends when you sign out.</li>
-      <li><strong>Theme</strong> — your light or dark choice.</li>
-      <li>
-        <strong>Side panel</strong> — whether you opened the note side panel. It is cleared every
-        time you sign in or out, so the panel always starts closed.
-      </li>
-      <li>
-        <strong>Remember me</strong> — if you tick it, your username (never your password) for up
-        to a year.
-      </li>
+      <li>sign you in and keep your notes apart from other people's;</li>
+      <li>show your notes, their history, and your name and photo next to your work;</li>
+      <li>keep a complete record of changes for your organisation;</li>
+      <li>make backups, and help find the cause when something goes wrong.</li>
     </ul>
-    <p>The order of the note list is kept only in the page address, not in a cookie.</p>
-  </:section>
-
-  <:section id="privacy-where" title="Where it is kept">
     <p>
-      Notes, accounts, profiles and photos, images and the activity log are kept in Notepad's
-      database on this computer. The error log is a file in your user folder
-      (<code>~/.local/state/notepad-poc</code>). Only the Notepad program and the computer's
-      administrator can open the database directly.
+      It is not used for advertising, profiling or training any model, and it is not sold.
     </p>
   </:section>
 
-  <:section id="privacy-who" title="Who can see what">
+  <:section id="privacy-visible" title="Who can see what">
     <ul>
-      <li>You can see your own notes, your own account and profile, and your recent sign-ins.</li>
+      <li>You can see your own notes, your account and profile, and your recent sign-ins.</li>
       <li>
-        Other users cannot see your notes. They can see your name and photo next to your work.
+        Other users cannot see your notes. They can see your name and photo where your work is
+        shown.
       </li>
       <li>
         The Admin can see every note, every account and profile, and the whole activity log,
@@ -92,11 +86,18 @@
     </ul>
   </:section>
 
-  <:section id="privacy-backups" title="Backups">
+  <:section id="privacy-security" title="Storage and security">
     <p>
-      Backups contain everything listed above except your password in readable form. A backup
-      copied to a USB drive leaves this computer with the person who copies it, so keep such drives
-      safe.
+      Notes, accounts, profiles, photos, pictures and the activity log are kept in Notepad's
+      database on this computer, which only the Notepad program and the computer's administrator
+      can open directly. The error log is a file in your user folder
+      (<code>~/.local/state/notepad-poc</code>).
+    </p>
+    <p>
+      Passwords are stored as bcrypt hashes, accounts are locked for 5 minutes after 5 failed
+      sign-ins, you are signed out after 15 minutes without activity, and every action is checked
+      against your role, not only hidden on screen. Keeping the computer itself safe is up to your
+      organisation.
     </p>
   </:section>
 
@@ -104,7 +105,7 @@
     <ul>
       <li>
         Notes are kept until they are deleted. Deleting a note also deletes its versions and
-        images; the activity log keeps its last values.
+        pictures; the activity log keeps a copy of its last values.
       </li>
       <li>Your profile is kept until you clear it or the account is removed.</li>
       <li>The activity log is kept for as long as Notepad is installed, so it stays complete.</li>
@@ -116,12 +117,77 @@
     </ul>
   </:section>
 
-  <:section id="privacy-choices" title="Your choices">
+  <:section id="privacy-sharing" title="Sharing">
     <p>
-      You can change or clear your profile and photo at any time under Account. Ask your Admin if
-      you want to know what is stored about you, or want a note or an account removed. Entries in
-      the activity log cannot be removed from inside the app. Uninstalling Notepad keeps the
-      database; the Admin can remove it as described in the install guide.
+      Notepad does not share your information with OSWORKS or with anyone outside your
+      organisation. Inside it, information is shown only as described under "Who can see what".
+    </p>
+    <p>
+      Backups and CSV exports contain the data they were made from. A copy saved on a USB drive
+      leaves this computer with whoever carries it, so keep such copies safe.
+    </p>
+  </:section>
+
+  <:section id="privacy-rights" title="Your rights and choices">
+    <ul>
+      <li>You can change or clear your profile and photo at any time on the Profile page.</li>
+      <li>
+        Ask your Admin if you want to know what is stored about you, or want a note or your account
+        removed.
+      </li>
+      <li>
+        Entries in the activity log cannot be changed or removed from inside Notepad, so that the
+        record stays complete.
+      </li>
+      <li>
+        You can also write to OSWORKS at <a href="mailto:office@osworks.in">office@osworks.in</a>. We reply within 30 days.
+      </li>
+    </ul>
+  </:section>
+
+  <:section id="privacy-cookies" title="Cookies">
+    <p>Notepad's cookies stay on this computer and are read only by Notepad:</p>
+    <ul>
+      <li><strong>Sign-in</strong> — keeps you signed in; it ends when you sign out.</li>
+      <li><strong>Theme</strong> — your light or dark choice.</li>
+      <li>
+        <strong>Side panel</strong>
+        — whether you opened the note side panel. It is cleared when you sign in or out.
+      </li>
+      <li>
+        <strong>Remember me</strong>
+        — if you tick it, your username (never your password) for up to a year.
+      </li>
+    </ul>
+    <p>There are no advertising or tracking cookies.</p>
+  </:section>
+
+  <:section id="privacy-transfers" title="Transfers to other countries">
+    <p>
+      None. Your information stays on this computer and is not sent to any other country or
+      service.
+    </p>
+  </:section>
+
+  <:section id="privacy-children" title="Children">
+    <p>
+      Notepad is meant for use at work by people aged 18 or over. It is not meant for children, and
+      accounts should not be created for them.
+    </p>
+  </:section>
+
+  <:section id="privacy-changes" title="Changes to this policy">
+    <p>
+      If this policy changes, the new version is shown here with a new date. Using Notepad after a
+      change means you accept the new version.
+    </p>
+  </:section>
+
+  <:section id="privacy-contact" title="Contact and grievances">
+    <p>
+      For questions about your account or your notes, ask your Admin first. For questions or
+      complaints about this policy or how your information is handled, write to the Grievance
+      Officer, OSWORKS, at <a href="mailto:office@osworks.in">office@osworks.in</a>.
     </p>
   </:section>
 </Layouts.doc>

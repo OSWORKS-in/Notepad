@@ -251,27 +251,27 @@ defmodule Notepad.AccountsTest do
       %{user: user_fixture(%{"username" => unique_username("asha")})}
     end
 
-    test "names, contact and bio are optional, trimmed, and checked", %{user: user} do
+    test "names and bio are optional, trimmed, and checked", %{user: user} do
       ok =
-        User.profile_changeset(user, %{"first_name" => "  Asha ", "email" => " ", "bio" => "hi  "})
+        User.profile_changeset(user, %{
+          "first_name" => "  Asha ",
+          "last_name" => " ",
+          "bio" => "hi  "
+        })
 
       assert ok.valid?
       assert Ecto.Changeset.get_change(ok, :first_name) == "Asha"
-      assert Ecto.Changeset.get_field(ok, :email) == nil
+      assert Ecto.Changeset.get_field(ok, :last_name) == nil
       assert Ecto.Changeset.get_change(ok, :bio) == "hi"
 
       bad =
         User.profile_changeset(user, %{
-          "email" => "asha@",
-          "phone" => "phone me",
           "bio" => String.duplicate("a", 501),
           "first_name" => String.duplicate("a", 61),
           "display_as" => "nickname"
         })
 
       errors = errors_on(bad)
-      assert errors.email != []
-      assert errors.phone != []
       assert errors.bio != []
       assert errors.first_name != []
       assert errors.display_as != []
@@ -296,19 +296,24 @@ defmodule Notepad.AccountsTest do
 
     test "update_profile logs the old and new values, and nothing when unchanged",
          %{user: user} do
-      {:ok, user} = Accounts.update_profile(user, %{"phone" => "+91 98765 43210"})
+      {:ok, user} = Accounts.update_profile(user, %{"bio" => "Keeps the minutes."})
 
-      assert %{details: %{"phone" => %{"old" => nil, "new" => "+91 98765 43210"}}} =
+      assert %{details: %{"bio" => %{"old" => nil, "new" => "Keeps the minutes."}}} =
                Repo.get_by!(Entry, user_id: user.id, action: "profile_update")
 
-      assert {:ok, _} = Accounts.update_profile(user, %{"phone" => "+91 98765 43210"})
+      assert {:ok, _} = Accounts.update_profile(user, %{"bio" => "Keeps the minutes."})
 
       assert Repo.aggregate(
                from(e in Entry, where: e.user_id == ^user.id and e.action == "profile_update"),
                :count
              ) == 1
 
-      assert {:error, %Ecto.Changeset{}} = Accounts.update_profile(user, %{"email" => "x"})
+      assert {:error, %Ecto.Changeset{}} =
+               Accounts.update_profile(user, %{"bio" => String.duplicate("a", 501)})
+
+      # Fields that are not part of the profile are ignored.
+      assert {:ok, same} = Accounts.update_profile(user, %{"email" => "a@b.c", "role" => "admin"})
+      assert same.role == user.role
     end
 
     test "a photo must be a PNG, JPEG or WebP of at most 2 MB", %{user: user} do

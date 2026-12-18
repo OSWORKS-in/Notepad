@@ -82,7 +82,7 @@ defmodule NotepadWeb.Layouts do
         <div class="sidebar-head">
           <.link navigate={~p"/"} id="brand" class="flex min-w-0 flex-1 items-center gap-2.5">
             <.app_logo id="brand-logo" class="app-logo size-7" />
-            <span class="text-[14px] font-semibold tracking-tight">Notepad</span>
+            <.brand_name />
           </.link>
           <.button
             variant="ghost"
@@ -313,7 +313,7 @@ defmodule NotepadWeb.Layouts do
       <header class="auth-top">
         <span id="auth-brand" class="auth-brand">
           <.app_logo id="auth-logo" class="app-logo size-8" />
-          <span class="auth-brand-name">Notepad</span>
+          <.brand_name class="auth-brand-name" />
         </span>
       </header>
 
@@ -345,7 +345,8 @@ defmodule NotepadWeb.Layouts do
   """
   attr :flash, :map, required: true
   attr :title, :string, required: true
-  attr :updated, :string, required: true
+  attr :effective, :string, required: true, doc: "the date the text applies from"
+  attr :updated, :string, required: true, doc: "the month it was last changed"
   attr :back, :string, required: true, doc: "where the back link goes"
   attr :back_label, :string, required: true
 
@@ -361,6 +362,11 @@ defmodule NotepadWeb.Layouts do
       assigns
       |> assign(:numbered, Enum.with_index(assigns.section, 1))
       |> assign(:other, other_doc(assigns.title))
+      |> assign(:year, NaiveDateTime.local_now().year)
+      |> assign(
+        :footer_back,
+        if(assigns.back == "/login", do: "Sign in", else: "Back to Notepad")
+      )
 
     ~H"""
     <div class="doc-shell">
@@ -370,8 +376,8 @@ defmodule NotepadWeb.Layouts do
             <.icon name="hero-arrow-left-mini" class="size-4" /> {@back_label}
           </.link>
           <span class="doc-brand">
-            <.app_logo id="doc-logo" class="app-logo size-5" />
-            <span>Notepad</span>
+            <.app_logo id="doc-logo" class="app-logo size-6" />
+            <.brand_name />
           </span>
           <button
             type="button"
@@ -387,7 +393,9 @@ defmodule NotepadWeb.Layouts do
 
       <main id="doc" class="doc-article">
         <h1>{@title}</h1>
-        <p class="doc-updated">Last updated {@updated}</p>
+        <p class="doc-updated">
+          Effective {@effective}. <span aria-hidden="true">·</span> Last updated: {@updated}
+        </p>
 
         <div class="doc-prose doc-intro">{render_slot(@inner_block)}</div>
 
@@ -400,14 +408,18 @@ defmodule NotepadWeb.Layouts do
           <h2 id={"#{section.id}-title"}>{n}. {section.title}</h2>
           {render_slot(section)}
         </section>
-
-        <footer class="doc-foot">
-          <p>
-            See also the <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>.
-            Questions about this page go to your Admin. Notepad is made by OSWORKS.
-          </p>
-        </footer>
       </main>
+
+      <footer id="doc-footer" class="doc-footer">
+        <div class="doc-footer-inner">
+          <p>© {@year} Notepad by OSWORKS. All rights reserved.</p>
+          <nav class="doc-footer-links" aria-label="More">
+            <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>
+            <span aria-hidden="true">·</span>
+            <.link href={@back} id="doc-footer-back">{@footer_back}</.link>
+          </nav>
+        </div>
+      </footer>
     </div>
     <.flash_group flash={@flash} />
     """
@@ -426,6 +438,21 @@ defmodule NotepadWeb.Layouts do
   defp hide_sign_out do
     JS.hide(to: "#sign-out-modal")
     |> JS.focus(to: "#sign-out")
+  end
+
+  @doc """
+  The app's name with its maker underneath: "Notepad" over "By OSWORKS".
+  Used wherever the brand is shown (the side bar, sign-in, Terms and Privacy).
+  """
+  attr :class, :any, default: nil
+
+  def brand_name(assigns) do
+    ~H"""
+    <span class={["brand-name", @class]}>
+      <span class="brand-name-app">Notepad</span>
+      <span class="brand-name-by">By OSWORKS</span>
+    </span>
+    """
   end
 
   @doc "The app's version, as shown to users (from mix.exs)."
