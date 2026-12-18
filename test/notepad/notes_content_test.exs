@@ -141,6 +141,21 @@ defmodule Notepad.NotesContentTest do
       end
     end
 
+    test "every font in the menu is kept, including the three older notes use" do
+      keys = Enum.map(NotepadWeb.NotesLive.Doc.font_options(), &elem(&1, 0))
+      assert length(keys) == 8
+      assert Enum.sort(keys) == Enum.sort(Content.fonts())
+
+      for key <- ~w(sans serif mono lato quicksand carlito caladea times) do
+        font = doc([p("x", [%{"type" => "textStyle", "attrs" => %{"fontFamily" => key}}])])
+
+        assert {:ok, %{"content" => [%{"content" => [%{"marks" => [mark]}]}]}} =
+                 Content.clean(font, 1)
+
+        assert mark["attrs"] == %{"fontFamily" => key}
+      end
+    end
+
     test "an image must be one of this note's own" do
       own = doc([%{"type" => "image", "attrs" => %{"src" => "/notes/7/assets/3"}}])
       other = doc([%{"type" => "image", "attrs" => %{"src" => "/notes/8/assets/3"}}])

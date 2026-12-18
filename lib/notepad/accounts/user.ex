@@ -16,8 +16,6 @@ defmodule Notepad.Accounts.User do
     field :first_name, :string
     field :last_name, :string
     field :display_as, :string, default: "username"
-    field :email, :string
-    field :phone, :string
     field :bio, :string
     # Set while the user has a photo (`Notepad.Accounts.Photo`); it also busts
     # the browser's cache of the old one.
@@ -26,7 +24,7 @@ defmodule Notepad.Accounts.User do
     timestamps(type: :utc_datetime_usec)
   end
 
-  @profile_fields ~w(first_name last_name display_as email phone bio)a
+  @profile_fields ~w(first_name last_name display_as bio)a
   @display_choices ~w(username first full)
 
   @doc "How a user's name can be shown: `username`, `first` or `full`."
@@ -50,14 +48,6 @@ defmodule Notepad.Accounts.User do
     |> validate_length(:first_name, max: 60)
     |> validate_length(:last_name, max: 60)
     |> validate_length(:bio, max: 500)
-    |> validate_length(:email, max: 254)
-    |> validate_format(:email, ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-      message: "enter an address like name@example.com"
-    )
-    |> validate_format(:phone, ~r/^\+?[0-9(][0-9 ()-]{4,19}$/,
-      message: "use digits, spaces, + - ( ), like +91 98765 43210"
-    )
-    |> validate_length(:phone, max: 20)
     |> validate_name_shown()
   end
 

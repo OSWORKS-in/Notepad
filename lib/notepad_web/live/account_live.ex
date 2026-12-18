@@ -91,145 +91,72 @@ defmodule NotepadWeb.AccountLive do
           <%= case @tab do %>
             <% "profile" -> %>
               <div id="profile-panel" class="profile-grid">
-                <div class="profile-side">
-                  <section id="photo-card" class="profile-card" aria-labelledby="photo-title">
-                    <header class="acct-section-head">
-                      <h3 id="photo-title">Photo</h3>
-                      <p>PNG, JPEG or WebP, up to 2 MB.</p>
-                    </header>
+                <section id="photo-card" class="profile-card" aria-labelledby="photo-title">
+                  <header class="acct-section-head">
+                    <h3 id="photo-title">Photo</h3>
+                    <p>PNG, JPEG or WebP, up to 2 MB.</p>
+                  </header>
 
-                    <div class="profile-photo">
-                      <img
-                        :if={photo_path(@current_user)}
-                        id="profile-photo-img"
-                        src={photo_path(@current_user)}
-                        alt="Your photo"
-                        class="profile-photo-img"
-                      />
-                      <span
-                        :if={!photo_path(@current_user)}
-                        id="profile-photo-initial"
-                        class={[
-                          "profile-photo-initial",
-                          "avatar-c#{:erlang.phash2(@current_user.username, 8)}"
-                        ]}
-                        aria-hidden="true"
-                      >
-                        {String.first(display_name(@current_user))}
-                      </span>
-                      <button
-                        :if={photo_path(@current_user)}
-                        type="button"
-                        id="photo-remove"
-                        class="profile-photo-remove"
-                        phx-click="ask_remove_photo"
-                        aria-label="Remove photo"
-                        title="Remove photo"
-                      >
-                        <.icon name="hero-x-mark-mini" class="size-4" />
-                      </button>
-                      <div
-                        :for={entry <- @uploads.photo.entries}
-                        class="profile-photo-progress"
-                        aria-live="polite"
-                      >
-                        <span style={"width: #{entry.progress}%"}></span>
-                      </div>
-                    </div>
-
-                    <form
-                      id="photo-form"
-                      class="mt-3"
-                      phx-change="photo_change"
-                      phx-submit="photo_change"
+                  <div class="profile-photo">
+                    <img
+                      :if={photo_path(@current_user)}
+                      id="profile-photo-img"
+                      src={photo_path(@current_user)}
+                      alt="Your photo"
+                      class="profile-photo-img"
+                    />
+                    <span
+                      :if={!photo_path(@current_user)}
+                      id="profile-photo-initial"
+                      class={[
+                        "profile-photo-initial",
+                        "avatar-c#{:erlang.phash2(@current_user.username, 8)}"
+                      ]}
+                      aria-hidden="true"
                     >
-                      <label
-                        for={@uploads.photo.ref}
-                        id="photo-upload"
-                        class="btn btn-sm profile-upload"
-                        phx-drop-target={@uploads.photo.ref}
-                      >
-                        <.icon name="hero-arrow-up-tray-mini" class="size-4" />
-                        {if photo_path(@current_user), do: "Change photo", else: "Upload photo"}
-                      </label>
-                      <.live_file_input upload={@uploads.photo} class="sr-only" />
-                    </form>
-                    <p :if={@photo_error} id="photo-error" class="field-error mt-2">
-                      <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@photo_error}
-                    </p>
-                  </section>
+                      {String.first(display_name(@current_user))}
+                    </span>
+                    <button
+                      :if={photo_path(@current_user)}
+                      type="button"
+                      id="photo-remove"
+                      class="profile-photo-remove"
+                      phx-click="ask_remove_photo"
+                      aria-label="Remove photo"
+                      title="Remove photo"
+                    >
+                      <.icon name="hero-x-mark-mini" class="size-4" />
+                    </button>
+                    <div
+                      :for={entry <- @uploads.photo.entries}
+                      class="profile-photo-progress"
+                      aria-live="polite"
+                    >
+                      <span style={"width: #{entry.progress}%"}></span>
+                    </div>
+                  </div>
 
-                  <section id="password-panel" class="profile-card" aria-labelledby="password-title">
-                    <header class="acct-section-head">
-                      <h3 id="password-title">Change password</h3>
-                      <p>You stay signed in after the change.</p>
-                    </header>
-                    <.form for={@form} id="password-form" phx-change="validate" phx-submit="save">
-                      <.input
-                        field={@form[:current_password]}
-                        type="password"
-                        label="Current password"
-                        icon="hero-lock-closed"
-                        value=""
-                        autocomplete="current-password"
-                        required
-                      />
-                      <.input
-                        field={@form[:password]}
-                        type="password"
-                        label="New password"
-                        icon="hero-key"
-                        value=""
-                        autocomplete="new-password"
-                        required
-                      />
-                      <.input
-                        field={@form[:password_confirmation]}
-                        type="password"
-                        label="Type the new password again"
-                        icon="hero-key"
-                        value=""
-                        autocomplete="new-password"
-                        required
-                      />
-
-                      <div id="password-strength" class="pw-meter" data-score={@strength.score}>
-                        <div class="pw-meter-bars" aria-hidden="true">
-                          <span :for={_ <- 1..4} class="pw-meter-bar"></span>
-                        </div>
-                        <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
-                          {@strength.label}
-                        </span>
-                      </div>
-
-                      <ul id="password-checks" class="pw-checks">
-                        <li
-                          :for={{id, ok?, text} <- @checks}
-                          id={"check-#{id}"}
-                          class={["pw-check", ok? && "pw-check-ok"]}
-                          data-ok={to_string(ok?)}
-                        >
-                          <.icon
-                            name={
-                              if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"
-                            }
-                            class="size-4 shrink-0"
-                          />
-                          {text}
-                        </li>
-                      </ul>
-
-                      <div class="form-actions">
-                        <.button type="submit" variant="primary" icon="hero-check" id="password-save">
-                          Change password
-                        </.button>
-                      </div>
-                      <p class="mt-2 text-[12px] text-ink-3">
-                        Forgotten it? Your Admin can set a new one.
-                      </p>
-                    </.form>
-                  </section>
-                </div>
+                  <form
+                    id="photo-form"
+                    class="mt-3"
+                    phx-change="photo_change"
+                    phx-submit="photo_change"
+                  >
+                    <label
+                      for={@uploads.photo.ref}
+                      id="photo-upload"
+                      class="btn btn-sm profile-upload"
+                      phx-drop-target={@uploads.photo.ref}
+                    >
+                      <.icon name="hero-arrow-up-tray-mini" class="size-4" />
+                      {if photo_path(@current_user), do: "Change photo", else: "Upload photo"}
+                    </label>
+                    <.live_file_input upload={@uploads.photo} class="sr-only" />
+                  </form>
+                  <p :if={@photo_error} id="photo-error" class="field-error mt-2">
+                    <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@photo_error}
+                  </p>
+                </section>
 
                 <section
                   id="profile-info"
@@ -290,32 +217,6 @@ defmodule NotepadWeb.AccountLive do
                       />
                     </div>
 
-                    <h4 class="profile-group">Contact details</h4>
-                    <div class="profile-fields">
-                      <.input
-                        field={@profile_form[:email]}
-                        type="email"
-                        label="Email"
-                        icon="hero-envelope"
-                        maxlength="254"
-                        autocomplete="email"
-                        placeholder="name@example.com"
-                      />
-                      <.input
-                        field={@profile_form[:phone]}
-                        type="tel"
-                        label="Phone / WhatsApp"
-                        icon="hero-phone"
-                        maxlength="20"
-                        autocomplete="tel"
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                    <p class="profile-note">
-                      <.icon name="hero-lock-closed-mini" class="size-3.5" />
-                      Never sent anywhere. Your Admin can see these.
-                    </p>
-
                     <h4 class="profile-group">About you</h4>
                     <.input
                       field={@profile_form[:bio]}
@@ -338,6 +239,75 @@ defmodule NotepadWeb.AccountLive do
                         Save profile
                       </.button>
                     </div>
+                  </.form>
+                </section>
+
+                <section id="password-panel" class="profile-card" aria-labelledby="password-title">
+                  <header class="acct-section-head">
+                    <h3 id="password-title">Change password</h3>
+                    <p>You stay signed in after the change.</p>
+                  </header>
+                  <.form for={@form} id="password-form" phx-change="validate" phx-submit="save">
+                    <.input
+                      field={@form[:current_password]}
+                      type="password"
+                      label="Current password"
+                      icon="hero-lock-closed"
+                      value=""
+                      autocomplete="current-password"
+                      required
+                    />
+                    <.input
+                      field={@form[:password]}
+                      type="password"
+                      label="New password"
+                      icon="hero-key"
+                      value=""
+                      autocomplete="new-password"
+                      required
+                    />
+                    <.input
+                      field={@form[:password_confirmation]}
+                      type="password"
+                      label="Type the new password again"
+                      icon="hero-key"
+                      value=""
+                      autocomplete="new-password"
+                      required
+                    />
+
+                    <div id="password-strength" class="pw-meter" data-score={@strength.score}>
+                      <div class="pw-meter-bars" aria-hidden="true">
+                        <span :for={_ <- 1..4} class="pw-meter-bar"></span>
+                      </div>
+                      <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
+                        {@strength.label}
+                      </span>
+                    </div>
+
+                    <ul id="password-checks" class="pw-checks">
+                      <li
+                        :for={{id, ok?, text} <- @checks}
+                        id={"check-#{id}"}
+                        class={["pw-check", ok? && "pw-check-ok"]}
+                        data-ok={to_string(ok?)}
+                      >
+                        <.icon
+                          name={if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"}
+                          class="size-4 shrink-0"
+                        />
+                        {text}
+                      </li>
+                    </ul>
+
+                    <div class="form-actions">
+                      <.button type="submit" variant="primary" icon="hero-check" id="password-save">
+                        Change password
+                      </.button>
+                    </div>
+                    <p class="mt-2 text-[12px] text-ink-3">
+                      Forgotten it? Your Admin can set a new one.
+                    </p>
                   </.form>
                 </section>
               </div>

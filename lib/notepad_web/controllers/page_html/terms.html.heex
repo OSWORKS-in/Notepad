@@ -1,104 +1,205 @@
 <Layouts.doc
   flash={@flash}
   title={@title}
+  effective={@effective}
   updated={@updated}
   back={@back}
   back_label={@back_label}
 >
   <p>
-    These terms explain how you may use Notepad on this computer. By signing in, you agree to
-    them.
+    These terms set out how you may use Notepad, a notes application that runs on this computer.
+    By signing in, you agree to them. If you do not agree, do not use Notepad and tell your Admin.
   </p>
 
-  <:section id="terms-who" title="Who provides Notepad">
+  <:section id="terms-who" title="Who these terms are with">
     <p>
-      Notepad is made by OSWORKS and provided to your organisation as a proof of concept. Your
-      organisation decides who may use it. The person who looks after it on this computer is
-      called the <strong>Admin</strong>.
+      Notepad is made by <strong>OSWORKS</strong>, India, and is provided to your organisation as a
+      proof of concept. Your organisation decides who may use it. The person who looks after it on
+      this computer is called the <strong>Admin</strong>.
+    </p>
+    <p>
+      If your organisation has a separate written agreement with OSWORKS about Notepad, that
+      agreement takes precedence over these terms where the two differ.
     </p>
   </:section>
 
-  <:section id="terms-accounts" title="Your account">
+  <:section id="terms-what" title="What Notepad does">
+    <p>Notepad lets each person keep notes on this computer. You can:</p>
+    <ul>
+      <li>write notes with a title and formatted text, in a choice of eight fonts;</li>
+      <li>add checklists, tables and pictures;</li>
+      <li>pin and star notes, search them, and sort them;</li>
+      <li>go back to an earlier version of a note;</li>
+      <li>export notes to a CSV file.</li>
+    </ul>
+    <p>
+      The Admin can also manage accounts, read the activity log, and make and restore backups.
+      Notepad works without the internet and has no server elsewhere.
+    </p>
+  </:section>
+
+  <:section id="terms-accounts" title="Accounts, roles and access">
     <ul>
       <li>
-        <strong>Accounts</strong>
-        — only the Admin can create accounts. There is no public sign-up.
+        <strong>Roles</strong>
+        — every account is either an <strong>Admin</strong>
+        or a <strong>User</strong>. A User sees and changes only their own notes. The Admin can
+        read, change and delete every note.
       </li>
       <li>
-        <strong>Your password</strong> — keep it to yourself. Anything done while signed in as you
+        <strong>New accounts</strong>
+        — only the Admin can create them. There is no public sign-up.
+      </li>
+      <li>
+        <strong>Your password</strong>
+        — keep it to yourself and do not share your account. Anything done while signed in as you
         is recorded as you. If you forget it, ask your Admin to set a new one.
       </li>
       <li>
-        <strong>Your profile</strong> — your name, photo, contact details and the short "about
-        you" text are yours to fill in, change or clear. The Admin can see them.
+        <strong>Failed sign-ins</strong>
+        — after 5 wrong passwords in a row, the account is locked for 5 minutes.
       </li>
       <li>
-        <strong>Signing out</strong> — Notepad asks you to confirm first. You are also signed out
-        after 15 minutes without activity.
+        <strong>Signing out</strong>
+        — Notepad asks you to confirm first, and signs you out on its own after 15 minutes without
+        activity.
       </li>
       <li>
-        <strong>Remember me</strong> — keeps only your username on this computer, never your
-        password.
+        <strong>Remember me</strong>
+        — keeps only your username on this computer, never your password.
       </li>
-      <li>The Admin can switch an account off at any time.</li>
     </ul>
   </:section>
 
-  <:section id="terms-use" title="Using Notepad">
-    <p>Use Notepad for your organisation's work. Do not:</p>
+  <:section id="terms-content" title="Your content and who owns it">
+    <p>
+      Notes, pictures and profiles belong to your organisation, not to OSWORKS. OSWORKS does not
+      see them, because they never leave this computer.
+    </p>
+    <p>
+      You are responsible for what you write and for the pictures you add. Only add material that
+      you and your organisation are allowed to use.
+    </p>
+  </:section>
+
+  <:section id="terms-files" title="Pictures, pasting and export">
     <ul>
-      <li>try to open notes or pages that are not yours to see;</li>
-      <li>store content that is unlawful or that your organisation does not allow;</li>
-      <li>try to change or remove the activity log, or get around sign-in.</li>
+      <li>
+        <strong>Pictures in notes</strong>
+        — PNG, JPEG or WebP, up to 5 MB each. A note can hold up
+        to 2 MB of text and formatting.
+      </li>
+      <li>
+        <strong>Profile photo</strong> — PNG, JPEG or WebP, up to 2 MB.
+      </li>
+      <li>
+        <strong>Pasting</strong>
+        — text pasted from other programs keeps its basic formatting; anything Notepad cannot show
+        is left out.
+      </li>
+      <li>
+        <strong>Export</strong>
+        — the Admin can export every note to a CSV file; a User can export their own. Once a file
+        is saved outside Notepad, looking after it is the responsibility of whoever has it.
+      </li>
     </ul>
   </:section>
 
-  <:section id="terms-notes" title="Your notes">
+  <:section id="terms-history" title="History, activity log and deletion">
     <ul>
-      <li>Your notes and images belong to your organisation, not to OSWORKS.</li>
-      <li>You can see, change and delete your own notes.</li>
-      <li>
-        <strong>The Admin can read, change and delete every note</strong>, and can export them.
-      </li>
       <li>
         Changes are saved about a second after you stop typing, and when you leave the note.
-        Earlier versions of a note are kept so a change can be undone.
+        Earlier versions are kept, so a change can be undone.
       </li>
       <li>
         If a change cannot be saved, the status at the top of the note says why, and Notepad tries
-        again on its own when it can. Keep the note open until it shows <strong>Saved</strong>.
+        again when it can. Keep the note open until it shows <strong>Saved</strong>.
+      </li>
+      <li>
+        The <strong>activity log</strong>
+        records sign-ins, failed sign-ins and sign-outs; account and profile changes; backups and
+        restores; and <strong>every saved change to a note, with its old and new values</strong>,
+        each with the time and the person. The Admin can read and export it. Nobody can change or
+        delete its entries from inside Notepad.
+      </li>
+      <li>
+        <strong>Deleting a note</strong>
+        removes it with its versions and pictures. There is no bin, so Notepad asks you to confirm
+        first. The activity log keeps a copy of the note's last values.
       </li>
     </ul>
   </:section>
 
-  <:section id="terms-activity" title="Activity log">
+  <:section id="terms-use" title="Acceptable use">
+    <p>Use Notepad for your organisation's work. Do not:</p>
+    <ul>
+      <li>try to open notes, pages or accounts that are not yours to use;</li>
+      <li>share your password, or sign in as someone else;</li>
+      <li>store content that is unlawful, harmful, or that your organisation does not allow;</li>
+      <li>add pictures or text you have no right to use;</li>
+      <li>try to change or remove the activity log, or get around sign-in or the role checks;</li>
+      <li>copy, change or take Notepad apart, except as the law allows.</li>
+    </ul>
+  </:section>
+
+  <:section id="terms-suspension" title="Switching an account off">
     <p>
-      Notepad keeps a log of sign-ins, failed sign-ins, sign-outs, account and profile changes,
-      backups and restores, and of <strong>every saved change to a note, with its old and new
-      values</strong>, each with the time and the username. The Admin can read and export it.
-      Nobody can change or delete entries from inside the app.
+      The Admin can switch an account off at any time, for example when someone leaves the
+      organisation or breaks these terms. A switched-off account cannot sign in, and its notes stay
+      in Notepad for the Admin to keep or delete.
     </p>
   </:section>
 
-  <:section id="terms-backups" title="Backups">
+  <:section id="terms-afterwards" title="What happens to your data afterwards">
+    <ul>
+      <li>
+        Notepad makes a backup every day on this computer and keeps the newest 7. The Admin can make
+        more, for example on a USB drive. A backup holds all notes, pictures, accounts, profiles
+        and the activity log. Restoring one replaces what is in Notepad now.
+      </li>
+      <li>
+        Removing Notepad from this computer keeps its data, so it is there again if Notepad is
+        installed again. Only a full removal ("purge") by the computer's administrator deletes it.
+      </li>
+    </ul>
+  </:section>
+
+  <:section id="terms-availability" title="Availability and changes to Notepad">
     <p>
-      Notepad makes a daily backup on this computer, and the Admin can make more, for example on a
-      USB drive. A backup holds all notes, images, accounts, profiles and the activity log.
-      Restoring a backup replaces what is in Notepad now.
+      Notepad is a proof of concept, provided to try out the idea. It works offline on this
+      computer and may change, gain or lose features, or stop being provided. Keep your own copy of
+      anything you cannot afford to lose.
     </p>
   </:section>
 
-  <:section id="terms-as-is" title="Proof of concept">
+  <:section id="terms-liability" title="Disclaimers and limitation of liability">
     <p>
-      This is a proof of concept. It is provided "as is", to try out the idea, and may change. Keep
-      your own copy of anything you cannot afford to lose.
+      Notepad is provided <strong>"as is"</strong>, without any promise that it will be free of
+      faults or suit a particular purpose. As far as the law allows, OSWORKS is not liable for
+      lost data, lost work or any indirect loss that comes from using Notepad, or from being unable
+      to use it. Nothing in these terms limits a liability that the law does not allow to be
+      limited.
+    </p>
+  </:section>
+
+  <:section id="terms-law" title="Governing law">
+    <p>
+      These terms are governed by the laws of India. Any dispute about them is for the courts of
+      India.
     </p>
   </:section>
 
   <:section id="terms-changes" title="Changes to these terms">
     <p>
-      If these terms change, the new version will be shown here with a new date. Questions go to
-      your Admin.
+      If these terms change, the new version is shown here with a new date. Using Notepad after a
+      change means you accept the new version.
+    </p>
+  </:section>
+
+  <:section id="terms-contact" title="Contact">
+    <p>
+      For questions about your account or your notes, ask your Admin first. For questions about
+      these terms, write to OSWORKS at <a href="mailto:office@osworks.in">office@osworks.in</a>.
     </p>
   </:section>
 </Layouts.doc>

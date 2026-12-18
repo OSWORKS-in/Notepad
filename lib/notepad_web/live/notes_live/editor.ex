@@ -73,11 +73,11 @@ defmodule NotepadWeb.NotesLive.Editor do
         aria-live="polite"
       >
         <span class="save-status-icon" aria-hidden="true">
-          <.icon name="hero-check-circle-mini" class="save-icon-saved size-4" />
-          <.icon name="hero-arrow-path-mini" class="save-icon-saving size-4" />
-          <.icon name="hero-signal-slash-mini" class="save-icon-offline size-4" />
-          <.icon name="hero-exclamation-triangle-mini" class="save-icon-warn size-4" />
-          <.icon name="hero-information-circle-mini" class="save-icon-info size-4" />
+          <.icon name="hero-check-circle-mini" class="save-icon-saved size-3.5" />
+          <.icon name="hero-arrow-path-mini" class="save-icon-saving size-3.5" />
+          <.icon name="hero-signal-slash-mini" class="save-icon-offline size-3.5" />
+          <.icon name="hero-exclamation-triangle-mini" class="save-icon-warn size-3.5" />
+          <.icon name="hero-information-circle-mini" class="save-icon-info size-3.5" />
         </span>
         <span data-status-text></span>
       </div>
@@ -104,7 +104,10 @@ defmodule NotepadWeb.NotesLive.Editor do
           title={if @panel_open, do: "Hide panel (Ctrl+.)", else: "Show panel (Ctrl+.)"}
           phx-click={JS.dispatch("notepad:toggle-panel") |> JS.push("toggle_panel")}
         >
-          <.icon name="hero-view-columns" class="size-4" />
+          <.icon
+            name={if @panel_open, do: "hero-chevron-double-right", else: "hero-chevron-double-left"}
+            class="size-4"
+          />
         </button>
       </div>
     </header>
@@ -319,12 +322,8 @@ defmodule NotepadWeb.NotesLive.Editor do
             <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
           </button>
           <div class="rt-menu" role="menu" data-rt-menu hidden>
-            <.menu_item cmd="font" value="sans"><span class="font-sans">Noto Sans</span></.menu_item>
-            <.menu_item cmd="font" value="serif">
-              <span style={"font-family: " <> Doc.fonts()["serif"]}>Serif</span>
-            </.menu_item>
-            <.menu_item cmd="font" value="mono">
-              <span style={"font-family: " <> Doc.fonts()["mono"]}>Mono</span>
+            <.menu_item :for={{key, label, css} <- Doc.font_options()} cmd="font" value={key}>
+              <span style={"font-family: " <> css}>{label}</span>
             </.menu_item>
           </div>
         </div>
