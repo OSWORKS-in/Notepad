@@ -186,6 +186,53 @@ defmodule NotepadWeb.Admin.ActivityLive do
     """
   end
 
+  # A profile change: each field the user changed, old value to new.
+  defp details(%{entry: %{action: "profile_update", details: %{} = details}} = assigns) do
+    assigns =
+      assign(
+        assigns,
+        :changes,
+        for({field, %{"old" => _, "new" => _} = c} <- details, do: {field, c})
+      )
+
+    ~H"""
+    <dl class="log-details log-changes">
+      <%= for {field, %{"old" => old, "new" => new}} <- Enum.sort_by(@changes, &profile_order/1) do %>
+        <dt>{profile_label(field)}</dt>
+        <dd>
+          <span class="text-neg line-through decoration-neg/40">{profile_value(field, old)}</span>
+          <.icon name="hero-arrow-right-micro" class="mx-1 size-3 align-[-1px] text-ink-4" />
+          <span class="text-pos">{profile_value(field, new)}</span>
+        </dd>
+      <% end %>
+    </dl>
+    """
+  end
+
+  defp details(%{entry: %{action: "photo_change", details: %{} = details}} = assigns) do
+    assigns =
+      assign(assigns,
+        text:
+          case details do
+            %{"photo" => "added", "bytes" => bytes} when is_integer(bytes) ->
+              "Added a new photo (#{max(div(bytes + 1023, 1024), 1)} KB)"
+
+            %{"photo" => "added"} ->
+              "Added a new photo"
+
+            %{"photo" => "removed"} ->
+              "Removed the photo"
+
+            _ ->
+              nil
+          end
+      )
+
+    ~H"""
+    <p :if={@text} class="log-details text-ink-2">{@text}</p>
+    """
+  end
+
   defp details(assigns) do
     assigns = assign(assigns, :pairs, plain_details(assigns.entry.details))
 
@@ -258,6 +305,18 @@ defmodule NotepadWeb.Admin.ActivityLive do
   end
 
   defp value(_field, other), do: to_string(other)
+
+  @profile_fields ~w(first_name last_name display_as email phone bio)
+
+  defp profile_order({field, _}), do: Enum.find_index(@profile_fields, &(&1 == field)) || 99
+
+  defp profile_label("display_as"), do: "show name as"
+  defp profile_label(field), do: String.replace(field, "_", " ")
+
+  defp profile_value("display_as", "username"), do: "username"
+  defp profile_value("display_as", "first"), do: "first name"
+  defp profile_value("display_as", "full"), do: "first and last name"
+  defp profile_value(field, value), do: value(field, value)
 
   defp action_label(action), do: action |> String.replace("_", " ") |> String.capitalize()
 

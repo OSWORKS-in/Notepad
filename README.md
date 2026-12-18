@@ -20,7 +20,7 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
 
 | Account & themes | Responsive (`720px`) |
 | :---: | :---: |
-| ![Account settings and appearance](docs/screenshots/account-light.png) | ![Responsive 720px editor view](docs/screenshots/note-720px-dark.png) |
+| ![Profile page with photo, password and contact details](docs/screenshots/account-light.png) | ![Responsive 720px editor view](docs/screenshots/note-720px-dark.png) |
 
 ---
 
@@ -30,11 +30,11 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - First-run Admin setup (`/setup`) with no default passwords
   - `bcrypt` password hashing and 5-attempt / 5-minute login lockout
   - 15-minute idle auto sign-out and role-based access control (`Admin` vs `User`)
-  - Account page (`/account`) with password strength meter, recent sign-ins, and theme switcher (Light / Dark / System)
+  - Account page (`/account`) opening on a **Profile** tab: photo, first and last name, how your name is shown, email, phone / WhatsApp and a short bio, with the password change (strength meter) beside them
+  - Recent sign-ins and a theme switcher (Light / Dark / System) on their own tabs
 - **Rich-text editor & notes**
   - Formatting toolbar and `/` slash command menu (headings, bold, italic, underline, strike, inline code, quote, code block, fonts, colours, alignment, lists, checklists, tables, dividers, and images up to 5 MB)
   - Automatic saving (~1.2 s after typing stops, `Ctrl+S` to save immediately) with offline/retry handling and edit-conflict resolution
-  - Exact rupee amounts stored as integer paise with Indian digit grouping (`₹12,34,567.50`) and page/overall totals
   - Case-insensitive search (`Ctrl+K` / `/`), pagination, personal Pin & Star marks, and `Newest first` / `Pinned first` sorting
 - **Side panel & version history (`Ctrl+.`)**
   - **Outline:** Clickable heading navigation
@@ -50,7 +50,7 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - 3-step verified restore (`RESTORE` confirmation + automatic pre-restore backup)
   - UTF-8 CSV export for visible notes
 - **Desktop & offline first**
-  - Runs completely offline with bundled Inter fonts, local-only access guard (`403` for external browsers), and privilege-separated SQLite storage (`notepad-poc-backend`)
+  - Runs completely offline with the bundled Noto Sans font, local-only access guard (`403` for external browsers), and privilege-separated SQLite storage (`notepad-poc-backend`)
 
 ---
 

@@ -16,6 +16,7 @@ defmodule Notepad.Authz do
   | `:backup`, `:restore`          | yes   | no                   |
   | `:export_notes`                | all   | own notes            |
   | `:change_own_password`         | yes   | yes                  |
+  | `:change_own_profile`          | yes   | yes                  |
 
   Deactivated users are refused everything.
   """
@@ -25,7 +26,13 @@ defmodule Notepad.Authz do
 
   @admin_only [:list_all_notes, :manage_users, :view_activity, :backup, :restore]
   @own_note [:view_note, :edit_note, :delete_note]
-  @everyone [:list_notes, :create_note, :export_notes, :change_own_password]
+  @everyone [
+    :list_notes,
+    :create_note,
+    :export_notes,
+    :change_own_password,
+    :change_own_profile
+  ]
 
   @doc "Returns true if `actor` may perform `action` on `resource`."
   @spec can?(User.t() | nil, atom(), term()) :: boolean()

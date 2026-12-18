@@ -5,7 +5,7 @@ defmodule NotepadWeb.PageController do
   """
   use NotepadWeb, :controller
 
-  @updated "17 December 2026"
+  @updated "18 December 2026"
 
   def terms(conn, _params), do: render_doc(conn, :terms, "Terms of Service")
   def privacy(conn, _params), do: render_doc(conn, :privacy, "Privacy Policy")

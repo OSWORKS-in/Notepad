@@ -5,105 +5,94 @@
   back={@back}
   back_label={@back_label}
 >
-  <:point icon="hero-computer-desktop" title="Stays on this computer">
-    No internet, no tracking, nothing sent to OS Works.
-  </:point>
-  <:point icon="hero-eye" title="The Admin can see everything">
-    Every note, every account and the whole activity log.
-  </:point>
-  <:point icon="hero-lock-closed" title="The log can't be deleted">
-    It records each change, with the old and new values.
-  </:point>
-  <:point icon="hero-arrow-down-on-square" title="Backups can leave">
-    A backup copied to a USB drive goes with that drive.
-  </:point>
-
-  <p class="doc-lead">
+  <p>
     Notepad runs only on this computer. This page lists what it stores, who can see it, and how
     long it is kept.
   </p>
+  <p>
+    <strong>Nothing leaves this computer.</strong>
+    Notepad does not use the internet, does not send data to OSWORKS or anyone else, and has no
+    tracking or analytics.
+  </p>
 
-  <div class="doc-callout">
-    <.icon name="hero-wifi-solid" class="size-5 shrink-0" />
-    <p>
-      <strong>Nothing leaves this computer.</strong>
-      Notepad does not use the internet, does not send data to OS Works or anyone else, and has no
-      tracking or analytics.
-    </p>
-  </div>
-
-  <:section id="privacy-what" title="What Notepad stores" icon="hero-circle-stack">
+  <:section id="privacy-what" title="What Notepad stores">
     <ul>
       <li>
-        <strong>Your account:</strong>
-        username, role, whether it is switched on, and when it was created.
+        <strong>Your account</strong> — username, role, whether it is switched on, and when it was
+        created.
       </li>
       <li>
-        <strong>Your password:</strong>
-        only as a one-way hash (bcrypt). Nobody, not even the Admin, can read it.
+        <strong>Your profile</strong>
+        — if you fill them in: your first and last name, how your name
+        is shown, your photo, your email and phone or WhatsApp number, and the short "about you"
+        text.
       </li>
       <li>
-        <strong>Your notes:</strong>
-        title, text, formatting, amount, the images you add, and earlier versions with who made
-        each change and when.
+        <strong>Your password</strong> — only as a one-way hash (bcrypt). Nobody, not even the
+        Admin, can read it.
       </li>
       <li>
-        <strong>Pins and stars:</strong> which notes you pinned or starred. Only you see them.
+        <strong>Your notes</strong> — title, text, formatting, the images you add, and earlier
+        versions with who made each change and when.
       </li>
       <li>
-        <strong>Activity:</strong>
-        sign-ins (including failed ones), sign-outs, account changes, backups and restores, and <strong>every saved change to a note, with its old and new values</strong>, each with the
-        time and the username. When a note is deleted, the log keeps a copy of its last title,
-        text and amount.
+        <strong>Pins and stars</strong> — which notes you pinned or starred. Only you see them.
       </li>
       <li>
-        <strong>An error log:</strong>
-        when something goes wrong, for example a note that could not be saved, Notepad writes a
-        short technical line to a file on this computer. It names the note by number and the
-        reason, but <strong>never contains the text of a note</strong>.
+        <strong>Activity</strong>
+        — sign-ins (including failed ones), sign-outs, account and
+        profile changes, backups and restores, and <strong>every saved change to a note, with its
+        old and new values</strong>, each with the time and the username. When a note is deleted,
+        the log keeps a copy of its last values.
+      </li>
+      <li>
+        <strong>An error log</strong> — when something goes wrong, for example a note that could
+        not be saved, Notepad writes a short technical line to a file on this computer. It names
+        the note by number and the reason, but <strong>never contains the text of a note</strong>.
       </li>
     </ul>
   </:section>
 
-  <:section id="privacy-cookies" title="Cookies" icon="hero-finger-print">
+  <:section id="privacy-cookies" title="Cookies">
     <p>Notepad's cookies stay on this computer and are only read by Notepad:</p>
     <ul>
-      <li><strong>Sign-in:</strong> keeps you signed in; it ends when you sign out.</li>
-      <li><strong>Theme:</strong> your light or dark choice.</li>
+      <li><strong>Sign-in</strong> — keeps you signed in; it ends when you sign out.</li>
+      <li><strong>Theme</strong> — your light or dark choice.</li>
       <li>
-        <strong>Side panel:</strong>
-        whether you opened the note side panel. It is cleared every time you sign in or out, so
-        the panel always starts closed.
+        <strong>Side panel</strong> — whether you opened the note side panel. It is cleared every
+        time you sign in or out, so the panel always starts closed.
       </li>
       <li>
-        <strong>Remember me:</strong>
-        if you tick it, your username (never your password) for up to a year.
+        <strong>Remember me</strong> — if you tick it, your username (never your password) for up
+        to a year.
       </li>
     </ul>
     <p>The order of the note list is kept only in the page address, not in a cookie.</p>
   </:section>
 
-  <:section id="privacy-where" title="Where it is kept" icon="hero-server">
+  <:section id="privacy-where" title="Where it is kept">
     <p>
-      Notes, accounts, images and the activity log are kept in Notepad's database on this
-      computer. The error log is a file in your user folder
+      Notes, accounts, profiles and photos, images and the activity log are kept in Notepad's
+      database on this computer. The error log is a file in your user folder
       (<code>~/.local/state/notepad-poc</code>). Only the Notepad program and the computer's
       administrator can open the database directly.
     </p>
   </:section>
 
-  <:section id="privacy-who" title="Who can see what" icon="hero-user-group">
+  <:section id="privacy-who" title="Who can see what">
     <ul>
-      <li>You can see your own notes, your own account and your recent sign-ins.</li>
-      <li>Other users cannot see your notes.</li>
+      <li>You can see your own notes, your own account and profile, and your recent sign-ins.</li>
       <li>
-        The Admin can see every note, every account and the whole activity log, including the
-        text of each change, and can export them.
+        Other users cannot see your notes. They can see your name and photo next to your work.
+      </li>
+      <li>
+        The Admin can see every note, every account and profile, and the whole activity log,
+        including the text of each change, and can export them.
       </li>
     </ul>
   </:section>
 
-  <:section id="privacy-backups" title="Backups" icon="hero-archive-box">
+  <:section id="privacy-backups" title="Backups">
     <p>
       Backups contain everything listed above except your password in readable form. A backup
       copied to a USB drive leaves this computer with the person who copies it, so keep such drives
@@ -111,12 +100,13 @@
     </p>
   </:section>
 
-  <:section id="privacy-retention" title="How long it is kept" icon="hero-clock">
+  <:section id="privacy-retention" title="How long it is kept">
     <ul>
       <li>
         Notes are kept until they are deleted. Deleting a note also deletes its versions and
         images; the activity log keeps its last values.
       </li>
+      <li>Your profile is kept until you clear it or the account is removed.</li>
       <li>The activity log is kept for as long as Notepad is installed, so it stays complete.</li>
       <li>The newest 7 daily backups on this computer are kept; older ones are removed.</li>
       <li>
@@ -126,11 +116,12 @@
     </ul>
   </:section>
 
-  <:section id="privacy-choices" title="Your choices" icon="hero-hand-raised">
+  <:section id="privacy-choices" title="Your choices">
     <p>
-      Ask your Admin if you want to know what is stored about you, or want a note or an account
-      removed. Entries in the activity log cannot be removed from inside the app. Uninstalling
-      Notepad keeps the database; the Admin can remove it as described in the install guide.
+      You can change or clear your profile and photo at any time under Account. Ask your Admin if
+      you want to know what is stored about you, or want a note or an account removed. Entries in
+      the activity log cannot be removed from inside the app. Uninstalling Notepad keeps the
+      database; the Admin can remove it as described in the install guide.
     </p>
   </:section>
 </Layouts.doc>

@@ -3,8 +3,9 @@ defmodule NotepadWeb.NotesLive do
   The notes screen: the list of notes (FR-09) beside the open note (FR-06)
   and its side panel.
 
-  The list has search (FR-10), paging, the totals of the amounts and CSV
-  export (FR-18). It is newest first; the sort button can put the notes the
+  The list has search (FR-10), paging and CSV export (FR-18). Amounts
+  (FR-11) are still stored and exported but no longer shown or typed here,
+  at the client's request. It is newest first; the sort button can put the notes the
   user pinned on top, then the ones they starred. An Admin sees every note;
   a User sees their own. Which notes are shown, and who may open, change or delete one, is
   decided by `Notepad.Notes`, not here (FR-07, FR-08).
@@ -28,7 +29,7 @@ defmodule NotepadWeb.NotesLive do
   use NotepadWeb, :live_view
   require Logger
 
-  alias Notepad.{Authz, Drives, Export, LocalTime, Money, Notes}
+  alias Notepad.{Authz, Drives, Export, LocalTime, Notes}
   alias Notepad.Notes.{Content, Note}
   alias NotepadWeb.NotesLive.{Editor, Panel}
 
@@ -150,34 +151,19 @@ defmodule NotepadWeb.NotesLive do
                   <span class="sr-only">(starred)</span>
                 </span>
               </span>
-              <span class="note-row-amount">{Money.format(note.amount_paise)}</span>
-              <span class="note-row-preview">{preview(note.body)}</span>
               <span class="note-row-time" title={LocalTime.format(note.updated_at)}>
                 {LocalTime.short(note.updated_at)}
               </span>
+              <span class="note-row-preview">{preview(note.body)}</span>
               <span :if={@admin?} class="note-row-owner">
-                <.avatar name={note.owner.username} size="sm" />
-                {note.owner.username}
+                <.avatar user={note.owner} size="sm" />
+                {display_name(note.owner)}
                 <span :if={note.owner_id == @current_user.id} class="text-ink-4">(you)</span>
               </span>
             </.link>
           </div>
 
-          <footer class="list-foot">
-            <dl id="totals" class="list-totals">
-              <div :if={@page.total_pages > 1}>
-                <dt>This page</dt>
-                <dd id="page-total">{Money.format(@page.page_total_paise)}</dd>
-              </div>
-              <div>
-                <dt>
-                  {if @page.total_pages > 1,
-                    do: "All #{group(@page.total_count)} notes",
-                    else: "Total"}
-                </dt>
-                <dd id="grand-total">{Money.format(@page.total_paise)}</dd>
-              </div>
-            </dl>
+          <footer :if={@page.total_pages > 1} class="list-foot">
             <.pager
               :if={@page.total_pages > 1}
               page={@page.page}
@@ -209,7 +195,6 @@ defmodule NotepadWeb.NotesLive do
                 confirm_delete={@confirm_delete}
                 conflict={@conflict}
                 title_error={@title_error}
-                amount_error={@amount_error}
                 panel_open={@panel_open}
                 uploads={@uploads}
                 can_delete={@can_delete}
@@ -331,7 +316,7 @@ defmodule NotepadWeb.NotesLive do
      |> assign(:editor_key, nil)
      |> assign(:reloads, 0)
      |> assign(:conflict, nil)
-     |> assign(title_error: nil, amount_error: nil)
+     |> assign(title_error: nil)
      |> assign(can_edit: false, can_delete: false)
      |> assign(:confirm_delete, false)
      |> assign(:panel_open, panel_open?(socket, session))
@@ -371,8 +356,11 @@ defmodule NotepadWeb.NotesLive do
     sort = if params["sort"] == "pinned", do: "pinned", else: "newest"
     socket = assign(socket, q: q, sort: sort, search_form: to_form(%{"q" => q}))
 
-    with {:ok, socket} <- maybe_load_list(socket, {q, sort, page}),
-         {:ok, socket} <- open(socket, socket.assigns.live_action, params) do
+    # The note is opened first: a row drawn again after the list is loaded
+    # in the same update would move to the end of the list, so a note opened
+    # by its address would show at the bottom.
+    with {:ok, socket} <- open(socket, socket.assigns.live_action, params),
+         {:ok, socket} <- maybe_load_list(socket, {q, sort, page}) do
       {:noreply, socket}
     else
       {:error, :list_forbidden} ->
@@ -443,7 +431,7 @@ defmodule NotepadWeb.NotesLive do
   # After a save the note moves to the top of the list, or with pinned notes
   # first to the top of its group: pinned notes, then starred ones, then the
   # rest. If it is already there, only its row is drawn again.
-  defp refresh_row(socket, note, totals_changed?) do
+  defp refresh_row(socket, note) do
     rows = socket.assigns.rows
     pinned = Enum.count(rows, fn {_, pinned?, _} -> pinned? end)
     starred = Enum.count(rows, fn {_, pinned?, starred?} -> not pinned? and starred? end)
@@ -458,7 +446,7 @@ defmodule NotepadWeb.NotesLive do
 
     index = Enum.find_index(rows, fn {id, _, _} -> id == note.id end)
 
-    if not totals_changed? and socket.assigns.page.page == 1 and index == expected,
+    if socket.assigns.page.page == 1 and index == expected,
       do: stream_insert(socket, :notes, note),
       else: reload_list(socket)
   end
@@ -493,7 +481,7 @@ defmodule NotepadWeb.NotesLive do
     |> assign(:editor_key, editor_key)
     |> assign(:can_edit, note.id == nil or Authz.can?(user, :edit_note, note))
     |> assign(:can_delete, note.id != nil and Authz.can?(user, :delete_note, note))
-    |> assign(conflict: nil, title_error: nil, amount_error: nil)
+    |> assign(conflict: nil, title_error: nil)
     |> assign(confirm_delete: false, preview: nil)
     |> load_tab()
     |> select(note.id)
@@ -504,7 +492,7 @@ defmodule NotepadWeb.NotesLive do
     |> end_session()
     |> assign(:page_title, "Notes")
     |> assign(note: nil, note_key: nil, editor_key: nil)
-    |> assign(conflict: nil, title_error: nil, amount_error: nil, preview: nil)
+    |> assign(conflict: nil, title_error: nil, preview: nil)
     |> assign(:confirm_delete, false)
     |> select(nil)
   end
@@ -547,7 +535,7 @@ defmodule NotepadWeb.NotesLive do
     |> assign(:note, note)
     |> assign(:page_title, note.title)
     |> assign(:editor_key, "#{note.id}-r#{n}")
-    |> assign(conflict: nil, title_error: nil, amount_error: nil, preview: nil)
+    |> assign(conflict: nil, title_error: nil, preview: nil)
     |> load_tab()
   end
 
@@ -556,7 +544,7 @@ defmodule NotepadWeb.NotesLive do
   @impl true
   def handle_event("autosave", %{"key" => key} = params, %{assigns: %{editor_key: key}} = socket)
       when is_binary(key) do
-    attrs = Map.take(params, ["title", "amount", "content"])
+    attrs = Map.take(params, ["title", "content"])
     title = attrs |> Map.get("title") |> to_string() |> String.trim()
 
     cond do
@@ -661,7 +649,7 @@ defmodule NotepadWeb.NotesLive do
       {:noreply,
        socket
        |> reopen(note)
-       |> refresh_row(note, true)
+       |> refresh_row(note)
        |> put_flash(:info, "Restored. The version you replaced is still in the history.")}
     else
       {:error, %Ecto.Changeset{} = changeset} ->
@@ -750,7 +738,7 @@ defmodule NotepadWeb.NotesLive do
         |> assign(:note_key, to_string(note.id))
         |> assign(:page_title, note.title)
         |> assign(:can_delete, Authz.can?(user, :delete_note, note))
-        |> assign(title_error: nil, amount_error: nil)
+        |> assign(title_error: nil)
         |> assign(:selected_id, note.id)
         |> reload_list()
         |> load_tab()
@@ -773,8 +761,7 @@ defmodule NotepadWeb.NotesLive do
 
     case Notes.autosave(user, before.id, attrs, before.lock_version) do
       {:ok, %Note{lock_version: same}} when same == before.lock_version ->
-        {:reply, saved_reply(before),
-         assign(socket, conflict: nil, title_error: nil, amount_error: nil)}
+        {:reply, saved_reply(before), assign(socket, conflict: nil, title_error: nil)}
 
       {:ok, updated} ->
         note = %{
@@ -789,8 +776,8 @@ defmodule NotepadWeb.NotesLive do
           socket
           |> assign(:note, note)
           |> assign(:page_title, note.title)
-          |> assign(conflict: nil, title_error: nil, amount_error: nil)
-          |> refresh_row(note, note.amount_paise != before.amount_paise)
+          |> assign(conflict: nil, title_error: nil)
+          |> refresh_row(note)
           |> refresh_tab()
 
         {:reply, saved_reply(note), socket}
@@ -818,13 +805,12 @@ defmodule NotepadWeb.NotesLive do
   # (Notepad.Notes.Content.clean/2); other fields get their name in front.
   defp invalid(socket, changeset) do
     title_error = field_error(changeset, :title)
-    amount_error = field_error(changeset, :amount)
 
     reasons =
       changeset.errors
       |> Keyword.keys()
       |> Enum.uniq()
-      |> Enum.sort_by(&Enum.find_index([:title, :amount, :content, :body], fn f -> f == &1 end))
+      |> Enum.sort_by(&Enum.find_index([:title, :content, :body], fn f -> f == &1 end))
       |> Enum.map(fn
         :content -> field_error(changeset, :content)
         field -> "#{field_label(field)}: #{field_error(changeset, field)}"
@@ -839,12 +825,10 @@ defmodule NotepadWeb.NotesLive do
     note_id = socket.assigns.note && socket.assigns.note.id
     Logger.warning("autosave of note #{inspect(note_id)} refused: " <> message)
 
-    {:reply, %{status: "invalid", message: message},
-     assign(socket, title_error: title_error, amount_error: amount_error)}
+    {:reply, %{status: "invalid", message: message}, assign(socket, title_error: title_error)}
   end
 
   defp field_label(:title), do: "Title"
-  defp field_label(:amount), do: "Amount"
   defp field_label(:body), do: "Text"
   defp field_label(field), do: Phoenix.Naming.humanize(field)
 

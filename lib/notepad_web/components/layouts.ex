@@ -143,9 +143,11 @@ defmodule NotepadWeb.Layouts do
             aria-current={@active == :account && "page"}
             title="Your account"
           >
-            <.avatar name={@current_user.username} />
+            <.avatar user={@current_user} />
             <span class="min-w-0 flex-1">
-              <span class="block truncate font-medium text-ink">{@current_user.username}</span>
+              <span id="nav-account-name" class="block truncate font-medium text-ink">
+                {display_name(@current_user)}
+              </span>
               <span class="block text-[11.5px] text-ink-3">
                 {if Authz.admin?(@current_user), do: "Admin", else: "User"} · Account
               </span>
@@ -337,10 +339,9 @@ defmodule NotepadWeb.Layouts do
   The reading layout of the Terms of Service and Privacy Policy pages, open
   to everyone, signed in or not.
 
-  The page is built from slots: a few `point`s for the "At a glance" strip,
-  the lead text as the inner block, and one `section` per numbered part. The
-  sections also make the "On this page" list, so a link and its section can
-  never get out of step.
+  A plain document: the title and date, the lead text (the inner block), then
+  one numbered `section` per part, each a heading and its text. No cards or
+  icons, so it reads and prints like a letter.
   """
   attr :flash, :map, required: true
   attr :title, :string, required: true
@@ -350,145 +351,70 @@ defmodule NotepadWeb.Layouts do
 
   slot :inner_block, required: true, doc: "the lead text, shown before the sections"
 
-  slot :point, doc: "one key point in the At a glance strip" do
-    attr :icon, :string, required: true
-    attr :title, :string, required: true
-  end
-
   slot :section, required: true, doc: "one numbered part of the document" do
     attr :id, :string, required: true
     attr :title, :string, required: true
-    attr :icon, :string, required: true
   end
 
   def doc(assigns) do
-    assigns = assign(assigns, :numbered, Enum.with_index(assigns.section, 1))
+    assigns =
+      assigns
+      |> assign(:numbered, Enum.with_index(assigns.section, 1))
+      |> assign(:other, other_doc(assigns.title))
 
     ~H"""
     <div class="doc-shell">
       <header class="doc-top">
-        <.link href={@back} id="doc-back" class="btn btn-ghost btn-sm">
-          <.icon name="hero-arrow-left" /> {@back_label}
-        </.link>
-        <span class="auth-brand mx-auto">
-          <.app_logo id="doc-logo" class="app-logo size-6" />
-          <span class="auth-brand-name">Notepad</span>
-        </span>
-        <button
-          type="button"
-          id="doc-print"
-          class="btn btn-ghost btn-sm"
-          data-print
-          title="Print or save as PDF"
-        >
-          <.icon name="hero-printer" /> Print
-        </button>
+        <div class="doc-top-inner">
+          <.link href={@back} id="doc-back" class="doc-top-link">
+            <.icon name="hero-arrow-left-mini" class="size-4" /> {@back_label}
+          </.link>
+          <span class="doc-brand">
+            <.app_logo id="doc-logo" class="app-logo size-5" />
+            <span>Notepad</span>
+          </span>
+          <button
+            type="button"
+            id="doc-print"
+            class="doc-top-link"
+            data-print
+            title="Print or save as PDF"
+          >
+            <.icon name="hero-printer-mini" class="size-4" /> Print
+          </button>
+        </div>
       </header>
 
-      <main class="doc-main">
-        <aside class="doc-aside" aria-label="On this page">
-          <nav id="doc-toc" class="doc-toc" data-doc-toc>
-            <p class="doc-toc-title">On this page</p>
-            <.doc_toc_links numbered={@numbered} />
-          </nav>
-        </aside>
+      <main id="doc" class="doc-article">
+        <h1>{@title}</h1>
+        <p class="doc-updated">Last updated {@updated}</p>
 
-        <article id="doc" class="doc-article">
-          <header class="doc-head">
-            <nav class="doc-tabs" aria-label="Documents">
-              <.link
-                href={~p"/terms"}
-                id="doc-terms"
-                aria-current={@title == "Terms of Service" && "page"}
-              >
-                <.icon name="hero-document-text" class="size-4" /> Terms of Service
-              </.link>
-              <.link
-                href={~p"/privacy"}
-                id="doc-privacy"
-                aria-current={@title == "Privacy Policy" && "page"}
-              >
-                <.icon name="hero-shield-check" class="size-4" /> Privacy Policy
-              </.link>
-            </nav>
-            <p class="doc-kicker">Notepad · OS Works</p>
-            <h1>{@title}</h1>
-            <p class="doc-updated">
-              <.icon name="hero-calendar" class="size-4" /> Last updated {@updated}
-            </p>
-            <div class="doc-prose doc-intro">{render_slot(@inner_block)}</div>
-          </header>
+        <div class="doc-prose doc-intro">{render_slot(@inner_block)}</div>
 
-          <section
-            :if={@point != []}
-            id="doc-summary"
-            class="doc-summary"
-            aria-labelledby="doc-summary-title"
-          >
-            <h2 id="doc-summary-title" class="doc-summary-title">At a glance</h2>
-            <ul class="doc-points">
-              <li :for={point <- @point} class="doc-point">
-                <span class="doc-point-icon"><.icon name={point.icon} class="size-5" /></span>
-                <span>
-                  <strong>{point.title}</strong>
-                  <span class="doc-point-text">{render_slot(point)}</span>
-                </span>
-              </li>
-            </ul>
-          </section>
+        <section
+          :for={{section, n} <- @numbered}
+          id={section.id}
+          class="doc-section doc-prose"
+          aria-labelledby={"#{section.id}-title"}
+        >
+          <h2 id={"#{section.id}-title"}>{n}. {section.title}</h2>
+          {render_slot(section)}
+        </section>
 
-          <details class="doc-toc-mobile" id="doc-toc-mobile">
-            <summary>
-              <.icon name="hero-list-bullet" class="size-4" /> On this page
-              <.icon name="hero-chevron-down" class="doc-toc-chevron size-4 ml-auto" />
-            </summary>
-            <.doc_toc_links numbered={@numbered} />
-          </details>
-
-          <section
-            :for={{section, n} <- @numbered}
-            id={section.id}
-            class="doc-section"
-            aria-labelledby={"#{section.id}-title"}
-          >
-            <div class="doc-section-head">
-              <span class="doc-section-icon"><.icon name={section.icon} class="size-5" /></span>
-              <h2 id={"#{section.id}-title"}>
-                <span class="doc-section-num">{n}</span>
-                {section.title}
-              </h2>
-            </div>
-            <div class="doc-prose">{render_slot(section)}</div>
-          </section>
-
-          <footer class="doc-foot">
-            <p>
-              Questions about this page go to your Admin. Notepad is made by OS Works.
-            </p>
-            <a href="#doc" class="doc-top-link">
-              <.icon name="hero-arrow-up" class="size-4" /> Back to top
-            </a>
-          </footer>
-        </article>
+        <footer class="doc-foot">
+          <p>
+            See also the <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>.
+            Questions about this page go to your Admin. Notepad is made by OSWORKS.
+          </p>
+        </footer>
       </main>
     </div>
     <.flash_group flash={@flash} />
     """
   end
 
-  attr :numbered, :list, required: true
-
-  defp doc_toc_links(assigns) do
-    ~H"""
-    <ol class="doc-toc-list">
-      <li :for={{section, n} <- @numbered}>
-        <a href={"##{section.id}"} data-toc-link={section.id}>
-          <span class="doc-toc-num">{n}</span> {section.title}
-        </a>
-      </li>
-    </ol>
-    """
-  end
+  defp other_doc("Privacy Policy"), do: {~p"/terms", "Terms of Service"}
+  defp other_doc(_), do: {~p"/privacy", "Privacy Policy"}
 
   defp show_sign_out do
     JS.show(to: "#sign-out-modal")

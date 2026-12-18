@@ -45,6 +45,7 @@ defmodule NotepadWeb.Router do
     pipe_through [:browser, :require_user]
 
     get "/notes/:note_id/assets/:id", NoteAssetController, :show
+    get "/users/:id/photo", UserPhotoController, :show
 
     live_session :signed_in,
       on_mount: [{NotepadWeb.UserAuth, :require_user}],
