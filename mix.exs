@@ -86,7 +86,12 @@ defmodule Notepad.MixProject do
       notepad: [
         include_executables_for: [:unix, :windows],
         include_erts: true,
-        strip_beams: true
+        strip_beams: true,
+        # On macOS, sign every native file of the release (the Erlang VM and the
+        # NIFs): ad hoc by default, or with APPLE_SIGNING_IDENTITY. Does nothing
+        # on Linux and Windows. See docs/macos-build.md.
+        steps: [:assemble, &ElixirKit.Release.codesign/1],
+        entitlements: Path.join(__DIR__, "src-tauri/App.entitlements")
       ]
     ]
   end

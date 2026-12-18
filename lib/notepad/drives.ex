@@ -10,15 +10,18 @@ defmodule Notepad.Drives do
 
   On Windows, every drive letter from D: to Z: that is ready is offered (not the
   system drive): USB sticks, SD cards and second disks.
+
+  On macOS, every volume mounted under `/Volumes` is offered, except the
+  startup disk (a link to `/` there) and the system's hidden volumes.
   """
 
   @doc "Lists mounted removable drives as `%{name: label, path: absolute_path}`."
   @spec list() :: [%{name: String.t(), path: String.t()}]
   def list do
-    if windows?() do
-      windows_drives(System.get_env("SystemDrive", "C:"), &File.dir?/1)
-    else
-      unix_drives()
+    case os() do
+      :windows -> windows_drives(System.get_env("SystemDrive", "C:"), &File.dir?/1)
+      :macos -> mac_volumes("/Volumes")
+      :linux -> unix_drives()
     end
   end
 
@@ -40,17 +43,45 @@ defmodule Notepad.Drives do
     end
   end
 
+  @doc false
+  # The volumes in `base` (macOS: /Volumes) that are real folders: the startup
+  # disk is a link to `/` there, and names starting with "." or "com.apple."
+  # are the system's own (Time Machine snapshots and the like).
+  @spec mac_volumes(Path.t()) :: [%{name: String.t(), path: String.t()}]
+  def mac_volumes(base) do
+    case File.ls(base) do
+      {:ok, entries} ->
+        for entry <- Enum.sort(entries),
+            not String.starts_with?(entry, [".", "com.apple."]),
+            path = Path.join(base, entry),
+            match?({:ok, %File.Stat{type: :directory}}, File.lstat(path)) do
+          %{name: entry, path: path}
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
   @doc """
   An example backup file path for this OS, shown greyed in the file field.
   """
   @spec example_path() :: String.t()
   def example_path do
-    if windows?(),
-      do: "E:/notepad-backup-….npbak",
-      else: "/media/…/notepad-backup-….npbak"
+    case os() do
+      :windows -> "E:/notepad-backup-….npbak"
+      :macos -> "/Volumes/…/notepad-backup-….npbak"
+      :linux -> "/media/…/notepad-backup-….npbak"
+    end
   end
 
-  defp windows?, do: match?({:win32, _}, :os.type())
+  defp os do
+    case :os.type() do
+      {:win32, _} -> :windows
+      {:unix, :darwin} -> :macos
+      _ -> :linux
+    end
+  end
 
   defp unix_drives do
     case os_user() do
@@ -71,7 +102,13 @@ defmodule Notepad.Drives do
   @doc "The name of the OS user running the app (real user id), or nil."
   @spec os_user() :: String.t() | nil
   def os_user do
-    if windows?(), do: System.get_env("USERNAME"), else: unix_user()
+    case os() do
+      :windows -> System.get_env("USERNAME")
+      # macOS has no /proc; the backend runs as the signed-in user with their
+      # own environment.
+      :macos -> System.get_env("USER")
+      :linux -> unix_user()
+    end
   end
 
   defp unix_user do
@@ -97,11 +134,15 @@ defmodule Notepad.Drives do
   """
   @spec home() :: String.t() | nil
   def home do
-    if windows?(), do: windows_home(), else: unix_home()
+    case os() do
+      :windows -> env_dir("USERPROFILE")
+      :macos -> env_dir("HOME")
+      :linux -> unix_home()
+    end
   end
 
-  defp windows_home do
-    case System.get_env("USERPROFILE") do
+  defp env_dir(name) do
+    case System.get_env(name) do
       dir when is_binary(dir) and dir != "" -> if File.dir?(dir), do: dir
       _ -> nil
     end
