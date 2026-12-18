@@ -1,8 +1,8 @@
 # Notepad on Windows
 
 Notepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a Windows
-installer, `notepad-poc_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to build
-it, how to install it, where it keeps its data, and how it differs from the Linux package.
+installer, `OSWORKS Notepad_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to
+build it, how to install it, where it keeps its data, and how it differs from the Linux package.
 
 ## 1. Build the installer
 
@@ -14,7 +14,7 @@ There are two ways to build it. Both give the same file.
 2. Open the repository's **Actions** tab and choose **Windows build** on the left.
 3. Click **Run workflow**, pick the branch, and click **Run workflow** again.
 4. When the run finishes (about 20–40 minutes the first time, less after that), open it and download
-   **notepad-poc-windows** under *Artifacts*. It is a zip that holds the setup `.exe`.
+   **notepad-windows** under *Artifacts*. It is a zip that holds the setup `.exe`.
 
 The workflow (`.github/workflows/windows.yml`) only runs when started this way. It runs the same script as below on a
 GitHub-hosted Windows Server 2022 machine.
@@ -50,17 +50,17 @@ It stops at the first step that fails. Add `-SkipClean` to keep the previous bui
 
 ## 2. Install
 
-1. Double-click `notepad-poc_<version>_x64-setup.exe`. Windows asks once for administrator rights, because Notepad is
-   installed for every user of the PC (in `C:\Program Files\notepad-poc`).
+1. Double-click `OSWORKS Notepad_<version>_x64-setup.exe`. Windows asks once for administrator rights, because Notepad is
+   installed for every user of the PC (in `C:\Program Files\OSWORKS Notepad`).
 2. If the PC has no Microsoft Edge WebView2 Runtime (Windows 11 and up-to-date Windows 10 already have it), the
    installer adds it. This needs the internet once.
-3. Start **notepad-poc** from the Start menu. The first person to open it creates the Admin account, exactly as on
+3. Start **OSWORKS Notepad** from the Start menu. The first person to open it creates the Admin account, exactly as on
    Linux.
 
-Windows SmartScreen may warn that the installer is from an unknown publisher, because the proof of concept is not
+Windows SmartScreen may warn that the installer is from an unknown publisher, because the installer is not yet
 code-signed. Choose **More info → Run anyway**.
 
-To remove it: **Settings → Apps → notepad-poc → Uninstall**. The notes, users and backups are kept.
+To remove it: **Settings → Apps → OSWORKS Notepad → Uninstall**. The notes, users and backups are kept.
 
 ## 3. Where the data is
 
@@ -69,7 +69,7 @@ To remove it: **Settings → Apps → notepad-poc → Uninstall**. The notes, us
 | Notes database, images, daily backups | `C:\ProgramData\OSWORKS Notepad` (shared by every Windows user of the PC) |
 | The app's secret (`secret_key_base`) | `C:\ProgramData\OSWORKS Notepad\secret_key_base`, made by the installer |
 | Error log (one per Windows user) | `%LOCALAPPDATA%\OSWORKS Notepad\logs\notepad.log` |
-| The program | `C:\Program Files\notepad-poc` |
+| The program | `C:\Program Files\OSWORKS Notepad` |
 
 The installer creates the data folder, lets every Windows user of the PC read and write in it, and makes the secret
 once (64 random bytes). Every user can read the secret, but only administrators can change it. As on Linux, an
@@ -89,11 +89,11 @@ To start again from nothing (for a test), uninstall, delete `C:\ProgramData\OSWO
 | Starting the backend | Through the setgid helper | The window starts the bundled release (`rel\bin\notepad.bat`) directly, with no console window |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 
-**Proof-of-concept limit.** Windows has no equivalent of a setgid program that a normal user can run, so the data
+**Known limit.** Windows has no equivalent of a setgid program that a normal user can run, so the data
 folder is shared with every Windows user of the PC. Notepad's own sign-in, roles and Activity log still apply inside
 the app, but a Windows user who opens `C:\ProgramData\OSWORKS Notepad` in File Explorer could copy the database file
-itself. The Linux package does not have this limit (NFR-06). For production on Windows, the backend would run as a
-Windows service under its own account, and only that account would be given the data folder.
+itself. The Linux package does not have this limit (NFR-06). To close this gap, a later version could run the
+backend as a Windows service under its own account, and give only that account the data folder.
 
 ## 5. Status
 

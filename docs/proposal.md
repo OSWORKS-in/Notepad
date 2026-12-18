@@ -1,18 +1,18 @@
-# Notepad Proof of Concept: Proposal
+# Notepad: Proposal
 
 **From:** OS Works
-**For:** the Notepad PoC SRS of 14 December 2026
+**For:** the Notepad SRS of 14 December 2026
 **Status:** DRAFT for discussion. Sections marked [TBD] still need our input.
 
 ---
 
 ## 1. What we will deliver
 
-We will build the Notepad PoC described in the SRS. It is a multi-user notepad desktop app for aBCOS (Debian 13, Xfce, amd64), built with Elixir, Phoenix LiveView and SQLite. It is packaged as one `.deb` file and launched from the Xfce menu.
+We will build Notepad as described in the SRS. It is a multi-user notepad desktop app for aBCOS (Debian 13, Xfce, amd64), built with Elixir, Phoenix LiveView and SQLite. It is packaged as one `.deb` file and launched from the Xfce menu.
 
-The PoC answers the five questions in the SRS. Each answer is backed by the acceptance tests AT-01 to AT-15 and by measurements on a 4 GB PC:
+Notepad answers the five questions in the SRS. Each answer is backed by the acceptance tests AT-01 to AT-15 and by measurements on a 4 GB PC:
 
-| SRS question | How the PoC answers it |
+| SRS question | How Notepad answers it |
 |---|---|
 | Can it be installed as a `.deb` and launched from the menu? | One `notepad-poc_0.1.0_amd64.deb` that bundles its own Erlang runtime; installs with `apt install`, with no internet needed (AT-01) |
 | Does it run well on a 4 GB PC? | Cold start, memory and 10,000-note list and search are measured on a 4 GB, 2-core Debian 13 Xfce machine (NFR-05, AT-13) |
@@ -38,7 +38,7 @@ NFR-12 asks us to evaluate Elixir Desktop against Tauri + ElixirKit. We propose 
 How it fits together:
 
 ```
-Xfce menu → notepad-poc (Tauri window, runs as the signed-in OS user)
+Xfce menu → Notepad (Tauri window, runs as the signed-in OS user)
    └─ starts the Elixir backend (Phoenix on 127.0.0.1, random port)
          └─ SQLite database in /var/lib/notepad-poc/
    └─ opens its window on the backend with a one-time launch key
@@ -59,7 +59,7 @@ Xfce menu → notepad-poc (Tauri window, runs as the signed-in OS user)
 ## 4. Points we would like you to confirm
 
 1. **WebKitGTK on aBCOS (affects AT-01).** The `.deb` needs `libwebkit2gtk-4.1-0` from Debian 13. If the aBCOS image does not already include it, an offline install will stop on that missing package. Options: (a) add it to the aBCOS base image, (b) we ship an offline bundle containing it, or (c) AT-01 is run with access to a Debian mirror. Which do you prefer?
-2. **Limits of "browser access" protection (NFR-08).** The guard stops browsers and other programs from using the app's port. It cannot stop someone who already controls the same OS account, because that person can control the app window too. The app's own sign-in remains the real access control. Is this acceptable for the PoC?
+2. **Limits of "browser access" protection (NFR-08).** The guard stops browsers and other programs from using the app's port. It cannot stop someone who already controls the same OS account, because that person can control the app window too. The app's own sign-in remains the real access control. Is this acceptable?
 3. **Backup format.** A backup is one checked file (`.npbak`) holding all the data, not a raw copy of the database file. It is checksummed, can be restored on SQLite or PostgreSQL, and is never a half-written copy. Please confirm this suits you.
 4. **Search.** Search matches words in the title and body, ignoring case for English letters. Full-text indexing (SQLite FTS5) works on SQLite only, so we left it out to keep both databases on the same code. We will report search speed at 10,000 notes.
 5. **"Total of the amounts listed" (FR-09).** We show both the total for the current page and the total for all notes that match the search. Please tell us if you want only one of them.

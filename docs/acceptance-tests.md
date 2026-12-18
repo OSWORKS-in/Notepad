@@ -1,4 +1,4 @@
-# Notepad PoC: Acceptance Test Results (AT-01 to AT-15)
+# Notepad: Acceptance Test Results (AT-01 to AT-15)
 
 **OS Works** · Draft, 16 Dec 2026
 

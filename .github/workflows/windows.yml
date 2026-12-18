@@ -1,9 +1,9 @@
 name: Windows build
 
-# Builds the Windows installer (notepad-poc_<version>_x64-setup.exe) on a
+# Builds the Windows installer ("OSWORKS Notepad_<version>_x64-setup.exe") on a
 # GitHub-hosted Windows PC. Runs only when started by hand: Actions tab →
 # "Windows build" → Run workflow. The installer is attached to the run as the
-# "notepad-poc-windows" artifact. See docs/windows-build.md.
+# "notepad-windows" artifact. See docs/windows-build.md.
 
 on:
   workflow_dispatch:
@@ -63,7 +63,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: notepad-poc-windows
+          name: notepad-windows
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30

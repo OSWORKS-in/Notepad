@@ -1,4 +1,4 @@
-# Notepad Proof of Concept: Findings Report
+# Notepad: Findings Report
 
 **OS Works** · Draft, 16 Dec 2026 · For the TransAcct Desktop team
 
@@ -18,7 +18,7 @@
 
 ## 2. Desktop shell: Tauri + ElixirKit compared with Elixir Desktop (NFR-12)
 
-We built the PoC with **Tauri v2 and ElixirKit**. We assessed Elixir Desktop from its
+We built Notepad with **Tauri v2 and ElixirKit**. We assessed Elixir Desktop from its
 documentation and source. We did not build the app twice.
 
 | | Tauri + ElixirKit (built) | Elixir Desktop (assessed) |
@@ -186,7 +186,7 @@ backend-and-data budget.
   the brief, but it has less polish than a mature editor library in edge cases such as
   pasting from word processors and editing inside tables. If TransAcct needs more, adopt
   TipTap (MIT) behind the same JSON format.
-- **Terms of Service and Privacy Policy are drafts.** They describe how this PoC
+- **Terms of Service and Privacy Policy are drafts.** They describe how Notepad
   stores data and who can see it. The client's legal team must review them before any
   release.
 - **Images are kept in the database** (5 MB each), so they go into every backup. Many

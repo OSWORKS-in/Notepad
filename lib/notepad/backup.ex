@@ -2,7 +2,7 @@ defmodule Notepad.Backup do
   @moduledoc """
   Backup and restore (FR-15 to FR-17).
 
-  A backup is one file, `notepad-poc-backup-YYYY-MM-DD_HHMMSS.npbak`: gzip-compressed
+  A backup is one file, `notepad-backup-YYYY-MM-DD_HHMMSS.npbak`: gzip-compressed
   text with a header line, one JSON line per row, and a SHA-256 checksum line.
 
     * It is written from one consistent snapshot, so the app can stay in use while
@@ -32,6 +32,8 @@ defmodule Notepad.Backup do
   alias Notepad.Audit.Entry
   alias Notepad.Notes.{Asset, Mark, Note, Version}
 
+  # The first line of every backup file. Unchanged since the first release,
+  # so older backups still restore.
   @magic "notepad-poc-backup"
   @format_version 1
   @extension ".npbak"
@@ -82,10 +84,21 @@ defmodule Notepad.Backup do
             {:ok, stat} <- [File.stat(path, time: :posix)] do
           %{name: name, path: path, size: stat.size, modified: DateTime.from_unix!(stat.mtime)}
         end
-        |> Enum.sort_by(& &1.name, :desc)
+        |> Enum.sort_by(&sort_key(&1.name), :desc)
 
       {:error, _} ->
         []
+    end
+  end
+
+  # Sort by the date in the name, not the whole name: files made before the
+  # rename are called notepad-poc-backup-…, and "poc" would sort them after
+  # newer notepad-backup-… files, so pruning would delete the new ones first.
+  # Files without a date sort as the oldest.
+  defp sort_key(name) do
+    case Regex.run(~r/\d{4}-\d{2}-\d{2}_\d{6}/, name) do
+      [stamp] -> {stamp, name}
+      nil -> {"", name}
     end
   end
 
@@ -142,7 +155,7 @@ defmodule Notepad.Backup do
   end
 
   defp write_backup(dir) do
-    path = Path.join(dir, "notepad-poc-backup-#{LocalTime.file_stamp()}#{@extension}")
+    path = Path.join(dir, "notepad-backup-#{LocalTime.file_stamp()}#{@extension}")
     path = unique_path(path)
     tmp = path <> ".part"
 
