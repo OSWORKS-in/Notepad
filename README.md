@@ -14,16 +14,10 @@ Several people share one computer, each with their own sign-in, notes, history a
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
 
 [![Elixir](https://img.shields.io/badge/Elixir-1.19-4B275F?style=flat-square&logo=elixir&logoColor=white)](https://elixir-lang.org)
-[![Erlang/OTP](https://img.shields.io/badge/Erlang%2FOTP-27-A90533?style=flat-square&logo=erlang&logoColor=white)](https://www.erlang.org)
-[![Phoenix](https://img.shields.io/badge/Phoenix-1.8-FD4F00?style=flat-square&logo=phoenixframework&logoColor=white)](https://www.phoenixframework.org)
-[![LiveView](https://img.shields.io/badge/LiveView-1.2-FD4F00?style=flat-square&logo=phoenixframework&logoColor=white)](https://github.com/phoenixframework/phoenix_live_view)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-optional-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
-[![Rust](https://img.shields.io/badge/Rust-stable-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 
-[Features](#features) · [Screenshots](#screenshots) · [Tech stack](#tech-stack) · [Installation](#installation) · [Development](#development) · [Documentation](#documentation)
+[Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Development](#development) · [Documentation](#documentation)
 
 </div>
 
@@ -88,33 +82,48 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 ---
 
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Language and runtime | Elixir 1.19 on Erlang/OTP 27 |
-| Web framework and UI | Phoenix 1.8, Phoenix LiveView 1.2, Tailwind CSS 4 |
-| Editor | Custom rich-text editor (`contenteditable`) with a LiveView hook |
-| Database | SQLite (default) or PostgreSQL, through Ecto |
-| Desktop shell | Tauri 2 (Rust) with ElixirKit, which starts and stops the Elixir release |
-| Packaging | `.deb` (Debian 12/13), `.exe` installer (Windows 10/11), `.pkg` (macOS) |
-
----
-
 ## Installation
 
 ### Linux (`.deb`)
 
 Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 
-```sh
-# Build dist/notepad-poc_0.2.0_amd64.deb (needs Docker)
-scripts/build-deb.sh
+**Build** (needs Docker):
 
-# Install, remove or purge
-sudo apt install ./dist/notepad-poc_0.2.0_amd64.deb
+```sh
+scripts/build-deb.sh            # → dist/notepad-poc_0.2.0_amd64.deb
+```
+
+**Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
+
+```sh
+sudo apt install ~/Downloads/notepad-poc_0.2.0_amd64.deb
+```
+
+**Open.** Use **Notepad** in the applications menu (Office), or a terminal:
+
+```sh
+osworks-notepad                 # notepad-poc works too
+```
+
+**Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
+
+```sh
+# A newer version (for example 0.2.1 over 0.2.0)
+sudo apt install ~/Downloads/notepad-poc_0.2.1_amd64.deb
+
+# A rebuild with the same version number: apt skips it unless told to reinstall
+sudo apt install --reinstall ~/Downloads/notepad-poc_0.2.0_amd64.deb
+
+# Check the installed version
+dpkg -s notepad-poc | grep '^Version'
+```
+
+**Remove:**
+
+```sh
 sudo apt remove notepad-poc     # keeps notes, users and backups
-sudo apt purge notepad-poc      # deletes all app data and secrets
+sudo apt purge notepad-poc      # also deletes all app data and secrets
 ```
 
 ### Windows (`.exe`)

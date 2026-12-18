@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opens Notepad by OSWORKS from a terminal. Same as running notepad-poc.
+exec /usr/bin/notepad-poc "$@"
