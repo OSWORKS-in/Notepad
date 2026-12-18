@@ -46,6 +46,7 @@
         ],
         "files": {
           "/usr/lib/notepad-poc/notepad-poc-backend": "target/release/notepad-poc-backend",
+          "/usr/bin/osworks-notepad": "../packaging/osworks-notepad",
           "/usr/share/doc/notepad-poc/README.md": "../README.md"
         },
         "postInstallScript": "../packaging/postinst",
