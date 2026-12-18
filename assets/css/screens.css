@@ -44,7 +44,7 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 5px;
+    border-radius: 4px;
     color: var(--color-ink-3);
     cursor: pointer;
     transition:
@@ -149,7 +149,7 @@
     right: 6px;
     width: 24px;
     height: 24px;
-    border-radius: 6px;
+    border-radius: 4px;
   }
 
   .auth-row {
@@ -245,46 +245,16 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    background: color-mix(in oklab, var(--color-surface) 88%, transparent);
-    backdrop-filter: blur(8px);
+    background: var(--color-surface);
     border-bottom: 1px solid var(--color-line-soft);
   }
 
+  /* Only the brand, at the left of the bar. */
   .doc-top-inner {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 10px 20px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .doc-top-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    margin: 0 -8px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--color-ink-3);
-    background: none;
-    cursor: pointer;
-    transition:
-      color 150ms ease,
-      background-color 150ms ease;
-  }
-
-  .doc-top-link:hover {
-    color: var(--color-ink);
-    background: var(--color-hover);
-  }
-
-  .doc-top-link:focus-visible {
-    outline: 2px solid var(--color-brand);
-    outline-offset: 1px;
+    justify-content: flex-start;
+    padding: 10px 24px;
   }
 
   .doc-brand {
@@ -299,11 +269,11 @@
   .doc-article {
     max-width: 720px;
     margin: 0 auto;
-    padding: 56px 20px 72px;
+    padding: 36px 20px 56px;
   }
 
   .doc-article h1 {
-    font-size: 34px;
+    font-size: 26px;
     line-height: 1.2;
     font-weight: 700;
     letter-spacing: -0.015em;
@@ -311,18 +281,18 @@
   }
 
   .doc-updated {
-    margin-top: 10px;
-    font-size: 13px;
+    margin-top: 8px;
+    font-size: 12.5px;
     color: var(--color-ink-3);
   }
 
   .doc-intro {
-    margin-top: 32px;
+    margin-top: 24px;
   }
 
   .doc-prose {
-    font-size: 15.5px;
-    line-height: 1.75;
+    font-size: 14px;
+    line-height: 1.7;
     color: var(--color-ink-2);
   }
 
@@ -366,13 +336,13 @@
   }
 
   .doc-section {
-    margin-top: 40px;
-    scroll-margin-top: 72px;
+    margin-top: 28px;
+    scroll-margin-top: 64px;
   }
 
   .doc-section h2 {
-    margin-bottom: 12px;
-    font-size: 20px;
+    margin-bottom: 8px;
+    font-size: 16.5px;
     line-height: 1.35;
     font-weight: 600;
     color: var(--color-ink);
@@ -392,8 +362,8 @@
     gap: 8px 20px;
     max-width: 720px;
     margin: 0 auto;
-    padding: 18px 20px 22px;
-    font-size: 13px;
+    padding: 16px 20px 20px;
+    font-size: 12.5px;
     color: var(--color-ink-3);
   }
 
@@ -417,19 +387,15 @@
 
   @media (max-width: 639.98px) {
     .doc-article {
-      padding: 36px 18px 56px;
+      padding: 28px 18px 44px;
     }
 
     .doc-article h1 {
-      font-size: 28px;
+      font-size: 23px;
     }
 
     .doc-prose {
-      font-size: 15px;
-    }
-
-    .doc-brand > span {
-      display: none;
+      font-size: 13.5px;
     }
   }
 
@@ -466,26 +432,6 @@
 }
 
 @layer components {
-  /* ── Sidebar legal line ──────────────────────────────────────────────── */
-
-  .sidebar-legal {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px 10px 2px;
-    font-size: 11.5px;
-    color: var(--color-ink-4);
-  }
-
-  .sidebar-legal > a {
-    color: var(--color-ink-3);
-    transition: color var(--ta-dur-fast) ease;
-  }
-
-  .sidebar-legal > a:hover {
-    color: var(--color-brand);
-  }
-
   /* ── Account page ────────────────────────────────────────────────────── */
 
   /* One card: who you are, then tabs. Only one section shows at a time, so
@@ -508,8 +454,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 14px 18px;
-    padding: 20px 24px;
+    gap: 12px 16px;
+    padding: 16px 18px;
     background:
       radial-gradient(
         520px 160px at 0% 0%,
@@ -574,7 +520,7 @@
   .acct-tabs {
     display: flex;
     gap: 4px;
-    padding: 0 20px;
+    padding: 0 14px;
     border-top: 1px solid var(--color-line-soft);
     border-bottom: 1px solid var(--color-line);
   }
@@ -589,7 +535,7 @@
     color: var(--color-ink-3);
     font-size: 13px;
     font-weight: 500;
-    transition: color var(--ta-dur-fast) ease;
+    transition: color var(--ta-dur-fast) var(--ease-out);
   }
 
   .acct-tab:hover {
@@ -616,17 +562,18 @@
     height: 2px;
     border-radius: 2px 2px 0 0;
     background: var(--color-brand);
+    animation: tab-line var(--ta-dur) var(--ease-out);
   }
 
   /* The same height for every tab, so switching never moves the page. */
   .acct-body {
     min-height: 372px;
-    padding: 22px 24px 24px;
+    padding: 16px 18px 18px;
   }
 
   .acct-section {
     max-width: 600px;
-    animation: fade-in var(--ta-dur) ease;
+    animation: page-in 180ms var(--ease-out);
   }
 
   .acct-section-head {
@@ -658,9 +605,9 @@
     display: grid;
     grid-template-columns: minmax(0, 280px) minmax(0, 1fr) minmax(0, 360px);
     grid-template-areas: "photo info password";
-    gap: 20px;
+    gap: 12px;
     align-items: start;
-    animation: fade-in var(--ta-dur) ease;
+    animation: page-in 180ms var(--ease-out);
   }
 
   #photo-card {
@@ -685,9 +632,9 @@
   }
 
   .profile-card {
-    padding: 18px 20px 20px;
+    padding: 14px 16px 16px;
     border: 1px solid var(--color-line-soft);
-    border-radius: 8px;
+    border-radius: var(--ta-radius-md);
     background: var(--color-surface);
     transition: border-color var(--ta-dur-fast) ease, box-shadow var(--ta-dur-fast) ease;
   }
@@ -710,7 +657,7 @@
     place-items: center;
     width: 100%;
     height: 100%;
-    border-radius: 12px;
+    border-radius: var(--ta-radius-lg);
     object-fit: cover;
     box-shadow: 0 0 0 1px var(--color-line);
   }
@@ -1058,7 +1005,7 @@
     gap: 5px;
     height: 54px;
     padding: 7px;
-    border-radius: 6px;
+    border-radius: 4px;
     background: #f6f6f7;
     border: 1px solid #e5e5ea;
   }
@@ -1112,4 +1059,9 @@
   .reveal-btn[aria-pressed="true"] .reveal-hide {
     display: block;
   }
+}
+
+/* The open Account tab's underline grows in from the middle. */
+@keyframes tab-line {
+  from { opacity: 0; transform: scaleX(0.4); }
 }

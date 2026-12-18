@@ -34,7 +34,16 @@ if config_env() == :prod do
   # request is let in at all.
   config :notepad, :desktop_guard, true
 
-  data_dir = System.get_env("NOTEPAD_DATA_DIR", "/var/lib/notepad-poc")
+  # On Windows the installer makes one shared folder for every Windows user of
+  # the PC: %ProgramData%\OSWORKS Notepad (see docs/windows-build.md).
+  windows? = match?({:win32, _}, :os.type())
+
+  default_data_dir =
+    if windows?,
+      do: Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSWORKS Notepad"),
+      else: "/var/lib/notepad-poc"
+
+  data_dir = System.get_env("NOTEPAD_DATA_DIR", default_data_dir)
   config :notepad, :data_dir, data_dir
 
   case System.get_env("NOTEPAD_DB", "sqlite") do
@@ -57,14 +66,26 @@ if config_env() == :prod do
   # of the OS user running the app, so there is something to read when a
   # problem is reported: $XDG_STATE_HOME/notepad-poc/notepad.log, else
   # ~/.local/state/notepad-poc/notepad.log. At most 3 files of 1 MB; it never
-  # holds the text of a note.
+  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSWORKS Notepad\logs.
   log_dir =
-    System.get_env("NOTEPAD_LOG_DIR") ||
-      Path.join(
-        System.get_env("XDG_STATE_HOME") ||
-          Path.join(System.user_home() || "/tmp", ".local/state"),
-        "notepad-poc"
-      )
+    cond do
+      dir = System.get_env("NOTEPAD_LOG_DIR") ->
+        dir
+
+      windows? ->
+        Path.join([
+          System.get_env("LOCALAPPDATA") || System.tmp_dir!(),
+          "OSWORKS Notepad",
+          "logs"
+        ])
+
+      true ->
+        Path.join(
+          System.get_env("XDG_STATE_HOME") ||
+            Path.join(System.user_home() || "/tmp", ".local/state"),
+          "notepad-poc"
+        )
+    end
 
   if File.mkdir_p(log_dir) == :ok do
     config :notepad, :logger, [
@@ -82,8 +103,14 @@ if config_env() == :prod do
     ]
   end
 
-  # The secret is generated at install time by the package's postinst (NFR-09).
-  secret_file = System.get_env("NOTEPAD_SECRET_FILE", "/etc/notepad-poc/secret_key_base")
+  # The secret is generated at install time (NFR-09): by the package's postinst
+  # on Linux, by the installer's hook (packaging/windows/hooks.nsh) on Windows.
+  default_secret_file =
+    if windows?,
+      do: Path.join(data_dir, "secret_key_base"),
+      else: "/etc/notepad-poc/secret_key_base"
+
+  secret_file = System.get_env("NOTEPAD_SECRET_FILE", default_secret_file)
 
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||
@@ -92,7 +119,7 @@ if config_env() == :prod do
           String.trim(secret)
 
         {:error, reason} ->
-          raise "cannot read #{secret_file} (#{:file.format_error(reason)}); reinstall the package"
+          raise "cannot read #{secret_file} (#{:file.format_error(reason)}); reinstall Notepad"
       end
 
   # Port 0 lets the OS pick a free port; the real port is reported to the window.

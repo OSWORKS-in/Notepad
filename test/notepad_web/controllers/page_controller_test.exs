@@ -16,7 +16,9 @@ defmodule NotepadWeb.PageControllerTest do
       end
     end
 
-    test "are a plain document with numbered sections and a Print button", %{conn: conn} do
+    test "are a plain document with numbered sections, the brand at the top and a footer", %{
+      conn: conn
+    } do
       for {path, first, other} <- [
             {~p"/terms", "terms-who", "/privacy"},
             {~p"/privacy", "privacy-what", "/terms"}
@@ -26,7 +28,8 @@ defmodule NotepadWeb.PageControllerTest do
 
         assert [_] = doc |> LazyHTML.query("section##{first}.doc-section") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("h2##{first}-title") |> Enum.to_list()
-        assert [_] = doc |> LazyHTML.query("#doc-print[data-print]") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query(".doc-top #doc-logo") |> Enum.to_list()
+        assert [] = doc |> LazyHTML.query("#doc-print, #doc-back, [data-print]") |> Enum.to_list()
         assert [] = doc |> LazyHTML.query("#doc-toc, #doc-summary, .doc-point") |> Enum.to_list()
         assert body =~ "OSWORKS"
         assert body =~ "office@osworks.in"

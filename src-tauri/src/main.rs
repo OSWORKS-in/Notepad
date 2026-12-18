@@ -4,8 +4,9 @@
 //!
 //! 1. opens an ElixirKit PubSub channel on 127.0.0.1 (random port);
 //! 2. makes a one-time launch token (32 random bytes);
-//! 3. starts the backend: in a release build through the setgid helper
-//!    `notepad-poc-backend`, in a debug build with `mix phx.server`;
+//! 3. starts the backend: in a release build on Linux through the setgid
+//!    helper `notepad-poc-backend`, on Windows the bundled release's
+//!    `notepad.bat` directly, and in a debug build with `mix phx.server`;
 //! 4. shows a "Starting…" page until the backend says "ready" with the port it
 //!    listens on and our token (so no other program can redirect the window);
 //! 5. opens `http://127.0.0.1:<port>/desktop/auth?t=<token>`.
@@ -309,13 +310,27 @@ fn stop_backend(shell: &Shell) {
 
 fn kill_backend(shell: &Shell) {
     if let Some(mut child) = shell.backend.lock().unwrap().take() {
+        // On Windows the child is cmd.exe running notepad.bat; killing it
+        // alone would leave erl.exe running, so end the whole process tree.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let _ = Command::new("taskkill")
+                .args(["/PID", &child.id().to_string(), "/T", "/F"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
         let _ = child.kill();
         let _ = child.wait();
     }
 }
 
-/// In a release build: the setgid helper installed next to the bundled
-/// release. In a debug build (`cargo tauri dev`): `mix phx.server` in the
+/// Windows: start a console program without flashing a console window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// In a release build: the bundled release (on Linux through the setgid
+/// helper). In a debug build (`cargo tauri dev`): `mix phx.server` in the
 /// Phoenix project, using the developer's database.
 fn backend_command(app: &AppHandle) -> Command {
     if cfg!(debug_assertions) {
@@ -325,16 +340,52 @@ fn backend_command(app: &AppHandle) -> Command {
             .env("PORT", "0");
         command
     } else {
-        let dir = app
-            .path()
-            .resource_dir()
-            .unwrap_or_else(|_| "/usr/lib/notepad-poc".into());
-        let mut command = Command::new(dir.join("notepad-poc-backend"));
-        // The helper clears the environment itself; clear it here too so
-        // nothing of ours leaks into its error messages.
-        command.env_clear();
-        command
+        release_command(app)
     }
+}
+
+/// Linux: the setgid helper installed next to the bundled release. It starts
+/// the release with the `notepad` group, which alone can open the database.
+#[cfg(unix)]
+fn release_command(app: &AppHandle) -> Command {
+    let dir = app
+        .path()
+        .resource_dir()
+        .unwrap_or_else(|_| "/usr/lib/notepad-poc".into());
+    let mut command = Command::new(dir.join("notepad-poc-backend"));
+    // The helper clears the environment itself; clear it here too so
+    // nothing of ours leaks into its error messages.
+    command.env_clear();
+    command
+}
+
+/// Windows: the bundled release's `bin\notepad.bat start`, with no console
+/// window. The data folder is the shared one the installer made in
+/// ProgramData (see config/runtime.exs and docs/windows-build.md).
+#[cfg(windows)]
+fn release_command(app: &AppHandle) -> Command {
+    use std::os::windows::process::CommandExt;
+
+    let dir = app.path().resource_dir().unwrap_or_else(|_| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Into::into))
+            .unwrap_or_default()
+    });
+    // The install folder is not writable for a normal user, so anything the
+    // release writes at run time (and a crash dump) goes to the user's temp.
+    let temp = std::env::temp_dir();
+    let mut command = elixirkit::release(dir.join("rel"), "notepad");
+    command
+        .env("PHX_SERVER", "true")
+        .env("RELEASE_DISTRIBUTION", "none")
+        // Unused without distribution, but the script reads a file for it
+        // when unset; a fresh random value is simpler and never shared.
+        .env("RELEASE_COOKIE", launch_token())
+        .env("RELEASE_TMP", &temp)
+        .current_dir(&temp)
+        .creation_flags(CREATE_NO_WINDOW);
+    command
 }
 
 /// 32 random bytes from the OS, as 64 lowercase hex characters.
