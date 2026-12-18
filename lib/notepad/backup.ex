@@ -17,8 +17,8 @@ defmodule Notepad.Backup do
   all data in one transaction. If anything fails, nothing changes. Everyone is
   signed out afterwards.
 
-  Sessions and failed sign-in counters are not backed up. Images are stored
-  in the file as base64 text.
+  Sessions and failed sign-in counters are not backed up. Images and profile
+  photos are stored in the file as base64 text.
 
   A backup made by an older version of the app (from data version
   20261216000004, release 0.1.0, on) can still be restored: tables and columns it does not
@@ -28,7 +28,7 @@ defmodule Notepad.Backup do
   import Ecto.Query
   require Logger
   alias Notepad.{Accounts, Audit, Authz, LocalTime, Repo}
-  alias Notepad.Accounts.{LoginAttempt, Session, User}
+  alias Notepad.Accounts.{LoginAttempt, Photo, Session, User}
   alias Notepad.Audit.Entry
   alias Notepad.Notes.{Asset, Mark, Note, Version}
 
@@ -38,6 +38,7 @@ defmodule Notepad.Backup do
   # Parents before children: rows are restored in this order.
   @tables [
     {"users", User},
+    {"user_photos", Photo},
     {"notes", Note},
     {"note_versions", Version},
     {"note_marks", Mark},
@@ -432,6 +433,7 @@ defmodule Notepad.Backup do
         Repo.delete_all(Mark)
         Repo.delete_all(Version)
         Repo.delete_all(Note)
+        Repo.delete_all(Photo)
         Repo.delete_all(User)
 
         # The file is checked again while it is read, in case it changed since the

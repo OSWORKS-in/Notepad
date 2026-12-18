@@ -82,9 +82,20 @@ defmodule NotepadWeb.Admin.UsersLive do
         <.table id="users" rows={@streams.users}>
           <:col :let={{_id, user}} label="User">
             <span class="inline-flex items-center gap-2.5">
-              <.avatar name={user.username} />
-              <span class={["font-medium", if(user.active, do: "text-ink", else: "text-ink-3")]}>
-                {user.username}
+              <.avatar user={user} />
+              <span class="min-w-0">
+                <span class={[
+                  "block truncate font-medium",
+                  if(user.active, do: "text-ink", else: "text-ink-3")
+                ]}>
+                  {display_name(user)}
+                </span>
+                <span
+                  :if={display_name(user) != user.username}
+                  class="block truncate text-[12px] text-ink-3"
+                >
+                  {user.username}
+                </span>
               </span>
               <span :if={user.id == @current_user.id} class="text-[12px] text-ink-4">(you)</span>
             </span>

@@ -5,12 +5,12 @@
 
 // The three font choices, as CSS font lists. Must match Doc.fonts/0.
 export const FONTS = {
-  sans: "Inter, ui-sans-serif, system-ui, sans-serif",
+  sans: "'Noto Sans', ui-sans-serif, system-ui, sans-serif",
   serif: "Georgia, Cambria, serif",
   mono: "ui-monospace, monospace",
 }
 
-export const FONT_LABELS = {sans: "Inter", serif: "Serif", mono: "Mono"}
+export const FONT_LABELS = {sans: "Noto Sans", serif: "Serif", mono: "Mono"}
 
 // Text colours and highlight colours offered in the toolbar. Any #rrggbb is
 // accepted, these are just the swatches.

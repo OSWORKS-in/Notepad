@@ -1,8 +1,7 @@
 defmodule NotepadWeb.NotesLive.Editor do
   @moduledoc """
   The open note (FR-06): a bar with the save status, a formatting toolbar, a
-  large title with a character counter, the optional amount and the note's
-  rich text.
+  large title with a character counter and the note's rich text.
 
   The text box, the toolbar and the title are run in the browser by the
   `RichEditor` hook (`assets/js/editor/hook.js`), which saves on its own a
@@ -15,7 +14,7 @@ defmodule NotepadWeb.NotesLive.Editor do
   """
   use NotepadWeb, :html
 
-  alias Notepad.{LocalTime, Money}
+  alias Notepad.LocalTime
   alias NotepadWeb.NotesLive.Doc
 
   @text_colors [
@@ -48,7 +47,6 @@ defmodule NotepadWeb.NotesLive.Editor do
   attr :confirm_delete, :boolean, required: true
   attr :conflict, :any, default: nil
   attr :title_error, :string, default: nil
-  attr :amount_error, :string, default: nil
   attr :panel_open, :boolean, required: true
   attr :uploads, :map, required: true
   attr :can_delete, :boolean, default: false
@@ -165,24 +163,9 @@ defmodule NotepadWeb.NotesLive.Editor do
               </p>
 
               <div class="editor-meta">
-                <span id={"amount-wrap-" <> @editor_key} phx-update="ignore">
-                  <label class="amount-chip" title="Amount in rupees (optional)">
-                    <span aria-hidden="true">₹</span>
-                    <input
-                      type="text"
-                      id="note_amount"
-                      name="note[amount]"
-                      value={Money.to_input(@note.amount_paise)}
-                      inputmode="decimal"
-                      placeholder="0.00"
-                      aria-label="Amount in rupees (optional)"
-                      aria-describedby="amount-error"
-                    />
-                  </label>
-                </span>
                 <span :if={@note.id} class="meta-item">
-                  <.avatar name={@note.owner.username} size="sm" />
-                  {@note.owner.username}
+                  <.avatar user={@note.owner} size="sm" />
+                  {display_name(@note.owner)}
                 </span>
                 <span
                   :if={@note.id}
@@ -199,9 +182,6 @@ defmodule NotepadWeb.NotesLive.Editor do
                   New note · saved as soon as it has a title
                 </span>
               </div>
-              <p :if={@amount_error} id="amount-error" class="field-error">
-                <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@amount_error}
-              </p>
             </form>
 
             <div
@@ -335,11 +315,11 @@ defmodule NotepadWeb.NotesLive.Editor do
             aria-expanded="false"
             title="Font"
           >
-            <span data-font-label class="rt-btn-label">Inter</span>
+            <span data-font-label class="rt-btn-label">Noto Sans</span>
             <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
           </button>
           <div class="rt-menu" role="menu" data-rt-menu hidden>
-            <.menu_item cmd="font" value="sans"><span class="font-sans">Inter</span></.menu_item>
+            <.menu_item cmd="font" value="sans"><span class="font-sans">Noto Sans</span></.menu_item>
             <.menu_item cmd="font" value="serif">
               <span style={"font-family: " <> Doc.fonts()["serif"]}>Serif</span>
             </.menu_item>

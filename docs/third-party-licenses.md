@@ -329,4 +329,4 @@ plainly permissive licence and are discussed in the README.
 
 | Asset | Version | Licence | |
 |---|---|---|---|
-| Inter (priv/static/fonts) | 4.1 | OFL-1.1 (licence text in priv/static/fonts/Inter-OFL.txt) |  |
+| Noto Sans (priv/static/fonts) | 2.004 | OFL-1.1 (licence text in priv/static/fonts/NotoSans-OFL.txt) |  |

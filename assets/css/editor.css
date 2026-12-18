@@ -171,8 +171,8 @@
     display: flex;
     align-items: center;
     gap: 1px;
-    padding-right: 4px;
-    margin-right: 3px;
+    padding-right: 3px;
+    margin-right: 2px;
     border-right: 1px solid var(--color-line);
   }
 
@@ -235,7 +235,7 @@
 
   .rt-btn-wide {
     justify-content: space-between;
-    min-width: 112px;
+    min-width: 108px;
     padding: 0 6px 0 9px;
     font-weight: 500;
   }
@@ -739,7 +739,8 @@
     pointer-events: none;
   }
 
-  .rt-content .rt-hint::before {
+  /* Only a line of its own: never inside a list item, cell or quote. */
+  .rt-content > p.rt-hint::before {
     content: "Press / for commands";
     position: absolute;
     color: var(--color-ink-4);

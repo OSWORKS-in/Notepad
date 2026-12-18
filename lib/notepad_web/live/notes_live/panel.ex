@@ -194,12 +194,6 @@ defmodule NotepadWeb.NotesLive.Panel do
             <.person user={@editor} at={@note.updated_at} />
           </dd>
         </div>
-        <div id="fact-amount">
-          <dt>Amount</dt>
-          <dd>
-            {if @note.amount_paise, do: Money.format(@note.amount_paise), else: "None"}
-          </dd>
-        </div>
       </dl>
     <% else %>
       <p class="panel-note">The rest fills in once the note is saved: give it a title.</p>
@@ -215,10 +209,10 @@ defmodule NotepadWeb.NotesLive.Panel do
     ~H"""
     <span class="info-person">
       <span class="min-w-0 text-right">
-        <span class="block truncate">{(@user && @user.username) || "—"}</span>
+        <span class="block truncate">{(@user && display_name(@user)) || "—"}</span>
         <span class="info-sub" title={LocalTime.format(@at)}>{LocalTime.friendly(@at)}</span>
       </span>
-      <.avatar :if={@user} name={@user.username} size="sm" />
+      <.avatar :if={@user} user={@user} size="sm" />
     </span>
     """
   end
