@@ -34,14 +34,23 @@ if config_env() == :prod do
   # request is let in at all.
   config :notepad, :desktop_guard, true
 
-  # On Windows the installer makes one shared folder for every Windows user of
-  # the PC: %ProgramData%\OSWORKS Notepad (see docs/windows-build.md).
-  windows? = match?({:win32, _}, :os.type())
+  # On Windows and macOS the installer makes one shared folder for every user of
+  # the computer: %ProgramData%\OSWORKS Notepad on Windows, /Library/Application
+  # Support/OSWORKS Notepad on macOS (see docs/windows-build.md and
+  # docs/macos-build.md).
+  os =
+    case :os.type() do
+      {:win32, _} -> :windows
+      {:unix, :darwin} -> :macos
+      _ -> :linux
+    end
 
   default_data_dir =
-    if windows?,
-      do: Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSWORKS Notepad"),
-      else: "/var/lib/notepad-poc"
+    case os do
+      :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSWORKS Notepad")
+      :macos -> "/Library/Application Support/OSWORKS Notepad"
+      :linux -> "/var/lib/notepad-poc"
+    end
 
   data_dir = System.get_env("NOTEPAD_DATA_DIR", default_data_dir)
   config :notepad, :data_dir, data_dir
@@ -66,13 +75,17 @@ if config_env() == :prod do
   # of the OS user running the app, so there is something to read when a
   # problem is reported: $XDG_STATE_HOME/notepad-poc/notepad.log, else
   # ~/.local/state/notepad-poc/notepad.log. At most 3 files of 1 MB; it never
-  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSWORKS Notepad\logs.
+  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSWORKS Notepad\logs;
+  # on macOS: ~/Library/Logs/OSWORKS Notepad.
   log_dir =
     cond do
       dir = System.get_env("NOTEPAD_LOG_DIR") ->
         dir
 
-      windows? ->
+      os == :macos ->
+        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSWORKS Notepad"])
+
+      os == :windows ->
         Path.join([
           System.get_env("LOCALAPPDATA") || System.tmp_dir!(),
           "OSWORKS Notepad",
@@ -104,11 +117,12 @@ if config_env() == :prod do
   end
 
   # The secret is generated at install time (NFR-09): by the package's postinst
-  # on Linux, by the installer's hook (packaging/windows/hooks.nsh) on Windows.
+  # on Linux, by the installer's hook (packaging/windows/hooks.nsh) on Windows,
+  # by the installer's postinstall script (packaging/macos/scripts) on macOS.
   default_secret_file =
-    if windows?,
-      do: Path.join(data_dir, "secret_key_base"),
-      else: "/etc/notepad-poc/secret_key_base"
+    if os == :linux,
+      do: "/etc/notepad-poc/secret_key_base",
+      else: Path.join(data_dir, "secret_key_base")
 
   secret_file = System.get_env("NOTEPAD_SECRET_FILE", default_secret_file)
 

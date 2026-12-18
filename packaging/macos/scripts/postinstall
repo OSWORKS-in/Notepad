@@ -1,0 +1,31 @@
+#!/bin/sh
+# OSWORKS Notepad for macOS, postinstall: shared data folder and the secret.
+# macOS Installer runs this as root after copying the app to /Applications.
+# Safe to run again (reinstall, upgrade).
+set -e
+
+DATA="/Library/Application Support/OSWORKS Notepad"
+SECRET="$DATA/secret_key_base"
+
+# The database lives here, shared by every person who signs in to this Mac:
+# they are all in the "staff" group, and others get nothing. On macOS a new
+# file always takes its folder's group, and the app keeps new files usable by
+# the group (umask 007, rel/env.sh.eex), so the next person can open them.
+mkdir -p "$DATA"
+chown root:staff "$DATA"
+chmod 0770 "$DATA"
+# Files left by an earlier version: make sure the group can use them.
+find "$DATA" -mindepth 1 ! -name secret_key_base \
+  \( -type d -exec chgrp staff {} + -exec chmod g+rwx,o-rwx {} + \) \
+  -o \( -type f -exec chgrp staff {} + -exec chmod g+rw,o-rwx {} + \)
+
+# A secret made on this Mac at install time, never shipped (NFR-09). Readable
+# by the group, changeable by an administrator only.
+if [ ! -s "$SECRET" ]; then
+  ( umask 077 && head -c 64 /dev/urandom | base64 | tr -d '\n' > "$SECRET.new" )
+  chown root:staff "$SECRET.new"
+  chmod 0640 "$SECRET.new"
+  mv -f "$SECRET.new" "$SECRET"
+fi
+
+exit 0

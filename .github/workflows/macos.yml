@@ -1,0 +1,77 @@
+name: macOS build
+
+# Builds the macOS installer ("OSWORKS Notepad_<version>_<arch>.pkg") on a
+# GitHub-hosted Mac. Runs only when started by hand: Actions tab → "macOS build"
+# → Run workflow, choosing Apple Silicon or Intel. The package is attached to
+# the run as the "notepad-macos-<arch>" artifact. See docs/macos-build.md.
+#
+# erlef/setup-beam installs Erlang/OTP on macOS from erlef/otp_builds, which
+# links OpenSSL statically, so the bundled VM runs on Macs without Homebrew.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chip:
+        description: "Mac chip to build for"
+        type: choice
+        options:
+          - apple-silicon
+          - intel
+        default: apple-silicon
+
+permissions:
+  contents: read
+
+env:
+  ELIXIR_VERSION: "1.19.5"
+  OTP_VERSION: "27.3"
+
+jobs:
+  installer:
+    name: Installer (${{ inputs.chip }})
+    runs-on: ${{ inputs.chip == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Elixir deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: mac-${{ inputs.chip }}-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mac-${{ inputs.chip }}-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-
+
+      - name: Cache Cargo registry and the Tauri CLI
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-tauri
+          key: mac-${{ inputs.chip }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: mac-${{ inputs.chip }}-cargo-
+
+      - name: Install the Tauri CLI
+        run: |
+          if [ ! -x "$HOME/.cargo/bin/cargo-tauri" ]; then
+            cargo install tauri-cli --version "^2" --locked
+          fi
+          cargo tauri --version
+
+      - name: Build the installer
+        run: scripts/build-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notepad-macos-${{ inputs.chip }}
+          path: dist/*.pkg
+          if-no-files-found: error
+          retention-days: 30
