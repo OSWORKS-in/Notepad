@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="OSWORKS">
+  <title>OSWORKS</title>
+  <style>
+    .shine { animation: shine 3.2s ease-in-out infinite; }
+    .spark { transform-box: fill-box; transform-origin: center; opacity: 0; animation: spark 3.2s ease-in-out infinite; }
+    .s2 { animation-delay: .45s; }
+    .s3 { animation-delay: .9s; }
+    .s4 { animation-delay: 1.35s; }
+    .bars { animation: glow 3.2s ease-in-out infinite; }
+    @keyframes shine {
+      0%       { transform: translateX(-260px); }
+      55%, 100% { transform: translateX(640px); }
+    }
+    @keyframes spark {
+      0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
+      18%      { opacity: 1; transform: scale(1) rotate(45deg); }
+      36%      { opacity: 0; transform: scale(.2) rotate(90deg); }
+    }
+    @keyframes glow {
+      0%, 100% { filter: brightness(1); }
+      30%      { filter: brightness(1.25); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shine, .spark, .bars { animation: none; }
+    }
+  </style>
+  <defs>
+    <path id="corner" d="M240 50H104L62 92V240H122V130Q122 110 142 110H240Z"/>
+    <clipPath id="clip">
+      <use href="#corner"/>
+      <use href="#corner" transform="translate(512 0) scale(-1 1)"/>
+      <use href="#corner" transform="translate(0 512) scale(1 -1)"/>
+      <use href="#corner" transform="translate(512 512) scale(-1 -1)"/>
+      <rect x="180" y="166" width="152" height="42"/>
+      <rect x="180" y="235" width="152" height="42"/>
+      <rect x="180" y="304" width="152" height="42"/>
+    </clipPath>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c838d"/>
+      <stop offset=".5" stop-color="#5f6670"/>
+      <stop offset="1" stop-color="#4b515a"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7a2e"/>
+      <stop offset="1" stop-color="#ea4f12"/>
+    </linearGradient>
+    <path id="star" d="M0-30C3-6 6-3 30 0C6 3 3 6 0 30C-3 6-6 3-30 0C-6-3-3-6 0-30Z" />
+  </defs>
+
+  <g fill="url(#metal)">
+    <use href="#corner"/>
+    <use href="#corner" transform="translate(512 0) scale(-1 1)"/>
+    <use href="#corner" transform="translate(0 512) scale(1 -1)"/>
+    <use href="#corner" transform="translate(512 512) scale(-1 -1)"/>
+  </g>
+  <g class="bars" fill="url(#flame)">
+    <rect x="180" y="166" width="152" height="42"/>
+    <rect x="180" y="235" width="152" height="42"/>
+    <rect x="180" y="304" width="152" height="42"/>
+  </g>
+
+  <g clip-path="url(#clip)">
+    <g class="shine">
+      <polygon points="40,-20 150,-20 60,532 -50,532" fill="url(#band)"/>
+    </g>
+  </g>
+
+  <g fill="#ffc45c">
+    <g transform="translate(98 62)"><use href="#star" class="spark"/></g>
+    <g transform="translate(352 140) scale(.8)"><use href="#star" class="spark s2"/></g>
+    <g transform="translate(424 318) scale(1.1)"><use href="#star" class="spark s3"/></g>
+    <g transform="translate(176 446) scale(.9)"><use href="#star" class="spark s4"/></g>
+  </g>
+</svg>
