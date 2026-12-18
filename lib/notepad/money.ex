@@ -7,8 +7,7 @@ defmodule Notepad.Money do
 
   Accepted input: up to 11 rupee digits and up to 2 decimal places, optionally
   with a leading `₹`, spaces and Indian or Western thousands separators
-  (`1,23,456.78`, `123,456.78`). Negative amounts are not accepted in this proof
-  of concept. The 11-digit limit keeps the sum of very many notes inside a 64-bit
+  (`1,23,456.78`, `123,456.78`). Negative amounts are not accepted. The 11-digit limit keeps the sum of very many notes inside a 64-bit
   integer on both databases.
   """
 

@@ -23,7 +23,7 @@
     ],
     "publisher": "OSWORKS",
     "category": "Productivity",
-    "shortDescription": "Multi-user notepad (proof of concept)",
+    "shortDescription": "Multi-user notepad for one PC",
     "longDescription": "A small multi-user notepad for one PC. Notes with amounts in rupees, an activity log, backup to a USB drive and restore. Works offline; data stays on this PC.",
     "icon": [
       "icons/32x32.png",

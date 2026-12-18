@@ -93,13 +93,13 @@ sudo apt purge notepad-poc      # deletes all app data & secrets
 
 ## Build & Install (Windows `.exe`)
 
-A Windows 10/11 (x64) installer, `notepad-poc_0.2.0_x64-setup.exe`, is built in either of two ways:
+A Windows 10/11 (x64) installer, `OSWORKS Notepad_0.2.0_x64-setup.exe`, is built in either of two ways:
 
-- **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-poc-windows` artifact from the finished run.
+- **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact from the finished run.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\notepad-poc_0.2.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.2.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. Full steps and the Windows limits: [docs/windows-build.md](docs/windows-build.md).
