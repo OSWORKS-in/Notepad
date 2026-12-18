@@ -16,27 +16,34 @@ defmodule NotepadWeb.PageControllerTest do
       end
     end
 
-    test "have a contents list, an At a glance strip and a Print button", %{conn: conn} do
-      for {path, first} <- [{~p"/terms", "terms-who"}, {~p"/privacy", "privacy-what"}] do
-        doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
+    test "are a plain document with numbered sections and a Print button", %{conn: conn} do
+      for {path, first, other} <- [
+            {~p"/terms", "terms-who", "/privacy"},
+            {~p"/privacy", "privacy-what", "/terms"}
+          ] do
+        body = conn |> get(path) |> html_response(200)
+        doc = LazyHTML.from_document(body)
 
-        assert [_] = doc |> LazyHTML.query("#doc-toc a[href='##{first}']") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("section##{first}.doc-section") |> Enum.to_list()
-        assert [_] = doc |> LazyHTML.query("#doc-summary .doc-point") |> Enum.take(1)
+        assert [_] = doc |> LazyHTML.query("h2##{first}-title") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("#doc-print[data-print]") |> Enum.to_list()
-        assert [_] = doc |> LazyHTML.query("#doc-terms[href='/terms']") |> Enum.to_list()
-        assert [_] = doc |> LazyHTML.query("#doc-privacy[href='/privacy']") |> Enum.to_list()
+        assert [_] = doc |> LazyHTML.query("#doc-other[href='#{other}']") |> Enum.to_list()
+        assert [] = doc |> LazyHTML.query("#doc-toc, #doc-summary, .doc-point") |> Enum.to_list()
+        assert body =~ "OSWORKS"
+        refute body =~ "OS Works"
       end
     end
 
-    test "every contents link points at a section on the page", %{conn: conn} do
+    test "number their sections in order", %{conn: conn} do
       for path <- [~p"/terms", ~p"/privacy"] do
         doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
-        links = doc |> LazyHTML.query("#doc-toc a") |> LazyHTML.attribute("href")
-        ids = doc |> LazyHTML.query(".doc-section") |> LazyHTML.attribute("id")
+        titles = doc |> LazyHTML.query(".doc-section h2") |> Enum.map(&LazyHTML.text/1)
 
-        assert length(links) > 5
-        assert links == Enum.map(ids, &("#" <> &1))
+        assert length(titles) > 5
+
+        for {title, n} <- Enum.with_index(titles, 1) do
+          assert String.starts_with?(title, "#{n}. ")
+        end
       end
     end
 

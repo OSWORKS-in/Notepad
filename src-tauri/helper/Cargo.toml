@@ -2,7 +2,7 @@
 name = "notepad-poc-backend"
 version = "0.1.0"
 description = "Starts the Notepad backend with the notepad group (installed setgid)"
-authors = ["OS Works"]
+authors = ["OSWORKS"]
 edition = "2021"
 rust-version = "1.80"
 publish = false

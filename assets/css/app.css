@@ -4,7 +4,7 @@
    osworks-ui.css the component kit in plain CSS (buttons, fields, tables...)
 
    Everything is served by the app itself; nothing is fetched from the
-   network (NFR-02). Inter is bundled in priv/static/fonts. */
+   network (NFR-02). Noto Sans is bundled in priv/static/fonts. */
 
 @import "tailwindcss" source(none);
 @import "phoenix-colocated/notepad/colocated.css";
@@ -20,20 +20,69 @@
 /* Makes "hero-#{ICON}" classes available (icons are bundled at build time). */
 @plugin "../vendor/heroicons";
 
+/* Noto Sans, bundled as static weights 400-700 (priv/static/fonts). */
 @font-face {
-  font-family: "Inter";
+  font-family: "Noto Sans";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/InterVariable.woff2") format("woff2");
+  src: url("/fonts/NotoSans-Regular.ttf") format("truetype");
 }
 
 @font-face {
-  font-family: "Inter";
+  font-family: "Noto Sans";
   font-style: italic;
-  font-weight: 100 900;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/InterVariable-Italic.woff2") format("woff2");
+  src: url("/fonts/NotoSans-Italic.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/NotoSans-Medium.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/NotoSans-MediumItalic.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/NotoSans-SemiBold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/NotoSans-SemiBoldItalic.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/NotoSans-Bold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/NotoSans-BoldItalic.ttf") format("truetype");
 }
 
 /* `dark:` applies for <html class="dark">, and for data-theme="system" when

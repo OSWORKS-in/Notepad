@@ -80,51 +80,6 @@ document.addEventListener("click", e => {
   if (e.target.closest("[data-print]")) window.print()
 })
 
-// Terms and Privacy: the "On this page" list marks the section being read.
-function watchDocSections() {
-  const links = document.querySelectorAll("[data-toc-link]")
-  if (links.length === 0 || !("IntersectionObserver" in window)) return
-  const mark = id => links.forEach(a => {
-    if (a.dataset.tocLink === id) a.setAttribute("aria-current", "true")
-    else a.removeAttribute("aria-current")
-  })
-  const visible = new Map()
-  // A section opened from the list (or the address) stays marked until the
-  // reader scrolls on their own: near the end of the page it cannot reach the
-  // top, and the section above it would otherwise take the mark.
-  let pinned = location.hash.slice(1) || null
-  const unpin = () => { pinned = null }
-  ;["wheel", "touchmove", "keydown"].forEach(type =>
-    window.addEventListener(type, unpin, { passive: true }))
-  if (pinned) mark(pinned)
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) visible.set(entry.target.id, entry.target.offsetTop)
-      else visible.delete(entry.target.id)
-    })
-    if (pinned || visible.size === 0) return
-    const [first] = [...visible.entries()].sort((a, b) => a[1] - b[1])
-    mark(first[0])
-  }, { rootMargin: "-72px 0px -55% 0px" })
-  new Set([...links].map(a => a.dataset.tocLink)).forEach(id => {
-    const section = document.getElementById(id)
-    if (section) observer.observe(section)
-  })
-  // A contents link on a narrow window also closes the list it is in.
-  links.forEach(a => a.addEventListener("click", () => {
-    pinned = a.dataset.tocLink
-    mark(pinned)
-    const details = a.closest("details")
-    if (details) details.open = false
-  }))
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", watchDocSections)
-} else {
-  watchDocSections()
-}
-
 // A shown password is hidden again before its form is sent, so the browser
 // never offers to remember it as plain text.
 document.addEventListener("submit", e => {

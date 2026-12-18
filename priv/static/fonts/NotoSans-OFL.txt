@@ -1,4 +1,6 @@
-Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2010-2020 Google Inc. and Google LLC. (https://github.com/notofonts/latin-greek-cyrillic)
+
+Noto Sans, version 2.004, as packaged in Debian fonts-noto-core 20201225.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -14,8 +14,8 @@ defmodule Notepad.Accounts do
 
   import Ecto.Query
   alias Ecto.Multi
-  alias Notepad.{Audit, Authz, Repo}
-  alias Notepad.Accounts.{LoginAttempt, Session, User}
+  alias Notepad.{Audit, Authz, Notes, Repo}
+  alias Notepad.Accounts.{LoginAttempt, Photo, Session, User}
 
   ## First run
 
@@ -396,6 +396,151 @@ defmodule Notepad.Accounts do
   @doc "Returns a changeset for the password forms."
   @spec change_password(map()) :: Ecto.Changeset.t()
   def change_password(attrs \\ %{}), do: User.password_changeset(%User{}, attrs, hash: false)
+
+  ## Profile
+
+  @photo_max_bytes 2_000_000
+  @photo_types ~w(image/png image/jpeg image/webp)
+
+  @doc "The largest profile photo, in bytes."
+  def photo_max_bytes, do: @photo_max_bytes
+
+  @doc """
+  The name to show for a user, as they chose under Account: their username,
+  their first name, or their first and last name.
+  """
+  @spec display_name(User.t() | map()) :: String.t()
+  def display_name(%{display_as: "first", first_name: first}) when is_binary(first), do: first
+
+  def display_name(%{display_as: "full", first_name: first} = user) when is_binary(first),
+    do: Enum.join(Enum.reject([first, user.last_name], &is_nil/1), " ")
+
+  def display_name(%{username: username}), do: username
+
+  @doc "Returns a changeset for the profile form."
+  @spec change_profile(User.t(), map()) :: Ecto.Changeset.t()
+  def change_profile(%User{} = user, attrs \\ %{}), do: User.profile_changeset(user, attrs)
+
+  @doc """
+  Saves the signed-in user's own profile. The Activity log records which
+  fields changed, with their old and new values.
+  """
+  @spec update_profile(User.t(), map()) ::
+          {:ok, User.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
+  def update_profile(actor, attrs) do
+    with :ok <- Authz.authorize(actor, :change_own_profile),
+         %User{} = user <- Repo.get(User, actor.id) || {:error, :forbidden} do
+      changeset = User.profile_changeset(user, stringify(attrs))
+
+      cond do
+        not changeset.valid? ->
+          {:error, %{changeset | action: :update}}
+
+        changeset.changes == %{} ->
+          {:ok, user}
+
+        true ->
+          details =
+            Map.new(changeset.changes, fn {field, new} ->
+              {to_string(field), %{"old" => Map.get(user, field), "new" => new}}
+            end)
+
+          Multi.new()
+          |> Multi.update(:user, changeset)
+          |> Audit.log_multi(:log, actor, "profile_update", fn _ -> [details: details] end)
+          |> Repo.transaction()
+          |> case do
+            {:ok, %{user: user}} -> {:ok, user}
+            {:error, :user, changeset, _} -> {:error, changeset}
+          end
+      end
+    end
+  end
+
+  @doc """
+  Sets the signed-in user's photo from the bytes of a PNG, JPEG or WebP image
+  of at most 2 MB, replacing any earlier one.
+  """
+  @spec put_photo(User.t(), binary()) ::
+          {:ok, User.t()} | {:error, :forbidden} | {:error, String.t()}
+  def put_photo(actor, data) when is_binary(data) do
+    with :ok <- Authz.authorize(actor, :change_own_profile),
+         %User{} = user <- Repo.get(User, actor.id) || {:error, :forbidden},
+         :ok <- check_photo_size(data),
+         {:ok, type} <- photo_type(data) do
+      now = DateTime.utc_now()
+
+      Multi.new()
+      |> Multi.delete_all(:old, from(p in Photo, where: p.user_id == ^user.id))
+      |> Multi.insert(:photo, %Photo{
+        user_id: user.id,
+        content_type: type,
+        byte_size: byte_size(data),
+        data: data
+      })
+      |> Multi.update(:user, Ecto.Changeset.change(user, photo_updated_at: now))
+      |> Audit.log_multi(:log, actor, "photo_change", fn _ ->
+        [details: %{"photo" => "added", "bytes" => byte_size(data)}]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{user: user}} -> {:ok, user}
+        {:error, _, _, _} -> {:error, "The photo could not be saved. Please try again."}
+      end
+    end
+  end
+
+  defp check_photo_size(data) when byte_size(data) == 0, do: {:error, "The file is empty."}
+
+  defp check_photo_size(data) when byte_size(data) > @photo_max_bytes,
+    do: {:error, "The photo is larger than 2 MB. Choose a smaller one."}
+
+  defp check_photo_size(_data), do: :ok
+
+  defp photo_type(data) do
+    case Notes.image_type(data) do
+      {:ok, type} when type in @photo_types -> {:ok, type}
+      _ -> {:error, "Only PNG, JPEG and WebP photos can be used."}
+    end
+  end
+
+  @doc "Removes the signed-in user's photo. Nothing happens if there is none."
+  @spec delete_photo(User.t()) :: {:ok, User.t()} | {:error, :forbidden}
+  def delete_photo(actor) do
+    with :ok <- Authz.authorize(actor, :change_own_profile),
+         %User{} = user <- Repo.get(User, actor.id) || {:error, :forbidden} do
+      if is_nil(user.photo_updated_at) do
+        {:ok, user}
+      else
+        {:ok, %{user: user}} =
+          Multi.new()
+          |> Multi.delete_all(:photo, from(p in Photo, where: p.user_id == ^user.id))
+          |> Multi.update(:user, Ecto.Changeset.change(user, photo_updated_at: nil))
+          |> Audit.log_multi(:log, actor, "photo_change", fn _ ->
+            [details: %{"photo" => "removed"}]
+          end)
+          |> Repo.transaction()
+
+        {:ok, user}
+      end
+    end
+  end
+
+  @doc """
+  A user's photo, for any signed-in user: names and photos are shown next to
+  people's work, as usernames already are.
+  """
+  @spec get_photo(User.t(), term()) :: {:ok, Photo.t()} | {:error, :forbidden | :not_found}
+  def get_photo(%User{active: true}, user_id) do
+    with {int, ""} <- Integer.parse(to_string(user_id)),
+         %Photo{} = photo <- Repo.get_by(Photo, user_id: int) do
+      {:ok, photo}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def get_photo(_actor, _user_id), do: {:error, :forbidden}
 
   defp stringify(attrs), do: Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 end

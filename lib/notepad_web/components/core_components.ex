@@ -562,29 +562,71 @@ defmodule NotepadWeb.CoreComponents do
   end
 
   @doc """
-  A round avatar with the first letter of a name. The colour is fixed per
-  name, so a person always gets the same one.
+  A round avatar: the user's photo when they have one, otherwise the first
+  letter of their name. The letter's colour is fixed per name, so a person
+  always gets the same one. Pass `user` where the user is at hand; places
+  that only know a username (the Activity log, history) pass `name`.
   """
-  attr :name, :string, required: true
+  attr :name, :string, default: nil
+  attr :user, :map, default: nil, doc: "a `Notepad.Accounts.User`, for the photo and the name"
   attr :size, :string, default: "md", values: ~w(sm md lg)
   attr :class, :any, default: nil
+  attr :id, :string, default: nil
 
   def avatar(assigns) do
+    # The letter is from the name the user chose to be shown by; its colour
+    # stays with the username, so it does not change when they rename.
+    user = assigns.user
+    key = assigns.name || (user && user.username) || "?"
+
+    assigns =
+      assigns
+      |> assign(:name, assigns.name || (user && display_name(user)) || "?")
+      |> assign(:colour, :erlang.phash2(key, 8))
+      |> assign(:photo, photo_path(user))
+
     ~H"""
+    <img
+      :if={@photo}
+      id={@id}
+      src={@photo}
+      alt=""
+      class={[
+        "avatar avatar-photo",
+        @size == "sm" && "avatar-sm",
+        @size == "lg" && "avatar-lg",
+        @class
+      ]}
+      loading="lazy"
+      decoding="async"
+    />
     <span
+      :if={!@photo}
+      id={@id}
       class={[
         "avatar",
-        "avatar-c#{:erlang.phash2(@name, 8)}",
+        "avatar-c#{@colour}",
         @size == "sm" && "avatar-sm",
         @size == "lg" && "avatar-lg",
         @class
       ]}
       aria-hidden="true"
     >
-      {String.first(@name || "?")}
+      {String.first(@name)}
     </span>
     """
   end
+
+  @doc "The name a user chose to be shown by (`Notepad.Accounts.display_name/1`)."
+  defdelegate display_name(user), to: Notepad.Accounts
+
+  @doc "The URL of a user's photo, or nil when they have none."
+  # A plain string: verified routes here would make every component depend on
+  # the router. `NotepadWeb.UserPhotoController` serves it.
+  def photo_path(%{id: id, photo_updated_at: %DateTime{} = at}) when is_integer(id),
+    do: "/users/#{id}/photo?v=#{DateTime.to_unix(at, :millisecond)}"
+
+  def photo_path(_), do: nil
 
   @doc "A keyboard key, as in Ctrl K."
   slot :inner_block, required: true

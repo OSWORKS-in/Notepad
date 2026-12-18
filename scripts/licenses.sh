@@ -72,7 +72,7 @@ for title, rows in (("Elixir and Erlang packages (Hex / git)", elixir),
     out += [f"| {n} | {v} | {l} | {'' if permissive(l) else '**check**'} |" for n, v, l in rows]
     out.append("")
 # Files bundled as-is, not through a package manager.
-assets = [("Inter (priv/static/fonts)", "4.1", "OFL-1.1 (licence text in priv/static/fonts/Inter-OFL.txt)")]
+assets = [("Noto Sans (priv/static/fonts)", "2.004", "OFL-1.1 (licence text in priv/static/fonts/NotoSans-OFL.txt)")]
 out += ["## Bundled assets", "", f"{len(assets)} item.", "",
         "| Asset | Version | Licence | |", "|---|---|---|---|"]
 out += [f"| {n} | {v} | {l} | {'' if permissive(l) else '**check**'} |" for n, v, l in assets]
