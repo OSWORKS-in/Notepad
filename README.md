@@ -91,3 +91,4 @@ sudo apt purge notepad-poc      # deletes all app data & secrets
 
 - [Proposal](docs/proposal.md) · [Findings Report](docs/findings-report.md) · [Acceptance Tests](docs/acceptance-tests.md)
 - Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
+- Third-party packages and their licences: [docs/third-party-licenses.md](docs/third-party-licenses.md).
