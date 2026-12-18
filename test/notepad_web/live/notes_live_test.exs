@@ -284,6 +284,14 @@ defmodule NotepadWeb.NotesLiveTest do
 
       assert has_element?(view, "#rt-toolbar-#{note.id} [data-cmd=color]")
       assert has_element?(view, "#rt-toolbar-#{note.id} [data-cmd=highlight]")
+
+      # On a narrow editor the Insert and Clear buttons move into More.
+      more = "#rt-toolbar-#{note.id} .rt-more"
+      assert has_element?(view, "#{more} [data-menu=more]")
+
+      for cmd <- ~w(table rowAbove deleteTable image hr clear) do
+        assert has_element?(view, "#{more} [data-rt-menu] [data-cmd=#{cmd}]")
+      end
     end
 
     test "Close returns to the list", %{conn: conn, user: user} do
@@ -413,6 +421,9 @@ defmodule NotepadWeb.NotesLiveTest do
       view |> element("#panel-toggle") |> render_click()
       assert has_element?(view, "#note-panel:not([hidden])")
       assert has_element?(view, "#outline", "Goals")
+      # Outline, Info and History only: no Images tab.
+      assert has_element?(view, "#panel-tab-outline")
+      refute has_element?(view, "#panel-tab-assets")
 
       view |> element("#panel-tab-info") |> render_click()
       assert has_element?(view, "#panel-tab-info[aria-selected=true]")

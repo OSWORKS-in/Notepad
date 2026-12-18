@@ -11,12 +11,12 @@ defmodule Notepad.Application do
     NotepadWeb.DesktopGuard.setup()
     # Before the Repo opens the file, so SQLite does not create it as 0640.
     Notepad.DataFiles.prepare_installed()
+    # Migrations run on start only inside a release (the installed app).
+    if System.get_env("RELEASE_NAME"), do: Notepad.Repo.migrate()
 
     children = [
       NotepadWeb.Telemetry,
       Notepad.Repo,
-      {Ecto.Migrator,
-       repos: Application.fetch_env!(:notepad, :ecto_repos), skip: skip_migrations?()},
       {Phoenix.PubSub, name: Notepad.PubSub},
       {Task.Supervisor, name: Notepad.TaskSupervisor},
       Notepad.Backup.Daily,
@@ -37,10 +37,5 @@ defmodule Notepad.Application do
   def config_change(changed, _new, removed) do
     NotepadWeb.Endpoint.config_change(changed, removed)
     :ok
-  end
-
-  # Migrations run on start only inside a release (the installed app).
-  defp skip_migrations?() do
-    System.get_env("RELEASE_NAME") == nil
   end
 end

@@ -8,10 +8,9 @@ defmodule NotepadWeb.NotesLive.Panel do
     * **Info** – word and character counts, who created and last edited it
     * **History** – one entry per edit session: who, when, what changed; an
       entry opens a preview with the changes and a Restore button
-    * **Images** – the pictures added to the note
 
-  History and images are loaded by `NotepadWeb.NotesLive` when their tab is
-  opened, into the `versions` and `assets` streams.
+  History is loaded by `NotepadWeb.NotesLive` when its tab is opened, into
+  the `versions` stream.
   """
   use NotepadWeb, :html
 
@@ -22,15 +21,13 @@ defmodule NotepadWeb.NotesLive.Panel do
   @tabs [
     {"outline", "Outline", "hero-bars-3-bottom-left"},
     {"info", "Info", "hero-information-circle"},
-    {"history", "History", "hero-clock"},
-    {"assets", "Images", "hero-photo"}
+    {"history", "History", "hero-clock"}
   ]
 
   attr :note, :any, required: true
   attr :tab, :string, required: true
   attr :open, :boolean, required: true
   attr :versions, :any, required: true, doc: "the versions stream"
-  attr :assets, :any, required: true, doc: "the assets stream"
 
   def panel(assigns) do
     assigns = assign(assigns, :tabs, @tabs)
@@ -110,8 +107,6 @@ defmodule NotepadWeb.NotesLive.Panel do
             <.info note={@note} />
           <% "history" -> %>
             <.history note={@note} versions={@versions} />
-          <% "assets" -> %>
-            <.assets note={@note} assets={@assets} />
         <% end %>
       </div>
     </aside>
@@ -254,37 +249,6 @@ defmodule NotepadWeb.NotesLive.Panel do
       </ol>
     <% else %>
       <p class="panel-note">History starts once the note is saved: give it a title.</p>
-    <% end %>
-    """
-  end
-
-  attr :note, :any, required: true
-  attr :assets, :any, required: true
-
-  defp assets(assigns) do
-    ~H"""
-    <%= if @note.id do %>
-      <p class="panel-note">
-        Add a picture with the image button, or paste or drop one into the text. Up to 5 MB each.
-      </p>
-      <ul id="assets" class="asset-grid" phx-update="stream">
-        <li id="assets-empty" class="hidden only:block panel-empty">
-          <.icon name="hero-photo" class="size-6" />
-          <p>No images in this note.</p>
-        </li>
-        <li :for={{dom_id, a} <- @assets} id={dom_id}>
-          <button type="button" class="asset" data-asset-src={a.src} title={a.filename}>
-            <img src={a.src} alt="" loading="lazy" />
-            <span class="asset-name">{a.filename}</span>
-            <span class="asset-meta">
-              {a.size}
-              <.tag :if={!a.used?} color="yellow">Not in the note</.tag>
-            </span>
-          </button>
-        </li>
-      </ul>
-    <% else %>
-      <p class="panel-note">Images can be added once the note is saved: give it a title.</p>
     <% end %>
     """
   end
@@ -493,23 +457,6 @@ defmodule NotepadWeb.NotesLive.Panel do
 
   defp drop_leading_gap([{:eq, _}, {:gap, _} | rest]), do: rest
   defp drop_leading_gap(diff), do: diff
-
-  @doc "Turns assets into image rows; `used` holds the ids found in the note's text."
-  def asset_rows(assets, used) do
-    Enum.map(assets, fn a ->
-      %{
-        id: a.id,
-        filename: a.filename,
-        src: "/notes/#{a.note_id}/assets/#{a.id}",
-        size: size_text(a.byte_size),
-        used?: MapSet.member?(used, a.id)
-      }
-    end)
-  end
-
-  defp size_text(bytes) when bytes < 1024, do: "#{bytes} B"
-  defp size_text(bytes) when bytes < 1_048_576, do: "#{Float.round(bytes / 1024, 1)} KB"
-  defp size_text(bytes), do: "#{Float.round(bytes / 1_048_576, 1)} MB"
 
   defp group(n), do: n |> Integer.to_string() |> NotepadWeb.NotesLive.Editor.group()
 end

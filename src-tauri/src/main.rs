@@ -102,10 +102,22 @@ fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
         .on_navigation(move |url| allowed_url(url, allowed.port.load(Ordering::SeqCst)))
         .build()?;
 
+    // The window first gets a size that fits the screen, for when the user
+    // restores it, and then opens maximized over the desktop's free area.
     if let Err(e) = fit_to_screen(&window) {
         eprintln!("notepad-poc: could not fit the window to the screen: {e}");
     }
+    window.maximize()?;
+    scale_to_screen(&window);
     window.show()?;
+
+    // Moved to a screen with another scale: size the page for that screen.
+    let moved = window.clone();
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::ScaleFactorChanged { .. } = event {
+            scale_to_screen(&moved);
+        }
+    });
 
     // One window showing one live page needs no back/forward page cache and
     // only a small memory cache: tell WebKit it is a document viewer.
@@ -141,6 +153,29 @@ fn fit_to_screen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
         window.set_size(tauri::LogicalSize::new(width, height))?;
     }
     window.center()
+}
+
+/// Zooms the page out a step on a small screen (a 14-inch laptop), so the
+/// editor, its toolbar and the side panel fit as they do on a desktop.
+fn scale_to_screen(window: &tauri::WebviewWindow) {
+    let monitor = match window.current_monitor() {
+        Ok(Some(monitor)) => Some(monitor),
+        _ => window.primary_monitor().ok().flatten(),
+    };
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area().size.to_logical(monitor.scale_factor());
+        if let Err(e) = window.set_zoom(zoom_for(area)) {
+            eprintln!("notepad-poc: could not scale the page: {e}");
+        }
+    }
+}
+
+/// The page zoom for a screen's free area in logical pixels: 1.0 from about
+/// 1600×900 up, then down in steps of 0.05 to 0.8 (a 1366×768 screen).
+fn zoom_for(area: tauri::LogicalSize<f64>) -> f64 {
+    let fit = (area.width / 1600.0).min(area.height / 900.0);
+    // The small allowance keeps 0.9 from being read as 0.8999….
+    ((fit * 20.0 + 1e-9).floor() / 20.0).clamp(0.8, 1.0)
 }
 
 /// The window may show its bundled pages and the backend on our port.
@@ -433,6 +468,19 @@ mod tests {
         assert!(same_secret(b"abc", b"abc"));
         assert!(!same_secret(b"abc", b"abd"));
         assert!(!same_secret(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn page_zooms_out_on_small_screens() {
+        let zoom = |w: f64, h: f64| zoom_for(tauri::LogicalSize::new(w, h));
+        assert_eq!(zoom(2560.0, 1400.0), 1.0);
+        assert_eq!(zoom(1920.0, 1040.0), 1.0);
+        assert_eq!(zoom(1600.0, 900.0), 1.0);
+        // 1920×1080 at 125 % with a 36 px panel.
+        assert_eq!(zoom(1536.0, 828.0), 0.9);
+        assert_eq!(zoom(1440.0, 870.0), 0.9);
+        assert_eq!(zoom(1366.0, 740.0), 0.8);
+        assert_eq!(zoom(1024.0, 600.0), 0.8);
     }
 
     #[test]

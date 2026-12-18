@@ -34,6 +34,7 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - Recent sign-ins and a theme switcher (Light / Dark / System) on their own tabs
 - **Rich-text editor & notes**
   - Formatting toolbar and `/` slash command menu (headings, bold, italic, underline, strike, inline code, quote, code block, 8 bundled fonts, colours, alignment, lists, checklists, tables, dividers, and images up to 5 MB)
+  - The toolbar always stays on one row: on a narrow editor its buttons get smaller, then the less used ones move into a **More** (`⋯`) menu at its end
   - Eight fonts, all bundled and OFL-licensed: Noto Sans, Noto Serif, Noto Sans Mono, Lato, Quicksand, Carlito, Caladea and Liberation Serif
   - Automatic saving (~1.2 s after typing stops, `Ctrl+S` to save immediately) with offline/retry handling and edit-conflict resolution
   - Case-insensitive search (`Ctrl+K` / `/`), pagination, personal Pin & Star marks, and `Newest first` / `Pinned first` sorting
@@ -41,7 +42,6 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - **Outline:** Clickable heading navigation
   - **Info:** Word, character, and paragraph counts, read time, creator, and last editor
   - **History:** Edit-session snapshots with line-level diffs and one-click version restore
-  - **Images:** Attached note images viewer
 - **Activity log (`/admin/activity`)**
   - Immutable, append-only audit log written atomically with every change
   - Filters by user, action, and date range with grouped `old → new` edit-session diffs
@@ -54,6 +54,8 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - Written for Notepad by OSWORKS: what is stored on this computer, who can see it, retention, your rights and the Grievance Officer contact
   - A plain page with the Notepad logo at the top left and a footer linking the other page; reached from the sign-in page and **Account → About**, which also shows the app version
 - **Desktop & offline first**
+  - Opens maximized over the desktop's free area (above the panel or taskbar) and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
+  - No animations: screens, menus and dialogs appear at once; only the loading spinners turn
   - Runs completely offline with bundled fonts, local-only access guard (`403` for external browsers), and privilege-separated SQLite storage (`notepad-poc-backend`)
 
 ---

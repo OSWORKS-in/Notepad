@@ -165,20 +165,11 @@
     color: var(--color-ink-2);
     font-weight: 500;
     white-space: nowrap;
-    transition:
-      background-color var(--ta-dur-fast) var(--ease-out),
-      color var(--ta-dur-fast) var(--ease-out),
-      transform var(--ta-dur-fast) var(--ease-out);
-  }
-
-  .nav-item:active {
-    transform: scale(0.985);
   }
 
   .nav-item > .nav-icon {
     flex-shrink: 0;
     color: var(--color-ink-3);
-    transition: color var(--ta-dur-fast) ease;
   }
 
   .nav-item:hover {
@@ -235,7 +226,6 @@
     height: 40px;
     padding: 0 8px;
     border-radius: var(--ta-radius-sm);
-    transition: background-color var(--ta-dur-fast) ease;
   }
 
   .user-chip:hover,
@@ -248,7 +238,7 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    padding: 6px 6px 6px 0;
+    padding: 4px 4px 4px 0;
   }
 
   .main-card {
@@ -316,19 +306,12 @@
   .page {
     width: 100%;
     max-width: 1040px;
-    padding: 14px 16px 24px;
+    padding: 10px 12px 18px;
   }
 
-  /* A short fade-in when a screen, a note or an Account tab opens. Opacity and
-     a 4px lift only, so the CPU-rendered WebView keeps up. */
-  .panel > .page,
-  .editor-inner,
-  .acct-body > * {
-    animation: page-in 180ms var(--ease-out);
-  }
 
   .page-intro {
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     color: var(--color-ink-3);
   }
 
@@ -337,10 +320,9 @@
     inset: 0;
     z-index: 40;
     background: var(--ta-scrim);
-    animation: fade-in var(--ta-dur) ease-out;
   }
 
-  /* Below 1024px the sidebar slides in from the left. */
+  /* Below 1024px the sidebar opens over the page from the left. */
   @media (max-width: 1023.98px) {
     .app-shell {
       grid-template-columns: minmax(0, 1fr);
@@ -355,7 +337,6 @@
       border-right: 1px solid var(--color-line);
       box-shadow: var(--ta-shadow-pop);
       transform: translateX(-102%);
-      transition: transform var(--ta-dur-slow) var(--ease-out);
     }
 
     .app-shell.nav-open .sidebar {
@@ -393,7 +374,7 @@
 
   @media (max-width: 639.98px) {
     .page {
-      padding: 12px 10px 20px;
+      padding: 8px 8px 16px;
     }
 
     .topbar-actions .btn-label {
@@ -421,13 +402,6 @@
     user-select: none;
     cursor: pointer;
     box-shadow: var(--ta-shadow-xs);
-    transition:
-      background-color var(--ta-dur-fast) var(--ease-out),
-      border-color var(--ta-dur-fast) var(--ease-out),
-      color var(--ta-dur-fast) var(--ease-out),
-      box-shadow var(--ta-dur-fast) var(--ease-out),
-      opacity var(--ta-dur-fast) var(--ease-out),
-      transform var(--ta-dur-fast) var(--ease-out);
   }
 
   .btn:hover {
@@ -436,7 +410,6 @@
 
   .btn:active {
     background: var(--color-press);
-    transform: translateY(0.5px) scale(0.985);
   }
 
   .btn:focus-visible {
@@ -592,7 +565,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
   .field-label {
@@ -628,9 +601,6 @@
     color: var(--color-ink);
     font-size: 13px;
     outline: none;
-    transition:
-      border-color var(--ta-dur-fast) ease,
-      box-shadow var(--ta-dur-fast) ease;
   }
 
   .input::placeholder,
@@ -711,9 +681,6 @@
     border-radius: 4px;
     opacity: 0.55;
     cursor: pointer;
-    transition:
-      opacity var(--ta-dur-fast) ease,
-      background-color var(--ta-dur-fast) ease;
   }
 
   .input[type="date"]::-webkit-calendar-picker-indicator:hover {
@@ -964,7 +931,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-bottom: 1px solid var(--color-line-soft);
   }
 
@@ -981,7 +948,7 @@
   }
 
   .card-body {
-    padding: 14px;
+    padding: 12px;
   }
 
   /* Icons stand on their own, in colour, with no box or circle behind them. */
@@ -1007,7 +974,7 @@
   .stat-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   .stat-tile {
@@ -1015,13 +982,10 @@
     align-items: flex-start;
     gap: 12px;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border: 1px solid var(--color-line);
     border-radius: var(--ta-radius-md);
     background: var(--color-surface);
-    transition:
-      border-color var(--ta-dur-fast) ease,
-      box-shadow var(--ta-dur-fast) ease;
   }
 
   .stat-tile:hover {
@@ -1134,9 +1098,6 @@
     vertical-align: middle;
   }
 
-  table.dt tbody tr {
-    transition: background-color var(--ta-dur-fast) ease;
-  }
 
   table.dt tbody tr:hover > td {
     background: var(--color-subtle);
@@ -1221,8 +1182,15 @@
     min-width: 0;
   }
 
+  /* Plain text ("No automatic backups yet") gets the cell padding; an
+     empty-state block brings its own. */
   table.dt .cell-empty {
     height: auto;
+    padding: 10px 12px;
+    color: var(--color-ink-3);
+  }
+
+  table.dt .cell-empty:has(> .empty-state) {
     padding: 0;
   }
 
@@ -1306,7 +1274,6 @@
     background: var(--color-surface);
     border-left: 1px solid var(--color-line);
     box-shadow: var(--ta-shadow-pop);
-    animation: sheet-in var(--ta-dur-slow) var(--ease-out);
   }
 
   .sheet-wide {
@@ -1355,7 +1322,6 @@
     inset: 0;
     z-index: 55;
     background: var(--ta-scrim);
-    animation: fade-in var(--ta-dur) ease-out;
   }
 
   .dialog-wrap {
@@ -1366,7 +1332,6 @@
     place-items: center;
     padding: 16px;
     background: var(--ta-scrim);
-    animation: fade-in var(--ta-dur) ease-out;
   }
 
   .dialog {
@@ -1375,7 +1340,6 @@
     border: 1px solid var(--color-line);
     border-radius: var(--ta-radius-lg);
     box-shadow: var(--ta-shadow-pop);
-    animation: pop-in var(--ta-dur) var(--ease-out);
   }
 
   .dialog-body {
@@ -1457,7 +1421,6 @@
     box-shadow: var(--ta-shadow-pop);
     pointer-events: auto;
     cursor: pointer;
-    animation: toast-in var(--ta-dur-slow) var(--ease-out);
   }
 
   .toast-icon {
@@ -1489,7 +1452,6 @@
     padding: 2px;
     border-radius: 4px;
     color: var(--color-ink-4);
-    transition: color var(--ta-dur-fast) ease;
   }
 
   .toast:hover .toast-close {
@@ -1506,7 +1468,6 @@
       border-left: 0;
       border-top: 1px solid var(--color-line);
       border-radius: var(--ta-radius-lg) var(--ta-radius-lg) 0 0;
-      animation-name: sheet-up;
     }
 
     .toasts {
@@ -1563,9 +1524,6 @@
     color: var(--color-ink-3);
     font-weight: 500;
     white-space: nowrap;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
   }
 
   .list-sort:hover {
@@ -1592,7 +1550,6 @@
     padding: 10px 14px 10px 16px;
     border-bottom: 1px solid var(--color-line-soft);
     color: inherit;
-    transition: background-color var(--ta-dur-fast) ease;
   }
 
   .note-row:hover {
@@ -1689,7 +1646,7 @@
   .editor-inner {
     max-width: 760px;
     margin: 0 auto;
-    padding: 22px 28px 32px;
+    padding: 18px 24px 28px;
   }
 
   .editor-title {
@@ -1798,7 +1755,6 @@
       width: min(620px, 100vw);
       border-left: 1px solid var(--color-line);
       box-shadow: var(--ta-shadow-pop);
-      animation: sheet-in var(--ta-dur-slow) var(--ease-out);
     }
 
     .notes-layout:not([data-editor-open]) .editor-scrim {
@@ -1862,7 +1818,6 @@
     border: 1px solid var(--color-line);
     border-radius: var(--ta-radius-lg);
     box-shadow: var(--ta-shadow-pop);
-    animation: pop-in var(--ta-dur-slow) var(--ease-out);
   }
 
   /* Small helper for the loading spinner. */
@@ -1871,42 +1826,23 @@
   }
 }
 
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(4px); }
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-}
-
-@keyframes pop-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.98); }
-}
-
-@keyframes sheet-in {
-  from { opacity: 0.6; transform: translateX(24px); }
-}
-
-@keyframes sheet-up {
-  from { opacity: 0.6; transform: translateY(32px); }
-}
-
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
+/* Nothing in Notepad fades, slides or eases: a click shows its result at
+   once. This also covers Tailwind transition-* utilities. Only the loading
+   spinners above turn. */
+*,
+*::before,
+*::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
-    scroll-behavior: auto !important;
+  .spin,
+  .save-icon-saving {
+    animation: none !important;
   }
 }
 

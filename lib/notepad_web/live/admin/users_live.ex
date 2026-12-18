@@ -24,7 +24,7 @@ defmodule NotepadWeb.Admin.UsersLive do
         </.button>
       </:actions>
 
-      <div id="users-summary" class="stat-row mb-3">
+      <div id="users-summary" class="stat-row mb-2">
         <.stat_tile id="stat-admins" icon="hero-shield-check" label="Admins">
           {@stats.admins}
           <:sub>See every note and manage users</:sub>
@@ -166,7 +166,7 @@ defmodule NotepadWeb.Admin.UsersLive do
         </.table>
       </section>
 
-      <div class="callout callout-info mt-3">
+      <div class="callout callout-info mt-2">
         <.icon name="hero-information-circle" class="callout-icon" />
         <p>
           A switched-off user cannot sign in, but their notes stay. Users are never deleted, so the activity log keeps its meaning.

@@ -30,10 +30,10 @@ defmodule NotepadWeb.NotesLive do
   require Logger
 
   alias Notepad.{Authz, Drives, Export, LocalTime, Notes}
-  alias Notepad.Notes.{Content, Note}
+  alias Notepad.Notes.Note
   alias NotepadWeb.NotesLive.{Editor, Panel}
 
-  @panel_tabs ~w(outline info history assets)
+  @panel_tabs ~w(outline info history)
 
   @impl true
   def render(assigns) do
@@ -213,7 +213,6 @@ defmodule NotepadWeb.NotesLive do
               tab={@panel_tab}
               open={@panel_open}
               versions={@streams.versions}
-              assets={@streams.assets}
             />
           <% else %>
             <Editor.empty new_path={new_path(@q, @sort, @page.page)} />
@@ -326,7 +325,6 @@ defmodule NotepadWeb.NotesLive do
      |> assign(:exporting, false)
      |> assign(:drives, [])
      |> stream(:versions, [])
-     |> stream(:assets, [])
      |> allow_upload(:image,
        accept: ~w(.png .jpg .jpeg .gif .webp),
        max_entries: 1,
@@ -873,27 +871,14 @@ defmodule NotepadWeb.NotesLive do
 
   # ── Panel data ────────────────────────────────────────────────────────
 
-  # The history and the images are read only while their tab is showing.
-  defp load_tab(%{assigns: %{panel_open: true, panel_tab: tab, note: %Note{id: id}}} = socket)
-       when tab in ["history", "assets"] and not is_nil(id) do
-    user = socket.assigns.current_user
-
-    case tab do
-      "history" ->
-        case Notes.list_versions(user, id) do
-          {:ok, versions} -> stream(socket, :versions, Panel.version_rows(versions), reset: true)
-          {:error, _} -> socket
-        end
-
-      "assets" ->
-        case Notes.list_assets(user, id) do
-          {:ok, assets} ->
-            used = Content.image_ids(socket.assigns.note.content)
-            stream(socket, :assets, Panel.asset_rows(assets, used), reset: true)
-
-          {:error, _} ->
-            socket
-        end
+  # The history is read only while its tab is showing.
+  defp load_tab(
+         %{assigns: %{panel_open: true, panel_tab: "history", note: %Note{id: id}}} = socket
+       )
+       when not is_nil(id) do
+    case Notes.list_versions(socket.assigns.current_user, id) do
+      {:ok, versions} -> stream(socket, :versions, Panel.version_rows(versions), reset: true)
+      {:error, _} -> socket
     end
   end
 
@@ -958,8 +943,7 @@ defmodule NotepadWeb.NotesLive do
              key: socket.assigns.editor_key,
              src: "/notes/#{asset.note_id}/assets/#{asset.id}",
              alt: asset.filename |> Path.rootname() |> String.slice(0, 200)
-           })
-           |> load_tab()}
+           })}
 
         {:error, reason} when is_binary(reason) ->
           {:noreply, upload_failed(socket, reason)}

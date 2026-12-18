@@ -76,9 +76,6 @@
     color: var(--color-ink-3);
     font-size: 11.5px;
     white-space: nowrap;
-    transition:
-      background-color var(--ta-dur) ease,
-      color var(--ta-dur) ease;
   }
 
   .save-status [data-status-text] {
@@ -131,7 +128,6 @@
     background: var(--color-tag-yellow-bg);
     color: var(--color-tag-yellow);
     font-size: 13px;
-    animation: fade-in var(--ta-dur) ease;
   }
 
   .conflict-banner .text-ink-3 {
@@ -154,11 +150,17 @@
     min-height: 0;
   }
 
+  /* The toolbar stays on one row. As the editor narrows it first gets
+     compact (smaller buttons, shorter style labels), then its less used
+     buttons move into the More menu at its end, in stages 2 to 5 (the
+     rt-hide-N and rt-more-N classes). The widths are the toolbar's own,
+     measured in Chrome, so they hold with the side panel open too. */
   .rt-toolbar {
     position: relative;
     z-index: 5;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    container-type: inline-size;
     align-items: center;
     gap: 2px;
     flex-shrink: 0;
@@ -194,9 +196,6 @@
     color: var(--color-ink-2);
     font-size: 12.5px;
     cursor: pointer;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
   }
 
   .rt-btn:hover:not(:disabled) {
@@ -251,6 +250,98 @@
     white-space: nowrap;
   }
 
+  .rt-more,
+  .rt-more-3,
+  .rt-more-4,
+  .rt-more-5 {
+    display: none;
+  }
+
+  /* Each More section that shows is followed by another: a line between. */
+  .rt-more-part:not(:last-child) {
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  /* Wide enough for the colour swatches and "Decrease indent  Shift+Tab". */
+  .rt-menu-more {
+    right: 0;
+    left: auto;
+    width: 248px;
+    max-height: min(560px, calc(100vh - 160px));
+    overflow-y: auto;
+  }
+
+  /* 1: compact. The full row needs 876px inside the padding. */
+  @container (max-width: 875.98px) {
+    .rt-group {
+      padding-right: 1px;
+      margin-right: 1px;
+    }
+
+    .rt-btn {
+      min-width: 26px;
+      height: 28px;
+      padding: 0 4px;
+    }
+
+    .rt-btn-wide,
+    .rt-btn-wide[data-menu="font"] {
+      width: auto;
+      min-width: 0;
+      padding: 0 4px 0 7px;
+    }
+
+    .rt-btn-wide .rt-btn-label {
+      max-width: 72px;
+    }
+  }
+
+  /* 2: insert, image, divider and clear go to More (compact needs 752px). */
+  @container (max-width: 751.98px) {
+    .rt-hide-2 {
+      display: none;
+    }
+
+    .rt-more {
+      display: flex;
+    }
+  }
+
+  /* 3: strikethrough, inline code, checklist and the indents. */
+  @container (max-width: 642.98px) {
+    .rt-hide-3 {
+      display: none;
+    }
+
+    .rt-more-3 {
+      display: block;
+    }
+  }
+
+  /* 4: undo, redo and the font. */
+  @container (max-width: 509.98px) {
+    .rt-hide-4 {
+      display: none;
+    }
+
+    .rt-more-4 {
+      display: block;
+    }
+  }
+
+  /* 5: the colours. */
+  @container (max-width: 363.98px) {
+    .rt-hide-5 {
+      display: none;
+    }
+
+    .rt-more-5 {
+      display: block;
+    }
+  }
+
   .rt-color-icon {
     position: relative;
     display: inline-flex;
@@ -288,7 +379,6 @@
     border-radius: var(--ta-radius-md);
     background: var(--color-surface);
     box-shadow: var(--ta-shadow-pop);
-    animation: pop-in var(--ta-dur) var(--ease-out);
   }
 
   .rt-menu[hidden] {
@@ -397,6 +487,10 @@
     font-size: 12.5px;
   }
 
+  .rt-menu-item > [class*="hero-"] {
+    flex-shrink: 0;
+  }
+
   .rt-menu-colors {
     width: 228px;
     padding: 4px 4px 8px;
@@ -421,13 +515,9 @@
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
-    transition:
-      transform var(--ta-dur-fast) ease,
-      box-shadow var(--ta-dur-fast) ease;
   }
 
   .rt-swatch:hover {
-    transform: scale(1.08);
     box-shadow: 0 0 0 2px var(--color-line-strong);
   }
 
@@ -474,7 +564,6 @@
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
     opacity: 0;
-    transition: opacity var(--ta-dur) ease;
   }
 
   .title-wrap:focus-within .title-count,
@@ -644,9 +733,6 @@
     border-radius: 4px;
     background: var(--color-surface);
     cursor: pointer;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      border-color var(--ta-dur-fast) ease;
   }
 
   .rt-content ul[data-type="taskList"] > li:hover::before {
@@ -748,20 +834,10 @@
     pointer-events: none;
   }
 
+  /* Marks the heading an Outline click jumped to, for 1.2 s (hook.js). */
   .rt-content .rt-flash {
-    animation: rt-flash 1.2s ease;
-  }
-
-  @keyframes rt-flash {
-    0%,
-    40% {
-      background-color: var(--color-brand-soft);
-      box-shadow: 0 0 0 4px var(--color-brand-soft);
-    }
-    100% {
-      background-color: transparent;
-      box-shadow: 0 0 0 4px transparent;
-    }
+    background-color: var(--color-brand-soft);
+    box-shadow: 0 0 0 4px var(--color-brand-soft);
   }
 
   .rt-readonly {
@@ -784,7 +860,6 @@
     border-radius: var(--ta-radius-md);
     background: var(--color-surface);
     box-shadow: var(--ta-shadow-pop);
-    animation: fade-in var(--ta-dur-fast) ease-out;
   }
 
   .rt-tablebar[hidden] {
@@ -805,9 +880,6 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
   }
 
   .rt-tablebar-btn:hover {
@@ -854,7 +926,6 @@
     background: var(--color-surface);
     box-shadow: var(--ta-shadow-pop);
     overflow-y: auto;
-    animation: pop-in var(--ta-dur) var(--ease-out);
   }
 
   .rt-slash[hidden] {
@@ -919,23 +990,12 @@
     min-height: 0;
     border-left: 1px solid var(--color-line);
     background: var(--color-subtle);
-    animation: panel-in var(--ta-dur-slow) var(--ease-out);
   }
 
   .note-panel[hidden] {
     display: none;
   }
 
-  @keyframes panel-in {
-    from {
-      opacity: 0;
-      transform: translateX(12px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
 
   .panel-scrim {
     display: none;
@@ -992,9 +1052,6 @@
     font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
   }
 
   .panel-tab:hover {
@@ -1020,7 +1077,6 @@
     min-height: 0;
     padding: 14px 14px 24px;
     overflow-y: auto;
-    animation: fade-in var(--ta-dur) ease;
   }
 
   .panel-note {
@@ -1180,7 +1236,6 @@
     background: transparent;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--ta-dur-fast) ease;
   }
 
   .version:hover {
@@ -1215,66 +1270,7 @@
     font-size: 11.5px;
   }
 
-  /* Images */
-
-  .asset-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .asset-grid > .panel-empty {
-    grid-column: 1 / -1;
-  }
-
-  .asset {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    overflow: hidden;
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-surface);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      border-color var(--ta-dur-fast) ease,
-      box-shadow var(--ta-dur-fast) ease;
-  }
-
-  .asset:hover {
-    border-color: var(--color-brand-line, var(--color-brand));
-    box-shadow: var(--ta-shadow-xs);
-  }
-
-  .asset > img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    background: var(--color-hover);
-    object-fit: cover;
-  }
-
-  .asset-name {
-    padding: 6px 8px 0;
-    overflow: hidden;
-    color: var(--color-ink);
-    font-size: 12px;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .asset-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
-    padding: 2px 8px 8px;
-    color: var(--color-ink-3);
-    font-size: 11px;
-  }
-
-  /* Below 1280px the panel slides over the editor. */
+  /* Below 1280px the panel lies over the editor. */
   @media (max-width: 1279.98px) {
     .note-panel {
       position: absolute;
@@ -1291,7 +1287,6 @@
       display: block;
       border: 0;
       background: var(--ta-scrim);
-      animation: fade-in var(--ta-dur) ease;
     }
   }
 
@@ -1315,9 +1310,6 @@
     color: var(--color-ink-3);
     font-size: 11.5px;
     font-weight: 500;
-    transition:
-      background-color var(--ta-dur-fast) ease,
-      color var(--ta-dur-fast) ease;
   }
 
   .list-filter:hover {
@@ -1473,25 +1465,11 @@
       font-size: 24px;
     }
 
-    .rt-btn-wide {
-      min-width: 0;
-    }
-
     .note-panel {
       width: 100%;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .note-panel,
-    .panel-body,
-    .rt-menu,
-    .rt-slash,
-    .conflict-banner,
-    .save-status[data-state="saving"] .save-icon-saving {
-      animation: none;
-    }
-  }
 }
 
 /* Activity: the autosave session line above an edit's changes. */

@@ -307,22 +307,13 @@ export default {
       else this.showIdle()
     })
 
-    // The side panel's outline and image list scroll the text.
+    // The side panel's outline scrolls the text.
     this.listen(document, "click", e => {
       const heading = e.target.closest("[data-outline-index]")
       if (heading) {
         e.preventDefault()
         const all = this.content.querySelectorAll("h1, h2, h3")
         this.reveal(all[Number(heading.dataset.outlineIndex)])
-        return
-      }
-      const asset = e.target.closest("[data-asset-src]")
-      if (asset && !asset.closest("[data-rt-root]")) {
-        const img = [...this.content.querySelectorAll("img")].find(i => i.getAttribute("src") === asset.dataset.assetSrc)
-        if (img) {
-          e.preventDefault()
-          this.reveal(img)
-        }
       }
     })
   },
@@ -1302,15 +1293,16 @@ export default {
   },
 
   updateImageButton() {
-    const button = this.toolbar.querySelector("[data-cmd='image']")
-    if (!button) return
-    button.disabled = !this.noteId
-    button.title = this.noteId ? "Add an image (PNG, JPEG, GIF or WebP, up to 5 MB)" : "Add a title first – then you can add images"
+    // The Image button and its copy in the More menu.
+    for (const button of this.toolbar.querySelectorAll("[data-cmd='image']")) {
+      button.disabled = !this.noteId
+      button.title = this.noteId ? "Add an image (PNG, JPEG, GIF or WebP, up to 5 MB)" : "Add a title first – then you can add images"
+    }
   },
 
   reveal(el) {
     if (!el) return
-    el.scrollIntoView({block: "center", behavior: "smooth"})
+    el.scrollIntoView({block: "center", behavior: "auto"})
     el.classList.add("rt-flash")
     setTimeout(() => el.classList.remove("rt-flash"), 1200)
   },
@@ -1723,8 +1715,7 @@ export default {
 
     const cell = inside && this.closestIn("td, th", el)
     for (const b of this.toolbar.querySelectorAll("[data-table-op]")) b.disabled = !cell
-    const insertTable = this.toolbar.querySelector("[data-cmd='table']")
-    if (insertTable) insertTable.disabled = !!cell
+    for (const b of this.toolbar.querySelectorAll("[data-cmd='table']")) b.disabled = !!cell
 
     const colorBar = this.toolbar.querySelector("[data-color-bar]")
     if (colorBar) {
@@ -1732,10 +1723,9 @@ export default {
       colorBar.style.backgroundColor = color
     }
 
-    const undo = this.toolbar.querySelector("[data-cmd='undo']")
-    const redo = this.toolbar.querySelector("[data-cmd='redo']")
-    if (undo) undo.disabled = this.undoStack.length === 0
-    if (redo) redo.disabled = this.redoStack.length === 0
+    // The bar's buttons and their copies in the More menu.
+    for (const b of this.toolbar.querySelectorAll("[data-cmd='undo']")) b.disabled = this.undoStack.length === 0
+    for (const b of this.toolbar.querySelectorAll("[data-cmd='redo']")) b.disabled = this.redoStack.length === 0
   },
 
   // ── DOM upkeep ─────────────────────────────────────────────────────────

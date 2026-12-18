@@ -595,22 +595,4 @@ defmodule Notepad.Notes.Content do
       read_minutes: if(words == 0, do: 0, else: div(words + 199, 200))
     }
   end
-
-  @doc "The ids of the images a document shows."
-  @spec image_ids(t() | nil) :: MapSet.t(integer())
-  def image_ids(nil), do: MapSet.new()
-
-  def image_ids(doc), do: doc |> images([]) |> MapSet.new()
-
-  defp images(%{"type" => "image", "attrs" => %{"src" => src}}, acc) do
-    case Regex.run(@image_src, src) do
-      [_, _note, asset] -> [String.to_integer(asset) | acc]
-      _ -> acc
-    end
-  end
-
-  defp images(%{"content" => children}, acc) when is_list(children),
-    do: Enum.reduce(children, acc, &images/2)
-
-  defp images(_node, acc), do: acc
 end

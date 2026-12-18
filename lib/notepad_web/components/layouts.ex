@@ -174,7 +174,7 @@ defmodule NotepadWeb.Layouts do
           title="Sign out of Notepad?"
           tone="warn"
           icon="hero-arrow-right-start-on-rectangle"
-          on_close={fade_out_sign_out()}
+          on_close={hide_sign_out_modal()}
         >
           You will need your username and password to come back in.
           <:actions>
@@ -416,17 +416,11 @@ defmodule NotepadWeb.Layouts do
   # Esc and the backdrop only hide it (Esc fires on every screen, so it must not
   # move focus); Cancel also puts focus back on the Sign out button.
   defp hide_sign_out do
-    fade_out_sign_out()
+    hide_sign_out_modal()
     |> JS.focus(to: "#sign-out")
   end
 
-  defp fade_out_sign_out do
-    JS.hide(
-      to: "#sign-out-modal",
-      time: 120,
-      transition: {"transition-opacity ease-in duration-100", "opacity-100", "opacity-0"}
-    )
-  end
+  defp hide_sign_out_modal, do: JS.hide(to: "#sign-out-modal")
 
   @doc """
   The app's name with its maker underneath: "Notepad" over "By OSWORKS".
