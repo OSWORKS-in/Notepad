@@ -9,7 +9,7 @@
 ;
 ; Uninstalling keeps the folder and its notes, like the Linux package.
 ;
-; Proof-of-concept limit: unlike the Linux "notepad" group, any Windows user of
+; Known limit: unlike the Linux "notepad" group, any Windows user of
 ; the PC can copy the database file itself. See docs/windows-build.md.
 
 !macro NSIS_HOOK_POSTINSTALL

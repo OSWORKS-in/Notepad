@@ -22,7 +22,7 @@ defmodule Notepad.BackupTest do
 
       assert {:ok, %{path: path, counts: counts}} = Backup.create(admin, dir)
       assert Path.dirname(path) == dir
-      assert Path.basename(path) =~ ~r/^notepad-poc-backup-\d{4}-\d{2}-\d{2}_\d{6}\.npbak$/
+      assert Path.basename(path) =~ ~r/^notepad-backup-\d{4}-\d{2}-\d{2}_\d{6}\.npbak$/
       assert counts["users"] == 2 and counts["notes"] == 1
       assert File.ls!(dir) == [Path.basename(path)], "no .part file is left behind"
 
@@ -215,7 +215,8 @@ defmodule Notepad.BackupTest do
       assert Path.dirname(path) == dir
       assert :already_done = Notepad.Backup.Daily.run(~D[2026-12-01])
 
-      # Pretend older days already have backups.
+      # Pretend older days already have backups, named as before the rename:
+      # the new notepad-backup-… files must still count as the newest.
       for day <- 1..9 do
         File.write!(Path.join(dir, "notepad-poc-backup-2026-11-0#{day}_010000.npbak"), "old")
       end

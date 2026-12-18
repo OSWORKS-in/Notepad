@@ -1,7 +1,7 @@
 [package]
 name = "notepad-poc"
 version = "0.2.0"
-description = "Notepad proof of concept: desktop window for the Phoenix LiveView backend"
+description = "Notepad by OSWORKS: desktop window for the Phoenix LiveView backend"
 authors = ["OSWORKS"]
 edition = "2021"
 rust-version = "1.80"

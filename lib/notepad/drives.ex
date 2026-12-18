@@ -46,8 +46,8 @@ defmodule Notepad.Drives do
   @spec example_path() :: String.t()
   def example_path do
     if windows?(),
-      do: "E:/notepad-poc-backup-….npbak",
-      else: "/media/…/notepad-poc-backup-….npbak"
+      do: "E:/notepad-backup-….npbak",
+      else: "/media/…/notepad-backup-….npbak"
   end
 
   defp windows?, do: match?({:win32, _}, :os.type())

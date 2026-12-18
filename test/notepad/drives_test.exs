@@ -25,6 +25,6 @@ defmodule Notepad.DrivesTest do
   end
 
   test "the example backup path suits this OS" do
-    assert Drives.example_path() =~ "notepad-poc-backup-"
+    assert Drives.example_path() =~ "notepad-backup-"
   end
 end

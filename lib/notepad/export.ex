@@ -18,7 +18,7 @@ defmodule Notepad.Export do
   def export_notes(actor, dir) do
     with :ok <- Authz.authorize(actor, :export_notes),
          :ok <- Backup.check_folder(dir) do
-      path = Path.join(dir, "notepad-poc-notes-#{LocalTime.file_stamp()}.csv")
+      path = Path.join(dir, "notepad-notes-#{LocalTime.file_stamp()}.csv")
       tmp = path <> ".part"
 
       query =
