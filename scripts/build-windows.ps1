@@ -65,11 +65,18 @@ Need "elixir" "Install Elixir 1.19 for OTP 27 (https://elixir-lang.org/install.h
 Need "mix" "Install Elixir 1.19 for OTP 27 (https://elixir-lang.org/install.html#windows)."
 Need "cargo" "Install Rust with rustup (https://rustup.rs), MSVC toolchain."
 
-$otp = (& elixir -e "IO.write(:erlang.system_info(:otp_release))").Trim()
-if ([int]$otp -lt 27) { Fail "Erlang/OTP 27 or later is needed (found $otp)." }
+# elixir is a .bat file, so cmd.exe reads its arguments: code such as
+# -e "IO.write(...)" breaks on the brackets. `elixir --version` needs no code
+# and prints both versions, e.g. "Erlang/OTP 27 [erts-15.2] ..." and
+# "Elixir 1.19.5 (compiled with Erlang/OTP 27)".
+$versionText = @(& elixir --version) -join "`n"
+if ($versionText -notmatch 'Erlang/OTP (\d+)') { Fail "Could not read the Erlang/OTP version from 'elixir --version':`n$versionText" }
+$otp = [int]$Matches[1]
+if ($otp -lt 27) { Fail "Erlang/OTP 27 or later is needed (found $otp)." }
 Write-Host "    Erlang/OTP $otp"
 
-$elixirVersion = (& elixir -e "IO.write(System.version())").Trim()
+if ($versionText -notmatch 'Elixir (\d+\.\d+\.\d+)') { Fail "Could not read the Elixir version from 'elixir --version':`n$versionText" }
+$elixirVersion = $Matches[1]
 if (-not ($elixirVersion -match '^1\.(19|[2-9]\d)\.')) { Fail "Elixir 1.19 or later is needed (found $elixirVersion)." }
 Write-Host "    Elixir $elixirVersion"
 
