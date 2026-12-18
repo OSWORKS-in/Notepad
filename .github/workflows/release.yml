@@ -1,0 +1,280 @@
+name: Release
+
+# Publishes a GitHub release of Notepad with the installers for Linux, Windows
+# and macOS (Apple Silicon and Intel), each with a .sha256 checksum file.
+#
+# Starts when a version tag such as v0.2.1 is pushed to OSWORKS-in/Notepad:
+#
+#   scripts/set-version.sh 0.2.1      # then commit, open a PR and merge it
+#   git fetch upstream
+#   git tag v0.2.1 upstream/main
+#   git push upstream v0.2.1
+#
+# It can also be started by hand for a tag that already exists: Actions tab →
+# "Release" → Run workflow. Running it again for the same tag replaces the
+# files of that release. See docs/releasing.md.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to release, such as v0.2.1 (the tag must already exist)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  ELIXIR_VERSION: "1.19.5"
+  OTP_VERSION: "27.3"
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check the tag name
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The tag must look like v1.2.3 (got '$TAG')."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG is not on main. Tag a commit of main, after its PR is merged."
+            exit 1
+          fi
+
+      - name: Check the app version matches the tag
+        id: version
+        run: |
+          version="${TAG#v}"
+          mix_v=$(sed -nE 's/^ *version: "([^"]+)",.*/\1/p' mix.exs | head -n1)
+          tauri_v=$(jq -r .version src-tauri/tauri.conf.json)
+          cargo_v=$(sed -nE 's/^version = "([^"]+)"/\1/p' src-tauri/Cargo.toml | head -n1)
+          bad=0
+          for pair in "mix.exs=$mix_v" "src-tauri/tauri.conf.json=$tauri_v" "src-tauri/Cargo.toml=$cargo_v"; do
+            file="${pair%%=*}"; found="${pair#*=}"
+            if [ "$found" != "$version" ]; then
+              echo "::error file=$file::$file has version '$found', but the tag is $TAG. Run scripts/set-version.sh $version and merge that first."
+              bad=1
+            fi
+          done
+          [ "$bad" = 0 ] || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing Notepad $version"
+
+  linux:
+    name: Linux (.deb)
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Build the .deb in a Debian 12 container
+        run: scripts/build-deb.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows (.exe)
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Elixir deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: win-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: win-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-
+
+      - name: Cache Cargo registry and the Tauri CLI
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-tauri.exe
+          key: win-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: win-cargo-
+
+      - name: Install the Tauri CLI
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:USERPROFILE\.cargo\bin\cargo-tauri.exe")) {
+            cargo install tauri-cli --version "^2" --locked
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cargo tauri --version
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: macOS (${{ matrix.chip }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chip: apple-silicon
+            runner: macos-15
+          - chip: intel
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Elixir deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: mac-${{ matrix.chip }}-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mac-${{ matrix.chip }}-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-
+
+      - name: Cache Cargo registry and the Tauri CLI
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-tauri
+          key: mac-${{ matrix.chip }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: mac-${{ matrix.chip }}-cargo-
+
+      - name: Install the Tauri CLI
+        run: |
+          if [ ! -x "$HOME/.cargo/bin/cargo-tauri" ]; then
+            cargo install tauri-cli --version "^2" --locked
+          fi
+          cargo tauri --version
+
+      - name: Build the installer
+        run: scripts/build-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.chip }}
+          path: dist/*.pkg
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: [check, linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Name the files and write checksums
+        working-directory: dist
+        run: |
+          # GitHub turns spaces in file names into dots, so use dashes instead:
+          # "OSWORKS Notepad_0.2.1_x64-setup.exe" → "OSWORKS-Notepad_0.2.1_x64-setup.exe".
+          for f in *; do
+            case "$f" in *' '*) mv -- "$f" "${f// /-}" ;; esac
+          done
+          expected=(
+            "notepad-poc_${VERSION}_amd64.deb"
+            "OSWORKS-Notepad_${VERSION}_x64-setup.exe"
+            "OSWORKS-Notepad_${VERSION}_aarch64.pkg"
+            "OSWORKS-Notepad_${VERSION}_x64.pkg"
+          )
+          for f in "${expected[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::$f was not built. The builds made:"; ls -l
+              exit 1
+            fi
+            sha256sum "$f" > "$f.sha256"
+          done
+          ls -l
+
+      - name: Write the release notes
+        run: |
+          sed "s/{{VERSION}}/$VERSION/g" .github/release-notes.md > notes.md
+          echo >> notes.md
+          # The list of merged pull requests since the last release.
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body >> notes.md
+
+      - name: Publish
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release $TAG exists: replacing its files and notes."
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Notepad $VERSION" \
+              --notes-file notes.md \
+              --verify-tag
+          fi
