@@ -106,8 +106,23 @@ Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user
 
 ---
 
+## Build & Install (macOS `.pkg`)
+
+A macOS installer, `OSWORKS Notepad_0.2.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+
+- **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact from the finished run.
+- **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
+
+  ```sh
+  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.2.0_aarch64.pkg
+  ```
+
+The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSWORKS Notepad`, shared by every user of the Mac. Full steps and the macOS limits: [docs/macos-build.md](docs/macos-build.md).
+
+---
+
 ## Documentation & Licence
 
-- [Proposal](docs/proposal.md) · [Findings Report](docs/findings-report.md) · [Acceptance Tests](docs/acceptance-tests.md) · [Windows build](docs/windows-build.md)
+- [Proposal](docs/proposal.md) · [Findings Report](docs/findings-report.md) · [Acceptance Tests](docs/acceptance-tests.md) · [Windows build](docs/windows-build.md) · [macOS build](docs/macos-build.md)
 - Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
 - Third-party packages and their licences: [docs/third-party-licenses.md](docs/third-party-licenses.md).

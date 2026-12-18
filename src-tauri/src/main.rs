@@ -5,8 +5,9 @@
 //! 1. opens an ElixirKit PubSub channel on 127.0.0.1 (random port);
 //! 2. makes a one-time launch token (32 random bytes);
 //! 3. starts the backend: in a release build on Linux through the setgid
-//!    helper `notepad-poc-backend`, on Windows the bundled release's
-//!    `notepad.bat` directly, and in a debug build with `mix phx.server`;
+//!    helper `notepad-poc-backend`, on Windows and macOS the bundled release
+//!    (`bin/notepad start`) directly, and in a debug build with
+//!    `mix phx.server`;
 //! 4. shows a "Starting…" page until the backend says "ready" with the port it
 //!    listens on and our token (so no other program can redirect the window);
 //! 5. opens `http://127.0.0.1:<port>/desktop/auth?t=<token>`.
@@ -346,7 +347,7 @@ fn backend_command(app: &AppHandle) -> Command {
 
 /// Linux: the setgid helper installed next to the bundled release. It starts
 /// the release with the `notepad` group, which alone can open the database.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn release_command(app: &AppHandle) -> Command {
     let dir = app
         .path()
@@ -359,13 +360,13 @@ fn release_command(app: &AppHandle) -> Command {
     command
 }
 
-/// Windows: the bundled release's `bin\notepad.bat start`, with no console
-/// window. The data folder is the shared one the installer made in
-/// ProgramData (see config/runtime.exs and docs/windows-build.md).
-#[cfg(windows)]
+/// Windows and macOS: the bundled release's `bin/notepad start` (on Windows
+/// `bin\notepad.bat`, with no console window). The data folder is the shared
+/// one the installer made: in ProgramData on Windows, in
+/// `/Library/Application Support` on macOS (see config/runtime.exs,
+/// docs/windows-build.md and docs/macos-build.md).
+#[cfg(not(target_os = "linux"))]
 fn release_command(app: &AppHandle) -> Command {
-    use std::os::windows::process::CommandExt;
-
     let dir = app.path().resource_dir().unwrap_or_else(|_| {
         std::env::current_exe()
             .ok()
@@ -383,8 +384,21 @@ fn release_command(app: &AppHandle) -> Command {
         // when unset; a fresh random value is simpler and never shared.
         .env("RELEASE_COOKIE", launch_token())
         .env("RELEASE_TMP", &temp)
-        .current_dir(&temp)
-        .creation_flags(CREATE_NO_WINDOW);
+        .current_dir(&temp);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    // An app opened from the Finder gets no LANG; without one the VM warns
+    // that it runs with latin1 as its default encoding.
+    #[cfg(target_os = "macos")]
+    if std::env::var_os("LANG").is_none() {
+        command.env("LANG", "en_US.UTF-8");
+    }
+
     command
 }
 
