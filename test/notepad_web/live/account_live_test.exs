@@ -44,6 +44,10 @@ defmodule NotepadWeb.AccountLiveTest do
     assert has_element?(view, "#about-version")
     assert has_element?(view, "#about-terms[href='/terms']")
     assert has_element?(view, "#about-privacy[href='/privacy']")
+
+    # The version and the legal links live here, not at the foot of the sidebar.
+    refute has_element?(view, "#nav-terms")
+    refute has_element?(view, "#nav-privacy")
   end
 
   test "switching tabs patches the page; an unknown tab falls back to Profile", %{conn: conn} do

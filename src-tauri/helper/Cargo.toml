@@ -7,5 +7,6 @@ edition = "2021"
 rust-version = "1.80"
 publish = false
 
-[dependencies]
+# Unix only: the helper has nothing to do on Windows (see src/main.rs).
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"

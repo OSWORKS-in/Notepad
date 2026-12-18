@@ -51,7 +51,8 @@ Offline, multi-user desktop and web notepad built with **Elixir**, **Phoenix Liv
   - 3-step verified restore (`RESTORE` confirmation + automatic pre-restore backup)
   - UTF-8 CSV export for visible notes
 - **Terms of Service & Privacy Policy** (`/terms`, `/privacy`)
-  - Written for Notepad by OSWORKS: what is stored on this computer, who can see it, retention, your rights and the Grievance Officer contact; printable, with a footer linking the other page
+  - Written for Notepad by OSWORKS: what is stored on this computer, who can see it, retention, your rights and the Grievance Officer contact
+  - A plain page with the Notepad logo at the top left and a footer linking the other page; reached from the sign-in page and **Account → About**, which also shows the app version
 - **Desktop & offline first**
   - Runs completely offline with bundled fonts, local-only access guard (`403` for external browsers), and privilege-separated SQLite storage (`notepad-poc-backend`)
 
@@ -90,8 +91,23 @@ sudo apt purge notepad-poc      # deletes all app data & secrets
 
 ---
 
+## Build & Install (Windows `.exe`)
+
+A Windows 10/11 (x64) installer, `notepad-poc_0.2.0_x64-setup.exe`, is built in either of two ways:
+
+- **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-poc-windows` artifact from the finished run.
+- **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\notepad-poc_0.2.0_x64-setup.exe
+  ```
+
+Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. Full steps and the Windows limits: [docs/windows-build.md](docs/windows-build.md).
+
+---
+
 ## Documentation & Licence
 
-- [Proposal](docs/proposal.md) · [Findings Report](docs/findings-report.md) · [Acceptance Tests](docs/acceptance-tests.md)
+- [Proposal](docs/proposal.md) · [Findings Report](docs/findings-report.md) · [Acceptance Tests](docs/acceptance-tests.md) · [Windows build](docs/windows-build.md)
 - Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE).
 - Third-party packages and their licences: [docs/third-party-licenses.md](docs/third-party-licenses.md).

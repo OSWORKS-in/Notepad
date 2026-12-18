@@ -641,7 +641,7 @@
     width: 1.05em;
     height: 1.05em;
     border: 1.5px solid var(--color-line-strong);
-    border-radius: 5px;
+    border-radius: 4px;
     background: var(--color-surface);
     cursor: pointer;
     transition:

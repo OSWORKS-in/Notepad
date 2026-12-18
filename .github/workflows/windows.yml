@@ -1,0 +1,69 @@
+name: Windows build
+
+# Builds the Windows installer (notepad-poc_<version>_x64-setup.exe) on a
+# GitHub-hosted Windows PC. Runs only when started by hand: Actions tab →
+# "Windows build" → Run workflow. The installer is attached to the run as the
+# "notepad-poc-windows" artifact. See docs/windows-build.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ELIXIR_VERSION: "1.19.5"
+  OTP_VERSION: "27.3"
+
+jobs:
+  installer:
+    name: Installer (x64)
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Elixir deps
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: win-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: win-deps-${{ env.OTP_VERSION }}-${{ env.ELIXIR_VERSION }}-
+
+      - name: Cache Cargo registry and the Tauri CLI
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-tauri.exe
+          key: win-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: win-cargo-
+
+      - name: Install the Tauri CLI
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:USERPROFILE\.cargo\bin\cargo-tauri.exe")) {
+            cargo install tauri-cli --version "^2" --locked
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cargo tauri --version
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notepad-poc-windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,103 @@
+# Notepad on Windows
+
+Notepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a Windows
+installer, `notepad-poc_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to build
+it, how to install it, where it keeps its data, and how it differs from the Linux package.
+
+## 1. Build the installer
+
+There are two ways to build it. Both give the same file.
+
+### On GitHub (no Windows PC needed)
+
+1. Push the branch to GitHub.
+2. Open the repository's **Actions** tab and choose **Windows build** on the left.
+3. Click **Run workflow**, pick the branch, and click **Run workflow** again.
+4. When the run finishes (about 20–40 minutes the first time, less after that), open it and download
+   **notepad-poc-windows** under *Artifacts*. It is a zip that holds the setup `.exe`.
+
+The workflow (`.github/workflows/windows.yml`) only runs when started this way. It runs the same script as below on a
+GitHub-hosted Windows Server 2022 machine.
+
+### On a Windows PC
+
+Install these once:
+
+| Tool | Version | Where |
+|---|---|---|
+| Erlang/OTP | 27 | <https://www.erlang.org/downloads> (add its `bin` folder to `PATH`) |
+| Elixir | 1.19, built for OTP 27 | <https://elixir-lang.org/install.html#windows> |
+| Rust | stable, `x86_64-pc-windows-msvc` toolchain | <https://rustup.rs> |
+| Tauri CLI | 2.x | `cargo install tauri-cli --version "^2" --locked` |
+| Visual Studio 2022 Build Tools | with **Desktop development with C++** | <https://visualstudio.microsoft.com/visual-cpp-build-tools/> |
+
+Then, in PowerShell, from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
+```
+
+The script (`scripts/build-windows.ps1`):
+
+1. checks every tool above and says what to install if one is missing;
+2. loads the Visual Studio C++ environment (the password hashing library, `bcrypt_elixir`, is compiled with it);
+3. removes the previous build's assets and release, then fetches the Elixir dependencies (`MIX_ENV=prod`, SQLite);
+4. runs `cargo tauri build --bundles nsis`. Tauri first builds the Elixir release
+   (`src-tauri/tauri.windows.conf.json`), then the window, then the installer;
+5. copies the installer to `dist\` and prints its path and size.
+
+It stops at the first step that fails. Add `-SkipClean` to keep the previous build's files for a faster rebuild.
+
+## 2. Install
+
+1. Double-click `notepad-poc_<version>_x64-setup.exe`. Windows asks once for administrator rights, because Notepad is
+   installed for every user of the PC (in `C:\Program Files\notepad-poc`).
+2. If the PC has no Microsoft Edge WebView2 Runtime (Windows 11 and up-to-date Windows 10 already have it), the
+   installer adds it. This needs the internet once.
+3. Start **notepad-poc** from the Start menu. The first person to open it creates the Admin account, exactly as on
+   Linux.
+
+Windows SmartScreen may warn that the installer is from an unknown publisher, because the proof of concept is not
+code-signed. Choose **More info → Run anyway**.
+
+To remove it: **Settings → Apps → notepad-poc → Uninstall**. The notes, users and backups are kept.
+
+## 3. Where the data is
+
+| What | Where |
+|---|---|
+| Notes database, images, daily backups | `C:\ProgramData\OSWORKS Notepad` (shared by every Windows user of the PC) |
+| The app's secret (`secret_key_base`) | `C:\ProgramData\OSWORKS Notepad\secret_key_base`, made by the installer |
+| Error log (one per Windows user) | `%LOCALAPPDATA%\OSWORKS Notepad\logs\notepad.log` |
+| The program | `C:\Program Files\notepad-poc` |
+
+The installer creates the data folder, lets every Windows user of the PC read and write in it, and makes the secret
+once (64 random bytes). Every user can read the secret, but only administrators can change it. As on Linux, an
+administrator can point the app elsewhere with the `NOTEPAD_DATA_DIR`, `NOTEPAD_SECRET_FILE` and `NOTEPAD_LOG_DIR`
+environment variables.
+
+**Backups and CSV export:** drives D: to Z: that are plugged in (USB sticks, SD cards, second disks) are offered with
+one click, and the folder field starts in the user's own folder (`C:\Users\<name>`).
+
+To start again from nothing (for a test), uninstall, delete `C:\ProgramData\OSWORKS Notepad`, and install again.
+
+## 4. How Windows differs from the Linux package
+
+| | Linux (`.deb`) | Windows (`.exe`) |
+|---|---|---|
+| Who can open the database file | Only the backend, through the `notepad` group (setgid helper `notepad-poc-backend`) | Every Windows user of the PC |
+| Starting the backend | Through the setgid helper | The window starts the bundled release (`rel\bin\notepad.bat`) directly, with no console window |
+| Rights needed to install | `sudo apt install` | Administrator, once |
+
+**Proof-of-concept limit.** Windows has no equivalent of a setgid program that a normal user can run, so the data
+folder is shared with every Windows user of the PC. Notepad's own sign-in, roles and Activity log still apply inside
+the app, but a Windows user who opens `C:\ProgramData\OSWORKS Notepad` in File Explorer could copy the database file
+itself. The Linux package does not have this limit (NFR-06). For production on Windows, the backend would run as a
+Windows service under its own account, and only that account would be given the data folder.
+
+## 5. Status
+
+The Windows build is new in this round. Its Rust code is type-checked for Windows on every change, and the Elixir
+code paths for Windows (drive letters, data and log folders) have unit tests. The full installer is proven only by
+running the GitHub workflow, or the script on a Windows PC, and then installing it. The acceptance tests in
+`docs/acceptance-tests.md` were run on Debian, not on Windows.
