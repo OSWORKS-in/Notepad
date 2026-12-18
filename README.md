@@ -84,15 +84,20 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 ## Installation
 
+**[Download the latest release](https://github.com/OSWORKS-in/Notepad/releases/latest)** and choose the file for your computer:
+
+| Computer | File |
+| --- | --- |
+| Debian 12/13, Ubuntu (64-bit PC) | `notepad-poc_<version>_amd64.deb` |
+| Windows 10/11 (64-bit) | `OSWORKS-Notepad_<version>_x64-setup.exe` |
+| Mac with Apple Silicon (M1 or later) | `OSWORKS-Notepad_<version>_aarch64.pkg` |
+| Mac with an Intel chip | `OSWORKS-Notepad_<version>_x64.pkg` |
+
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c notepad-poc_0.2.0_amd64.deb.sha256`.
+
 ### Linux (`.deb`)
 
 Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
-
-**Build** (needs Docker):
-
-```sh
-scripts/build-deb.sh            # → dist/notepad-poc_0.2.0_amd64.deb
-```
 
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
@@ -126,9 +131,17 @@ sudo apt remove notepad-poc     # keeps notes, users and backups
 sudo apt purge notepad-poc      # also deletes all app data and secrets
 ```
 
+**Build it yourself** (needs Docker):
+
+```sh
+scripts/build-deb.sh            # → dist/notepad-poc_0.2.0_amd64.deb
+```
+
 ### Windows (`.exe`)
 
-A Windows 10/11 (x64) installer, `OSWORKS Notepad_0.2.0_x64-setup.exe`, is built in either of two ways:
+**Install.** Run `OSWORKS-Notepad_0.2.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+
+**Build it yourself.** The installer, `OSWORKS Notepad_0.2.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
@@ -141,7 +154,9 @@ Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user
 
 ### macOS (`.pkg`)
 
-A macOS installer, `OSWORKS Notepad_0.2.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
+
+**Build it yourself.** The installer, `OSWORKS Notepad_0.2.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
@@ -179,7 +194,7 @@ mix precommit
 ## Documentation
 
 - [Proposal](docs/proposal.md) · [Findings report](docs/findings-report.md) · [Acceptance tests](docs/acceptance-tests.md)
-- [Windows build](docs/windows-build.md) · [macOS build](docs/macos-build.md)
+- [Windows build](docs/windows-build.md) · [macOS build](docs/macos-build.md) · [Making a release](docs/releasing.md)
 - [Third-party licences](docs/third-party-licenses.md)
 
 ## License
