@@ -28,7 +28,7 @@ defmodule NotepadWeb.Admin.BackupLive do
         Keep a recent one on a USB drive, away from this computer.
       </p>
 
-      <div id="backup-status" class="stat-row mb-3">
+      <div id="backup-status" class="stat-row mb-2">
         <.stat_tile
           id="stat-last-backup"
           icon="hero-clock"
@@ -67,7 +67,7 @@ defmodule NotepadWeb.Admin.BackupLive do
         </.stat_tile>
       </div>
 
-      <div class="grid gap-3 lg:grid-cols-2">
+      <div class="grid gap-2 lg:grid-cols-2">
         <%!-- Back up now --%>
         <.card id="backup-panel" icon="hero-arrow-down-tray" title="Back up now">
           <:desc>Plug in a USB drive and pick it below.</:desc>
@@ -89,7 +89,7 @@ defmodule NotepadWeb.Admin.BackupLive do
             </.button>
           </.form>
 
-          <div :if={@last_backup} id="backup-done" class="callout callout-success mt-3">
+          <div :if={@last_backup} id="backup-done" class="callout callout-success mt-2">
             <.icon name="hero-check-circle" class="callout-icon" />
             <div class="min-w-0">
               <p class="callout-title">Backup saved</p>
@@ -145,7 +145,7 @@ defmodule NotepadWeb.Admin.BackupLive do
         id="auto-panel"
         icon="hero-calendar-days"
         title="Automatic backups"
-        class="mt-3 [&>.card-body]:p-0"
+        class="mt-2 [&>.card-body]:p-0"
       >
         <:desc>
           One a day, the last {@keep} kept, in

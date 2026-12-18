@@ -54,6 +54,30 @@ defmodule Notepad.Repo do
   end
 
   @doc """
+  Brings the database up to date. The installed app calls this on start,
+  before the supervision tree opens the Repo.
+
+  On SQLite the migrations run on a single connection. Each SQLite connection
+  keeps its own copy of the table layout, so with several connections an
+  `ALTER TABLE` can run on one that has not seen an earlier migration's change
+  and fail with "no such column" (this stopped a fresh install from starting).
+  """
+  @spec migrate() :: :ok
+  def migrate do
+    {:ok, _, _} =
+      Ecto.Migrator.with_repo(__MODULE__, &Ecto.Migrator.run(&1, :up, all: true),
+        pool_size: migration_pool_size()
+      )
+
+    :ok
+  end
+
+  @doc false
+  # PostgreSQL keeps Ecto's default of 2 (one for the migration lock).
+  @spec migration_pool_size() :: pos_integer()
+  def migration_pool_size, do: if(@kind == :sqlite, do: 1, else: 2)
+
+  @doc """
   Moves id sequences past the highest id in each table. Call it after inserting
   rows with explicit ids. A no-op on SQLite.
   """

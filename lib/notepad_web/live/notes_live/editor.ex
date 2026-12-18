@@ -269,7 +269,9 @@ defmodule NotepadWeb.NotesLive.Editor do
       aria-label="Formatting"
       data-rt-toolbar
     >
-      <div class="rt-group">
+      <%!-- The rt-hide-N parts leave the bar for the More menu at its end
+           as the editor narrows; N is the stage (editor.css, .rt-toolbar). --%>
+      <div class="rt-group rt-hide-4">
         <.tool cmd="undo" icon="hero-arrow-uturn-left" label="Undo" keys="Ctrl+Z" />
         <.tool cmd="redo" icon="hero-arrow-uturn-right" label="Redo" keys="Ctrl+Y" />
       </div>
@@ -309,7 +311,7 @@ defmodule NotepadWeb.NotesLive.Editor do
           </div>
         </div>
 
-        <div class="rt-menu-wrap">
+        <div class="rt-menu-wrap rt-hide-4">
           <button
             type="button"
             class="rt-btn rt-btn-wide"
@@ -328,7 +330,7 @@ defmodule NotepadWeb.NotesLive.Editor do
           </div>
         </div>
 
-        <div class="rt-menu-wrap">
+        <div class="rt-menu-wrap rt-hide-5">
           <button
             type="button"
             class="rt-btn"
@@ -344,38 +346,7 @@ defmodule NotepadWeb.NotesLive.Editor do
             <.icon name="hero-chevron-down-mini" class="size-3.5 opacity-60" />
           </button>
           <div class="rt-menu rt-menu-colors" role="menu" data-rt-menu hidden>
-            <p class="rt-menu-title">Text colour</p>
-            <div class="rt-swatches">
-              <button
-                :for={{name, hex} <- @text_colors}
-                type="button"
-                role="menuitem"
-                class={["rt-swatch", !hex && "rt-swatch-none"]}
-                style={hex && "--swatch: #{hex}"}
-                data-cmd="color"
-                data-value={hex || ""}
-                title={name}
-                aria-label={"Text colour: " <> name}
-              >
-                A
-              </button>
-            </div>
-            <p class="rt-menu-title">Highlight</p>
-            <div class="rt-swatches">
-              <button
-                :for={{name, hex} <- @highlights}
-                type="button"
-                role="menuitem"
-                class={["rt-swatch rt-swatch-fill", !hex && "rt-swatch-none"]}
-                style={hex && "--swatch: #{hex}"}
-                data-cmd="highlight"
-                data-value={hex || ""}
-                title={name}
-                aria-label={"Highlight: " <> name}
-              >
-                <.icon :if={!hex} name="hero-no-symbol-mini" class="size-3.5" />
-              </button>
-            </div>
+            <.colour_choices text_colors={@text_colors} highlights={@highlights} />
           </div>
         </div>
       </div>
@@ -389,8 +360,15 @@ defmodule NotepadWeb.NotesLive.Editor do
           icon="hero-strikethrough"
           label="Strikethrough"
           keys="Ctrl+Shift+X"
+          class="rt-hide-3"
         />
-        <.tool cmd="code" icon="hero-code-bracket" label="Inline code" keys="Ctrl+E" />
+        <.tool
+          cmd="code"
+          icon="hero-code-bracket"
+          label="Inline code"
+          keys="Ctrl+E"
+          class="rt-hide-3"
+        />
       </div>
 
       <div class="rt-group">
@@ -420,12 +398,30 @@ defmodule NotepadWeb.NotesLive.Editor do
         </div>
         <.tool cmd="ul" icon="hero-list-bullet" label="Bulleted list" keys="Ctrl+Shift+8" />
         <.tool cmd="ol" icon="hero-numbered-list" label="Numbered list" keys="Ctrl+Shift+7" />
-        <.tool cmd="task" icon="hero-check-circle" label="Checklist" keys="Ctrl+Shift+9" />
-        <.tool cmd="outdent" icon="hero-chevron-double-left" label="Decrease indent" keys="Shift+Tab" />
-        <.tool cmd="indent" icon="hero-chevron-double-right" label="Increase indent" keys="Tab" />
+        <.tool
+          cmd="task"
+          icon="hero-check-circle"
+          label="Checklist"
+          keys="Ctrl+Shift+9"
+          class="rt-hide-3"
+        />
+        <.tool
+          cmd="outdent"
+          icon="hero-chevron-double-left"
+          label="Decrease indent"
+          keys="Shift+Tab"
+          class="rt-hide-3"
+        />
+        <.tool
+          cmd="indent"
+          icon="hero-chevron-double-right"
+          label="Increase indent"
+          keys="Tab"
+          class="rt-hide-3"
+        />
       </div>
 
-      <div class="rt-group">
+      <div class="rt-group rt-hide-2">
         <div class="rt-menu-wrap">
           <button
             type="button"
@@ -456,9 +452,109 @@ defmodule NotepadWeb.NotesLive.Editor do
         <.tool cmd="hr" icon="hero-minus" label="Divider" />
       </div>
 
-      <div class="rt-group">
+      <div class="rt-group rt-hide-2">
         <.tool cmd="clear" icon="hero-backspace" label="Clear formatting" />
       </div>
+
+      <div class="rt-group rt-more">
+        <div class="rt-menu-wrap">
+          <button
+            type="button"
+            class="rt-btn"
+            data-menu="more"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-label="More"
+            title="More"
+          >
+            <.icon name="hero-ellipsis-horizontal" class="size-4" />
+          </button>
+          <%!-- Each section shows while its buttons are off the bar. --%>
+          <div class="rt-menu rt-menu-more" role="menu" data-rt-menu hidden>
+            <div class="rt-more-part rt-more-4">
+              <.menu_item cmd="undo" icon="hero-arrow-uturn-left" keys="Ctrl+Z">Undo</.menu_item>
+              <.menu_item cmd="redo" icon="hero-arrow-uturn-right" keys="Ctrl+Y">Redo</.menu_item>
+              <p class="rt-menu-title">Font</p>
+              <.menu_item :for={{key, label, css} <- Doc.font_options()} cmd="font" value={key}>
+                <span style={"font-family: " <> css}>{label}</span>
+              </.menu_item>
+            </div>
+            <div class="rt-more-part rt-more-5">
+              <.colour_choices text_colors={@text_colors} highlights={@highlights} />
+            </div>
+            <div class="rt-more-part rt-more-3">
+              <.menu_item cmd="strikeThrough" icon="hero-strikethrough" keys="Ctrl+Shift+X">
+                Strikethrough
+              </.menu_item>
+              <.menu_item cmd="code" icon="hero-code-bracket" keys="Ctrl+E">Inline code</.menu_item>
+              <.menu_item cmd="task" icon="hero-check-circle" keys="Ctrl+Shift+9">
+                Checklist
+              </.menu_item>
+              <.menu_item cmd="outdent" icon="hero-chevron-double-left" keys="Shift+Tab">
+                Decrease indent
+              </.menu_item>
+              <.menu_item cmd="indent" icon="hero-chevron-double-right" keys="Tab">
+                Increase indent
+              </.menu_item>
+            </div>
+            <div class="rt-more-part">
+              <.menu_item cmd="table" icon="hero-table-cells">Insert table</.menu_item>
+              <.menu_item cmd="rowAbove" table_op>Row above</.menu_item>
+              <.menu_item cmd="rowBelow" table_op>Row below</.menu_item>
+              <.menu_item cmd="colLeft" table_op>Column left</.menu_item>
+              <.menu_item cmd="colRight" table_op>Column right</.menu_item>
+              <.menu_item cmd="deleteRow" table_op danger>Delete row</.menu_item>
+              <.menu_item cmd="deleteCol" table_op danger>Delete column</.menu_item>
+              <.menu_item cmd="deleteTable" table_op danger>Delete table</.menu_item>
+              <div class="rt-menu-sep" role="separator"></div>
+              <.menu_item cmd="image" icon="hero-photo">Image</.menu_item>
+              <.menu_item cmd="hr" icon="hero-minus">Divider</.menu_item>
+              <.menu_item cmd="clear" icon="hero-backspace">Clear formatting</.menu_item>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  attr :text_colors, :list, required: true
+  attr :highlights, :list, required: true
+
+  # The text colour and highlight swatches, in the colour menu and in More.
+  defp colour_choices(assigns) do
+    ~H"""
+    <p class="rt-menu-title">Text colour</p>
+    <div class="rt-swatches">
+      <button
+        :for={{name, hex} <- @text_colors}
+        type="button"
+        role="menuitem"
+        class={["rt-swatch", !hex && "rt-swatch-none"]}
+        style={hex && "--swatch: #{hex}"}
+        data-cmd="color"
+        data-value={hex || ""}
+        title={name}
+        aria-label={"Text colour: " <> name}
+      >
+        A
+      </button>
+    </div>
+    <p class="rt-menu-title">Highlight</p>
+    <div class="rt-swatches">
+      <button
+        :for={{name, hex} <- @highlights}
+        type="button"
+        role="menuitem"
+        class={["rt-swatch rt-swatch-fill", !hex && "rt-swatch-none"]}
+        style={hex && "--swatch: #{hex}"}
+        data-cmd="highlight"
+        data-value={hex || ""}
+        title={name}
+        aria-label={"Highlight: " <> name}
+      >
+        <.icon :if={!hex} name="hero-no-symbol-mini" class="size-3.5" />
+      </button>
     </div>
     """
   end
@@ -467,12 +563,13 @@ defmodule NotepadWeb.NotesLive.Editor do
   attr :icon, :string, required: true
   attr :label, :string, required: true
   attr :keys, :string, default: nil
+  attr :class, :string, default: nil
 
   defp tool(assigns) do
     ~H"""
     <button
       type="button"
-      class="rt-btn"
+      class={["rt-btn", @class]}
       data-cmd={@cmd}
       aria-label={@label}
       aria-pressed={pressable?(@cmd) && "false"}

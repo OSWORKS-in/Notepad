@@ -810,12 +810,7 @@ defmodule NotepadWeb.CoreComponents do
     <div
       id={"#{@id}-wrap"}
       class="dialog-wrap"
-      phx-remove={
-        JS.hide(
-          time: 120,
-          transition: {"transition-opacity ease-in duration-100", "opacity-100", "opacity-0"}
-        )
-      }
+      phx-remove={JS.hide()}
       phx-window-keydown={@on_close}
       phx-key="Escape"
     >
@@ -984,26 +979,10 @@ defmodule NotepadWeb.CoreComponents do
   ## JS Commands
 
   @doc false
-  def show(js \\ %JS{}, selector) do
-    JS.show(js,
-      to: selector,
-      time: 200,
-      transition:
-        {"transition-all ease-out duration-200", "opacity-0 translate-y-2",
-         "opacity-100 translate-y-0"}
-    )
-  end
+  def show(js \\ %JS{}, selector), do: JS.show(js, to: selector)
 
   @doc false
-  def hide(js \\ %JS{}, selector) do
-    JS.hide(js,
-      to: selector,
-      time: 150,
-      transition:
-        {"transition-all ease-in duration-150", "opacity-100 translate-y-0",
-         "opacity-0 translate-y-2"}
-    )
-  end
+  def hide(js \\ %JS{}, selector), do: JS.hide(js, to: selector)
 
   @doc "Fills in the `%{...}` placeholders of an error message."
   def translate_error({msg, opts}) do
