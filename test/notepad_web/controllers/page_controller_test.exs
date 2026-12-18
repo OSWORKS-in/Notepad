@@ -27,19 +27,33 @@ defmodule NotepadWeb.PageControllerTest do
         assert [_] = doc |> LazyHTML.query("section##{first}.doc-section") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("h2##{first}-title") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("#doc-print[data-print]") |> Enum.to_list()
-        assert [_] = doc |> LazyHTML.query("#doc-other[href='#{other}']") |> Enum.to_list()
         assert [] = doc |> LazyHTML.query("#doc-toc, #doc-summary, .doc-point") |> Enum.to_list()
         assert body =~ "OSWORKS"
+        assert body =~ "office@osworks.in"
         refute body =~ "OS Works"
+        refute body =~ ~r/digister/i
+
+        # The footer: copyright, the other page, and the way back to sign in.
+        assert [_] =
+                 doc
+                 |> LazyHTML.query("#doc-footer #doc-other[href='#{other}']")
+                 |> Enum.to_list()
+
+        assert [_] =
+                 doc
+                 |> LazyHTML.query("#doc-footer #doc-footer-back[href='/login']")
+                 |> Enum.to_list()
+
+        assert doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Notepad by OSWORKS"
       end
     end
 
     test "number their sections in order", %{conn: conn} do
-      for path <- [~p"/terms", ~p"/privacy"] do
+      for {path, count} <- [{~p"/terms", 14}, {~p"/privacy", 13}] do
         doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
         titles = doc |> LazyHTML.query(".doc-section h2") |> Enum.map(&LazyHTML.text/1)
 
-        assert length(titles) > 5
+        assert length(titles) == count
 
         for {title, n} <- Enum.with_index(titles, 1) do
           assert String.starts_with?(title, "#{n}. ")
@@ -49,7 +63,10 @@ defmodule NotepadWeb.PageControllerTest do
 
     test "can be read signed in", %{conn: conn} do
       conn = sign_in(conn, user_fixture())
-      assert html_response(get(conn, ~p"/privacy"), 200) =~ ~s(id="doc")
+      doc = conn |> get(~p"/privacy") |> html_response(200) |> LazyHTML.from_document()
+
+      assert [_] = doc |> LazyHTML.query("#doc") |> Enum.to_list()
+      assert [_] = doc |> LazyHTML.query("#doc-footer-back[href='/']") |> Enum.to_list()
     end
 
     test "are linked from sign in", %{conn: conn} do

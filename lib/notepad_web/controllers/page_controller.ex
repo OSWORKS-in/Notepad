@@ -5,7 +5,8 @@ defmodule NotepadWeb.PageController do
   """
   use NotepadWeb, :controller
 
-  @updated "18 December 2026"
+  @effective "18 December 2026"
+  @updated "December 2026"
 
   def terms(conn, _params), do: render_doc(conn, :terms, "Terms of Service")
   def privacy(conn, _params), do: render_doc(conn, :privacy, "Privacy Policy")
@@ -18,6 +19,12 @@ defmodule NotepadWeb.PageController do
 
     conn
     |> assign(:page_title, title)
-    |> render(template, title: title, updated: @updated, back: back, back_label: back_label)
+    |> render(template,
+      title: title,
+      effective: @effective,
+      updated: @updated,
+      back: back,
+      back_label: back_label
+    )
   end
 end
