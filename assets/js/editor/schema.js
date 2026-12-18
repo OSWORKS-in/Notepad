@@ -3,14 +3,28 @@
 // (NotepadWeb.NotesLive.Doc), so a note looks the same before and after a
 // reload.
 
-// The three font choices, as CSS font lists. Must match Doc.fonts/0.
+// The font choices, as CSS font lists. Must match Doc.font_options/0.
 export const FONTS = {
   sans: "'Noto Sans', ui-sans-serif, system-ui, sans-serif",
-  serif: "Georgia, Cambria, serif",
-  mono: "ui-monospace, monospace",
+  serif: "'Noto Serif', Georgia, serif",
+  mono: "'Noto Sans Mono', ui-monospace, monospace",
+  lato: "Lato, 'Noto Sans', sans-serif",
+  quicksand: "Quicksand, 'Noto Sans', sans-serif",
+  carlito: "Carlito, Calibri, 'Noto Sans', sans-serif",
+  caladea: "Caladea, Cambria, 'Noto Serif', serif",
+  times: "'Liberation Serif', 'Times New Roman', Times, serif",
 }
 
-export const FONT_LABELS = {sans: "Noto Sans", serif: "Serif", mono: "Mono"}
+export const FONT_LABELS = {
+  sans: "Noto Sans",
+  serif: "Noto Serif",
+  mono: "Noto Sans Mono",
+  lato: "Lato",
+  quicksand: "Quicksand",
+  carlito: "Carlito",
+  caladea: "Caladea",
+  times: "Liberation Serif",
+}
 
 // Text colours and highlight colours offered in the toolbar. Any #rrggbb is
 // accepted, these are just the swatches.
@@ -72,12 +86,28 @@ export function toHex(value) {
   return null
 }
 
-// A CSS font list back to one of the three choices.
+// The first font of a pasted or computed font list, matched in this order.
+// Calibri, Cambria and Times have look-alikes bundled (Carlito, Caladea,
+// Liberation Serif), so text pasted from an office file keeps its shape.
+const FONT_MATCH = [
+  [/mono|courier|consolas|menlo|monaco/, "mono"],
+  [/^lato\b/, "lato"],
+  [/^quicksand\b/, "quicksand"],
+  [/^(carlito|calibri)\b/, "carlito"],
+  [/^(caladea|cambria)\b/, "caladea"],
+  [/^(liberation serif|times)\b/, "times"],
+  [/sans|inter|arial|helvetica|segoe|system-ui/, "sans"],
+  [/serif|georgia/, "serif"],
+]
+
+// A CSS font list back to one of the font choices.
 export function fontChoice(family) {
   if (!family) return null
+  const first = family.split(",")[0].trim().replace(/^["']|["']$/g, "").toLowerCase()
+  for (const [test, key] of FONT_MATCH) if (test.test(first)) return key
   const f = family.toLowerCase()
-  if (f.includes("mono") || f.includes("courier") || f.includes("consolas")) return "mono"
-  if (f.includes("sans") || f.includes("inter") || f.includes("arial") || f.includes("helvetica")) return "sans"
-  if (f.includes("serif") || f.includes("georgia") || f.includes("times") || f.includes("cambria")) return "serif"
+  if (f.includes("monospace")) return "mono"
+  if (f.includes("sans-serif")) return "sans"
+  if (f.includes("serif")) return "serif"
   return null
 }

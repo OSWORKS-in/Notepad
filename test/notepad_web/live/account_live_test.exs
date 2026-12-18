@@ -15,6 +15,15 @@ defmodule NotepadWeb.AccountLiveTest do
     assert has_element?(view, "#profile-panel #photo-card #photo-form")
     assert has_element?(view, "#profile-panel #password-panel #password-form")
     assert has_element?(view, "#profile-panel #profile-info #profile-form")
+
+    # Three cards side by side on a wide window: Photo | Profile | Password.
+    assert has_element?(view, "#profile-panel > #photo-card")
+    assert has_element?(view, "#profile-panel > #profile-info")
+    assert has_element?(view, "#profile-panel > #password-panel")
+
+    # No contact details are asked for.
+    refute has_element?(view, "#user_email")
+    refute has_element?(view, "#user_phone")
     assert has_element?(view, "#profile-photo-initial")
     refute has_element?(view, "#photo-remove")
     refute has_element?(view, "#sign-ins")
@@ -63,8 +72,6 @@ defmodule NotepadWeb.AccountLiveTest do
         first_name: " Asha ",
         last_name: "Raman",
         display_as: "full",
-        email: "asha@example.com",
-        phone: "+91 98765 43210",
         bio: "Writes the meeting notes."
       }
     )
@@ -74,7 +81,6 @@ defmodule NotepadWeb.AccountLiveTest do
     assert saved.first_name == "Asha"
     assert saved.last_name == "Raman"
     assert saved.display_as == "full"
-    assert saved.email == "asha@example.com"
     assert saved.bio == "Writes the meeting notes."
 
     assert has_element?(view, "#account-name", "Asha Raman")
@@ -91,7 +97,7 @@ defmodule NotepadWeb.AccountLiveTest do
 
     view
     |> form("#profile-form",
-      user: %{email: "not an email", phone: "call me", display_as: "first", first_name: ""}
+      user: %{bio: String.duplicate("a", 501), display_as: "first", first_name: ""}
     )
     |> render_change()
 
@@ -99,12 +105,12 @@ defmodule NotepadWeb.AccountLiveTest do
 
     view
     |> form("#profile-form",
-      user: %{email: "not an email", phone: "call me", display_as: "first", first_name: ""}
+      user: %{bio: String.duplicate("a", 501), display_as: "first", first_name: ""}
     )
     |> render_submit()
 
     saved = Repo.get!(Accounts.User, user.id)
-    assert saved.email == nil
+    assert saved.bio == nil
     assert saved.display_as == "username"
   end
 
