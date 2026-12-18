@@ -254,15 +254,23 @@ defmodule NotepadWeb.NotesLive do
         //   Ctrl/⌘-.        show or hide the side panel
         //   Esc             close the note (when it is drawn over the list)
         // Ctrl/⌘-S (save now) is handled by the editor itself.
+        //
+        // The shortcuts wait while a dialog, sheet or menu is on screen. Some
+        // stay in the page while closed (the sign-out dialog sits in a hidden
+        // parent), so this checks what is drawn, not only the hidden attribute.
+        const OVERLAYS = ".dialog-wrap, .sheet, .rt-menu, .rt-slash"
+        const overlayShown = () =>
+          Array.from(document.querySelectorAll(OVERLAYS)).some(
+            (el) => !el.hidden && el.getClientRects().length > 0
+          )
+
         export default {
           mounted() {
             this.onKey = (e) => {
               const mod = e.ctrlKey || e.metaKey
               const key = e.key.toLowerCase()
               const typing = e.target.closest("input, textarea, select, [contenteditable]")
-              const overlay = document.querySelector(
-                ".dialog-wrap:not([hidden]), .sheet, .rt-menu:not([hidden]), .rt-slash:not([hidden])"
-              )
+              const overlay = overlayShown()
 
               if ((mod && key === "k") || (key === "/" && !typing && !mod)) {
                 if (overlay) return
