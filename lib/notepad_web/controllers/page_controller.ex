@@ -12,10 +12,7 @@ defmodule NotepadWeb.PageController do
   def privacy(conn, _params), do: render_doc(conn, :privacy, "Privacy Policy")
 
   defp render_doc(conn, template, title) do
-    {back, back_label} =
-      if conn.assigns[:current_user],
-        do: {~p"/", "Back to Notepad"},
-        else: {~p"/login", "Back to sign in"}
+    back = if conn.assigns[:current_user], do: ~p"/", else: ~p"/login"
 
     conn
     |> assign(:page_title, title)
@@ -23,8 +20,7 @@ defmodule NotepadWeb.PageController do
       title: title,
       effective: @effective,
       updated: @updated,
-      back: back,
-      back_label: back_label
+      back: back
     )
   end
 end

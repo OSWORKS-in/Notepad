@@ -7,11 +7,52 @@ defmodule Notepad.Drives do
   `/run/media/<user>/` on some systems). The backend runs with the signed-in
   OS user's real user id, so that user's name is found from `/proc/self/status`
   and `/etc/passwd`. Returns `[]` on systems without these files.
+
+  On Windows, every drive letter from D: to Z: that is ready is offered (not the
+  system drive): USB sticks, SD cards and second disks.
   """
 
   @doc "Lists mounted removable drives as `%{name: label, path: absolute_path}`."
   @spec list() :: [%{name: String.t(), path: String.t()}]
   def list do
+    if windows?() do
+      windows_drives(System.get_env("SystemDrive", "C:"), &File.dir?/1)
+    else
+      unix_drives()
+    end
+  end
+
+  @doc false
+  # Drive letters D: to Z: for which `ready?` holds, except the system drive.
+  # Pure apart from `ready?`, so it can be tested on any OS.
+  @spec windows_drives(String.t(), (String.t() -> boolean())) :: [
+          %{name: String.t(), path: String.t()}
+        ]
+  def windows_drives(system_drive, ready?) do
+    system = system_drive |> String.trim() |> String.slice(0, 2) |> String.upcase()
+
+    for letter <- ?D..?Z,
+        name = <<letter, ?:>>,
+        name != system,
+        path = name <> "/",
+        ready?.(path) do
+      %{name: name, path: path}
+    end
+  end
+
+  @doc """
+  An example backup file path for this OS, shown greyed in the file field.
+  """
+  @spec example_path() :: String.t()
+  def example_path do
+    if windows?(),
+      do: "E:/notepad-poc-backup-….npbak",
+      else: "/media/…/notepad-poc-backup-….npbak"
+  end
+
+  defp windows?, do: match?({:win32, _}, :os.type())
+
+  defp unix_drives do
     case os_user() do
       nil ->
         []
@@ -30,6 +71,10 @@ defmodule Notepad.Drives do
   @doc "The name of the OS user running the app (real user id), or nil."
   @spec os_user() :: String.t() | nil
   def os_user do
+    if windows?(), do: System.get_env("USERNAME"), else: unix_user()
+  end
+
+  defp unix_user do
     with {:ok, status} <- File.read("/proc/self/status"),
          [_, uid] <- Regex.run(~r/^Uid:\s+(\d+)/m, status),
          {:ok, passwd} <- File.read("/etc/passwd") do
@@ -52,6 +97,17 @@ defmodule Notepad.Drives do
   """
   @spec home() :: String.t() | nil
   def home do
+    if windows?(), do: windows_home(), else: unix_home()
+  end
+
+  defp windows_home do
+    case System.get_env("USERPROFILE") do
+      dir when is_binary(dir) and dir != "" -> if File.dir?(dir), do: dir
+      _ -> nil
+    end
+  end
+
+  defp unix_home do
     with user when is_binary(user) <- os_user(),
          {:ok, passwd} <- File.read("/etc/passwd"),
          line when is_binary(line) <-

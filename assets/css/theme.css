@@ -77,9 +77,9 @@
 :root {
   color-scheme: light;
 
-  --ta-radius-sm: 6px;
-  --ta-radius-md: 10px;
-  --ta-radius-lg: 14px;
+  --ta-radius-sm: 4px;
+  --ta-radius-md: 6px;
+  --ta-radius-lg: 8px;
   --ta-ring: 0 0 0 3px color-mix(in oklab, var(--color-brand) 24%, transparent);
   --ta-ring-neg: 0 0 0 3px color-mix(in oklab, var(--color-neg) 22%, transparent);
 

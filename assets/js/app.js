@@ -75,11 +75,6 @@ document.addEventListener("click", e => {
   try { input.setSelectionRange(end, end) } catch (_) {}
 })
 
-// The Print button on the Terms and Privacy pages.
-document.addEventListener("click", e => {
-  if (e.target.closest("[data-print]")) window.print()
-})
-
 // A shown password is hidden again before its form is sent, so the browser
 // never offers to remember it as plain text.
 document.addEventListener("submit", e => {
@@ -97,7 +92,7 @@ document.addEventListener("submit", e => {
 // Show progress bar on live navigation and form submits, in the brand colour.
 const brand = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim()
 topbar.config({barColors: {0: brand || "#3550c8"}, shadowColor: "rgba(0, 0, 0, .15)"})
-window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
+window.addEventListener("phx:page-loading-start", _info => topbar.show(200))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // Theme switch (sidebar): light, dark or system. The server reads the same
