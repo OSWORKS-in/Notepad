@@ -39,7 +39,7 @@ Install these once:
 Then, in Terminal, from the project folder:
 
 ```sh
-scripts/build-macos.sh          # → dist/OSWORKS Notepad_0.2.0_aarch64.pkg
+scripts/build-macos.sh          # → dist/OSWORKS Notepad_0.2.1_aarch64.pkg
 ```
 
 The script (`scripts/build-macos.sh`):

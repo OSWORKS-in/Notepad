@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Builds dist/notepad-poc_<version>_amd64.deb in a Debian 12 (bookworm) container.
+# Builds dist/OSWORKS-Notepad_<version>_amd64.deb in a Debian 12 (bookworm) container.
+# The file name matches the Windows and macOS installers; the package inside is
+# still called notepad-poc (apt install / remove notepad-poc).
 # The package starts on Debian 12 and on Debian 13 / aBCOS (see
 # packaging/Dockerfile.build).
 #
@@ -31,4 +33,4 @@ docker run --rm \
 
 # Files made in the container belong to root; hand them to the caller.
 docker run --rm -v "$root/dist":/out "$image" chown -R "$(id -u):$(id -g)" /out
-ls -l "$root/dist"/*.deb
+ls -l "$root/dist"/OSWORKS-Notepad_*_amd64.deb

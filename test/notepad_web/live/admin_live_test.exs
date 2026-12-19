@@ -127,6 +127,14 @@ defmodule NotepadWeb.AdminLiveTest do
       refute has_element?(view, "#entries", "Sign in failed")
     end
 
+    test "the filters, headings and pager sit outside the scrolling rows", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/admin/activity")
+      assert has_element?(view, "#activity-view > #filter-form")
+      assert has_element?(view, "#activity-view > .dt-wrap thead")
+      assert has_element?(view, "#activity-view > .dt-wrap tbody#entries")
+      assert has_element?(view, "#activity-view > nav.pager")
+    end
+
     test "rows line up at the top and empty dates look empty", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/admin/activity")
       assert has_element?(view, "table.dt-top tbody#entries")
