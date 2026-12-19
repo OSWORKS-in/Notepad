@@ -264,12 +264,25 @@ defmodule NotepadWeb.NotesLive do
             (el) => !el.hidden && el.getClientRects().length > 0
           )
 
+        // The key pressed, in lower case, so Caps Lock makes no difference.
+        // With a non-Latin keyboard layout (e.key is "л", not "k") the
+        // physical key decides instead. Some keydowns (autofill) carry no key.
+        const keyOf = (e) => {
+          const key = (e.key || "").toLowerCase()
+          if (/^[\x20-\x7e]$/.test(key) || key.length > 1) return key
+          if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase()
+          if (e.code === "Period") return "."
+          return key
+        }
+
         export default {
           mounted() {
             this.onKey = (e) => {
               const mod = e.ctrlKey || e.metaKey
-              const key = e.key.toLowerCase()
-              const typing = e.target.closest("input, textarea, select, [contenteditable]")
+              const key = keyOf(e)
+              const typing =
+                e.target instanceof Element &&
+                e.target.closest("input, textarea, select, [contenteditable]")
               const overlay = overlayShown()
 
               if ((mod && key === "k") || (key === "/" && !typing && !mod)) {

@@ -26,86 +26,89 @@ defmodule NotepadWeb.Admin.ActivityLive do
       count={"#{group(@page.total_count)} #{if @page.total_count == 1, do: "entry", else: "entries"}"}
       bare
     >
-      <.form for={@filter_form} id="filter-form" phx-change="filter" class="viewbar-row">
-        <.input
-          field={@filter_form[:user_id]}
-          type="select"
-          label="Who"
-          prompt="Everyone"
-          options={Enum.map(@users, &{&1.username, &1.id})}
-          wrapper_class="w-40"
-        />
-        <.input
-          field={@filter_form[:action]}
-          type="select"
-          label="What"
-          prompt="Any action"
-          options={Enum.map(Entry.actions(), &{action_label(&1), &1})}
-          wrapper_class="w-48"
-        />
-        <.input field={@filter_form[:from]} type="date" label="From" wrapper_class="w-40" />
-        <.input field={@filter_form[:to]} type="date" label="To" wrapper_class="w-40" />
-        <.button
-          :if={@filtered?}
-          patch={~p"/admin/activity"}
-          variant="ghost"
-          icon="hero-x-mark-mini"
-          id="clear-filters"
+      <%!-- The filters, the column headings and the pager stay put; only the rows scroll. --%>
+      <div id="activity-view" class="log-view">
+        <.form for={@filter_form} id="filter-form" phx-change="filter" class="viewbar-row">
+          <.input
+            field={@filter_form[:user_id]}
+            type="select"
+            label="Who"
+            prompt="Everyone"
+            options={Enum.map(@users, &{&1.username, &1.id})}
+            wrapper_class="w-40"
+          />
+          <.input
+            field={@filter_form[:action]}
+            type="select"
+            label="What"
+            prompt="Any action"
+            options={Enum.map(Entry.actions(), &{action_label(&1), &1})}
+            wrapper_class="w-48"
+          />
+          <.input field={@filter_form[:from]} type="date" label="From" wrapper_class="w-40" />
+          <.input field={@filter_form[:to]} type="date" label="To" wrapper_class="w-40" />
+          <.button
+            :if={@filtered?}
+            patch={~p"/admin/activity"}
+            variant="ghost"
+            icon="hero-x-mark-mini"
+            id="clear-filters"
+          >
+            Clear
+          </.button>
+          <p class="ml-auto hidden self-center text-[12px] text-ink-3 lg:block">
+            <.icon name="hero-lock-closed-mini" class="size-3.5 align-[-2px]" />
+            Entries cannot be changed or deleted.
+          </p>
+        </.form>
+
+        <.table id="entries" rows={@streams.entries} valign="top">
+          <:col :let={{_id, entry}} label="When" class="w-[150px] cell-muted tabular">
+            <span title={LocalTime.format(entry.inserted_at)}>
+              {LocalTime.friendly(entry.inserted_at)}
+            </span>
+          </:col>
+          <:col :let={{_id, entry}} label="Who" class="w-[170px] whitespace-nowrap">
+            <span class="inline-flex items-center gap-2 align-top">
+              <%= if entry.username && entry.username != "system" do %>
+                <.avatar name={entry.username} size="sm" />
+                <span class="font-medium text-ink">{entry.username}</span>
+              <% else %>
+                <span class="avatar avatar-sm avatar-c7" aria-hidden="true">
+                  <.icon name="hero-cog-6-tooth-micro" class="size-3" />
+                </span>
+                <span class="text-ink-3">System</span>
+              <% end %>
+            </span>
+          </:col>
+          <:col :let={{_id, entry}} label="What" class="w-[150px] whitespace-nowrap">
+            <.tag color={action_color(entry.action)} dot>{action_label(entry.action)}</.tag>
+          </:col>
+          <:col :let={{_id, entry}} label="Note" class="w-[72px] cell-num text-ink-3">
+            <span :if={entry.note_id} class="text-[12px]">#{entry.note_id}</span>
+            <span :if={!entry.note_id} class="text-ink-4">–</span>
+          </:col>
+          <:col :let={{_id, entry}} label="Details" class="cell-wrap">
+            <.details entry={entry} />
+          </:col>
+          <:empty>
+            <.empty_state icon="hero-funnel" title="Nothing found">
+              Nothing in the log matches these filters.
+            </.empty_state>
+          </:empty>
+        </.table>
+
+        <.pager
+          page={@page.page}
+          total_pages={@page.total_pages}
+          path={&log_path(@filters, &1)}
+          class="border-t border-line"
         >
-          Clear
-        </.button>
-        <p class="ml-auto hidden self-center text-[12px] text-ink-3 lg:block">
-          <.icon name="hero-lock-closed-mini" class="size-3.5 align-[-2px]" />
-          Entries cannot be changed or deleted.
-        </p>
-      </.form>
-
-      <.table id="entries" rows={@streams.entries} valign="top">
-        <:col :let={{_id, entry}} label="When" class="w-[150px] cell-muted tabular">
-          <span title={LocalTime.format(entry.inserted_at)}>
-            {LocalTime.friendly(entry.inserted_at)}
+          <span id="entry-count" class="tabular text-[12px] text-ink-3">
+            {group(@page.total_count)} {if @page.total_count == 1, do: "entry", else: "entries"}
           </span>
-        </:col>
-        <:col :let={{_id, entry}} label="Who" class="w-[170px] whitespace-nowrap">
-          <span class="inline-flex items-center gap-2 align-top">
-            <%= if entry.username && entry.username != "system" do %>
-              <.avatar name={entry.username} size="sm" />
-              <span class="font-medium text-ink">{entry.username}</span>
-            <% else %>
-              <span class="avatar avatar-sm avatar-c7" aria-hidden="true">
-                <.icon name="hero-cog-6-tooth-micro" class="size-3" />
-              </span>
-              <span class="text-ink-3">System</span>
-            <% end %>
-          </span>
-        </:col>
-        <:col :let={{_id, entry}} label="What" class="w-[150px] whitespace-nowrap">
-          <.tag color={action_color(entry.action)} dot>{action_label(entry.action)}</.tag>
-        </:col>
-        <:col :let={{_id, entry}} label="Note" class="w-[72px] cell-num text-ink-3">
-          <span :if={entry.note_id} class="text-[12px]">#{entry.note_id}</span>
-          <span :if={!entry.note_id} class="text-ink-4">–</span>
-        </:col>
-        <:col :let={{_id, entry}} label="Details" class="cell-wrap">
-          <.details entry={entry} />
-        </:col>
-        <:empty>
-          <.empty_state icon="hero-funnel" title="Nothing found">
-            Nothing in the log matches these filters.
-          </.empty_state>
-        </:empty>
-      </.table>
-
-      <.pager
-        page={@page.page}
-        total_pages={@page.total_pages}
-        path={&log_path(@filters, &1)}
-        class="border-t border-line"
-      >
-        <span id="entry-count" class="tabular text-[12px] text-ink-3">
-          {group(@page.total_count)} {if @page.total_count == 1, do: "entry", else: "entries"}
-        </span>
-      </.pager>
+        </.pager>
+      </div>
     </Layouts.app>
     """
   end

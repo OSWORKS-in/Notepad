@@ -1056,6 +1056,32 @@
     overflow-x: auto;
   }
 
+  /* A list page whose filters, column headings and pager stay put while only
+     the rows scroll (the Activity log). The table scrolls inside .dt-wrap, so
+     the sticky th holds at its top. */
+  .panel:has(> .log-view) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .log-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .log-view > .viewbar-row,
+  .log-view > .pager {
+    flex-shrink: 0;
+  }
+
+  .log-view > .dt-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
   table.dt {
     width: 100%;
     border-collapse: separate;

@@ -63,6 +63,13 @@ defmodule NotepadWeb.NotesLiveTest do
       refute has_element?(view, "#theme-switch")
     end
 
+    test "the keyboard shortcuts have what they act on, with no note open", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      assert has_element?(view, "#notes-screen[phx-hook]")
+      assert has_element?(view, "#search-q")
+      assert has_element?(view, "#new-note")
+    end
+
     test "search narrows the list (FR-10)", %{conn: conn, user: user} do
       a = note_fixture(user, title: "Electricity bill")
       b = note_fixture(user, title: "Groceries", body: "rice and dal")

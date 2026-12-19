@@ -244,7 +244,7 @@ jobs:
             case "$f" in *' '*) mv -- "$f" "${f// /-}" ;; esac
           done
           expected=(
-            "notepad-poc_${VERSION}_amd64.deb"
+            "OSWORKS-Notepad_${VERSION}_amd64.deb"
             "OSWORKS-Notepad_${VERSION}_x64-setup.exe"
             "OSWORKS-Notepad_${VERSION}_aarch64.pkg"
             "OSWORKS-Notepad_${VERSION}_x64.pkg"
