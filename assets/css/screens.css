@@ -167,7 +167,121 @@
     border-radius: var(--ta-radius-md);
   }
 
+  .auth-link {
+    color: var(--color-ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-strong);
+    text-underline-offset: 3px;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  }
 
+  .auth-link:hover {
+    color: var(--color-brand);
+    text-decoration-color: currentColor;
+  }
+
+  /* Forgot password? help: one card per kind of person. */
+  .auth-help {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .auth-help > li {
+    display: flex;
+    gap: 12px;
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--color-ink-2);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-md);
+  }
+
+  .auth-help-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--color-brand);
+    background: color-mix(in oklab, var(--color-brand) 10%, transparent);
+    border-radius: 999px;
+  }
+
+  .auth-help-title {
+    margin-bottom: 2px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .auth-help a {
+    color: var(--color-brand);
+    text-underline-offset: 3px;
+  }
+
+  .auth-tip {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: var(--ta-radius-md);
+    background: var(--color-brand-soft);
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--color-ink-2);
+  }
+
+  .auth-tip > [class*="hero-"] {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--color-brand);
+  }
+
+  /* The temporary password, shown once on the Users screen (change request A). */
+  .temp-password {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px dashed var(--color-line-strong);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-subtle);
+  }
+
+  .temp-password-code {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--color-ink);
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+
+  .temp-password-notes {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+
+  .temp-password-notes > li {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .temp-password-notes > li > [class*="hero-"] {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--color-ink-3);
+  }
 
   .auth-agree {
     margin-top: 16px;

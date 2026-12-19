@@ -5,7 +5,10 @@
 ;   2. let every Windows user of this PC (BUILTIN\Users, given by its SID so it
 ;      also works on non-English Windows) read and write the notes database in it;
 ;   3. make the app's secret (secret_key_base, 64 random bytes in base64) once,
-;      readable by those users but changeable only by administrators.
+;      readable by those users but changeable only by administrators;
+;   4. add the Start-menu shortcut "OSWORKS Notepad Recovery", the support
+;      recovery tool (recover-admin.cmd; see docs/support-recovery.md). It asks
+;      for administrator rights itself. Uninstalling removes the shortcut.
 ;
 ; Uninstalling keeps the folder and its notes, like the Linux package.
 ;
@@ -31,6 +34,14 @@
     Pop $R8
   secret_done:
 
+  SetShellVarContext all
+  CreateShortCut "$SMPROGRAMS\OSWORKS Notepad Recovery.lnk" "$INSTDIR\recover-admin.cmd" "" "$INSTDIR\osworks-notepad.exe" 0
+
   Pop $R8
   Pop $R9
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  SetShellVarContext all
+  Delete "$SMPROGRAMS\OSWORKS Notepad Recovery.lnk"
 !macroend

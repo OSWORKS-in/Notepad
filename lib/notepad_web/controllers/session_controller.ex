@@ -53,6 +53,9 @@ defmodule NotepadWeb.SessionController do
 
   def delete(conn, _params), do: UserAuth.sign_out(conn)
 
+  @doc "Forgot password? help: users ask their Admin; an Admin contacts support (CR-E1)."
+  def forgot(conn, _params), do: render(conn, :forgot)
+
   defp remembered_username(conn) do
     conn = fetch_cookies(conn, signed: [@remember_cookie])
 
@@ -70,6 +73,9 @@ defmodule NotepadWeb.SessionController do
 
   defp message(:invalid), do: "The username or password is not right."
   defp message(:inactive), do: "This account has been switched off. Ask your Admin."
+
+  defp message(:temporary_expired),
+    do: "This temporary password has been used or has expired. Ask your Admin for a new one."
 
   defp message({:locked, until}) do
     time = until |> LocalTime.to_local() |> Calendar.strftime("%H:%M")

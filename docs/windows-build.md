@@ -62,6 +62,10 @@ code-signed. Choose **More info → Run anyway**.
 
 To remove it: **Settings → Apps → OSWORKS Notepad → Uninstall**. The notes, users and backups are kept.
 
+The installer also adds **Start → OSWORKS Notepad Recovery**, the support recovery tool for when no Admin can sign in.
+It asks for administrator approval, gives an Admin a temporary password and signs everyone out. See
+[support-recovery.md](support-recovery.md). Uninstalling removes the shortcut too.
+
 ## 3. Where the data is
 
 | What | Where |

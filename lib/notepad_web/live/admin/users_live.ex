@@ -1,6 +1,8 @@
 defmodule NotepadWeb.Admin.UsersLive do
   @moduledoc """
-  Admin: add users, switch accounts off and on, and set new passwords (FR-05).
+  Admin: add users, switch accounts off and on, and give temporary passwords
+  (FR-05, change request A and E2). A temporary password is shown once, in
+  `#temp-password-panel`, and lives only in this socket until Done.
   All checks are in `Notepad.Accounts`; this screen only shows the results.
   """
   use NotepadWeb, :live_view
@@ -42,6 +44,27 @@ defmodule NotepadWeb.Admin.UsersLive do
           {@stats.off}
           <:sub>Cannot sign in; their notes stay</:sub>
         </.stat_tile>
+      </div>
+
+      <div
+        :if={@stats.admins == 1}
+        id="one-admin-warning"
+        class="callout callout-warn mb-2 items-center"
+      >
+        <.icon name="hero-exclamation-triangle" class="callout-icon self-start" />
+        <p class="min-w-0 flex-1">
+          <span class="callout-title">Only one Admin can sign in.</span>
+          If they forget their password, OSWORKS support has to step in. Add a second Admin.
+        </p>
+        <.button
+          size="sm"
+          icon="hero-shield-check"
+          phx-click="new"
+          phx-value-role="admin"
+          id="add-second-admin"
+        >
+          Add an Admin
+        </.button>
       </div>
 
       <section class="card overflow-hidden">
@@ -104,9 +127,19 @@ defmodule NotepadWeb.Admin.UsersLive do
             <.tag :if={user.role == :admin} color="blue">Admin</.tag>
             <.tag :if={user.role == :user}>User</.tag>
           </:col>
-          <:col :let={{_id, user}} label="Status" class="w-[140px]">
-            <.tag :if={user.active} color="green" dot>Active</.tag>
-            <.tag :if={!user.active} color="red" dot>Switched off</.tag>
+          <:col :let={{_id, user}} label="Status" class="w-[250px]">
+            <span class="inline-flex flex-wrap items-center gap-1.5">
+              <.tag :if={user.active} color="green" dot>Active</.tag>
+              <.tag :if={!user.active} color="red" dot>Switched off</.tag>
+              <.tag
+                :if={user.must_change_password}
+                color="yellow"
+                id={"temp-tag-#{user.id}"}
+                title="They must choose their own password at their next sign-in."
+              >
+                Temporary password
+              </.tag>
+            </span>
           </:col>
           <:col :let={{_id, user}} label="Notes" class="w-[90px] cell-num">
             {Map.get(@note_counts, user.id, 0)}
@@ -126,6 +159,7 @@ defmodule NotepadWeb.Admin.UsersLive do
           </:col>
           <:action :let={{_id, user}}>
             <.button
+              :if={user.id != @current_user.id}
               size="sm"
               variant="ghost"
               icon="hero-key"
@@ -174,7 +208,9 @@ defmodule NotepadWeb.Admin.UsersLive do
       </div>
 
       <.sheet :if={@new_form} id="new-user-panel" title="Add a user" on_close="cancel_new">
-        <:desc>They can sign in on this computer as soon as you add them.</:desc>
+        <:desc>
+          You'll get a temporary password to give them. They choose their own when they first sign in.
+        </:desc>
         <.form
           for={@new_form}
           id="new-user-form"
@@ -198,23 +234,6 @@ defmodule NotepadWeb.Admin.UsersLive do
               {"Admin: sees everything", "admin"}
             ]}
           />
-          <.input
-            field={@new_form[:password]}
-            type="password"
-            label="Password"
-            hint="At least 8 characters. Tell the person in private."
-            value=""
-            autocomplete="new-password"
-            required
-          />
-          <.input
-            field={@new_form[:password_confirmation]}
-            type="password"
-            label="Type the password again"
-            value=""
-            autocomplete="new-password"
-            required
-          />
         </.form>
         <:footer>
           <.button phx-click="cancel_new" variant="ghost">Cancel</.button>
@@ -229,47 +248,100 @@ defmodule NotepadWeb.Admin.UsersLive do
         </:footer>
       </.sheet>
 
-      <.sheet
-        :if={@reset_form}
-        id="reset-panel"
-        title={"New password for #{@reset_user.username}"}
+      <.dialog
+        :if={@reset_user}
+        id="reset-dialog"
+        title={"Give #{@reset_user.username} a temporary password?"}
         on_close="cancel_reset"
+        tone="warn"
+        icon="hero-key"
       >
-        <:desc>They will be signed out everywhere and must use the new password.</:desc>
-        <.form
-          for={@reset_form}
-          id="reset-form"
-          phx-change="validate_reset"
-          phx-submit="reset"
-        >
-          <.input
-            field={@reset_form[:password]}
-            type="password"
-            label="New password"
-            hint="At least 8 characters."
-            value=""
-            autocomplete="new-password"
-            required
-          />
-          <.input
-            field={@reset_form[:password_confirmation]}
-            type="password"
-            label="Type it again"
-            value=""
-            autocomplete="new-password"
-            required
-          />
-        </.form>
-        <:footer>
-          <.button phx-click="cancel_reset" variant="ghost">Cancel</.button>
+        Their current password stops working and they are signed out everywhere. When they sign in with the temporary password, they choose their own.
+        <:actions>
+          <.button phx-click="cancel_reset">Cancel</.button>
           <.button
-            type="submit"
-            form="reset-form"
             variant="primary"
             icon="hero-key"
+            phx-click="reset"
+            id={"confirm-reset-#{@reset_user.id}"}
           >
-            Set password
+            Create temporary password
           </.button>
+        </:actions>
+      </.dialog>
+
+      <.sheet
+        :if={@temp}
+        id="temp-password-panel"
+        title={
+          if @temp.created,
+            do: "#{@temp.user.username} is added",
+            else: "Temporary password for #{@temp.user.username}"
+        }
+        on_close="clear_temp"
+      >
+        <:desc>
+          Give this to {@temp.user.username} in person. It works once, until {LocalTime.format(
+            @temp.user.temporary_password_until
+          )}. It won't be shown again.
+        </:desc>
+        <div class="temp-password">
+          <code id="temp-password" class="temp-password-code" translate="no">{@temp.password}</code>
+          <.button
+            size="sm"
+            icon="hero-clipboard-document"
+            id="copy-temp-password"
+            phx-hook=".CopyText"
+            phx-update="ignore"
+            data-copy={@temp.password}
+          >
+            <span data-label>Copy</span>
+          </.button>
+        </div>
+        <ul class="temp-password-notes">
+          <li>
+            <.icon name="hero-arrow-right-end-on-rectangle" class="size-4" />
+            They sign in with it, then choose their own password before anything else.
+          </li>
+          <li>
+            <.icon name="hero-language" class="size-4" /> Capitals don't matter when they type it.
+          </li>
+          <li>
+            <.icon name="hero-arrow-path" class="size-4" />
+            Lost it? Use Password on their row to make a new one.
+          </li>
+        </ul>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".CopyText">
+          export default {
+            mounted() {
+              this.el.addEventListener("click", async () => {
+                const text = this.el.dataset.copy
+                try {
+                  await navigator.clipboard.writeText(text)
+                } catch (_e) {
+                  const area = document.createElement("textarea")
+                  area.value = text
+                  area.setAttribute("readonly", "")
+                  area.style.position = "fixed"
+                  area.style.opacity = "0"
+                  document.body.appendChild(area)
+                  area.select()
+                  document.execCommand("copy")
+                  area.remove()
+                }
+                const label = this.el.querySelector("[data-label]")
+                label.textContent = "Copied"
+                clearTimeout(this.timer)
+                this.timer = setTimeout(() => (label.textContent = "Copy"), 1500)
+              })
+            },
+            destroyed() {
+              clearTimeout(this.timer)
+            }
+          }
+        </script>
+        <:footer>
+          <.button phx-click="clear_temp" variant="primary" id="temp-password-done">Done</.button>
         </:footer>
       </.sheet>
 
@@ -304,8 +376,8 @@ defmodule NotepadWeb.Admin.UsersLive do
      |> assign(
        page_title: "Users",
        new_form: nil,
-       reset_form: nil,
        reset_user: nil,
+       temp: nil,
        confirm_user: nil,
        query: "",
        search_form: to_form(%{"q" => ""}, as: :search)
@@ -321,27 +393,27 @@ defmodule NotepadWeb.Admin.UsersLive do
      |> show_users()}
   end
 
-  def handle_event("new", _params, socket) do
-    form = to_form(Accounts.change_new_user(%{"role" => "user"}))
-    {:noreply, assign(socket, new_form: form, reset_form: nil)}
+  def handle_event("new", params, socket) do
+    role = if params["role"] == "admin", do: "admin", else: "user"
+    form = to_form(Accounts.change_added_user(%{"role" => role}))
+    {:noreply, assign(socket, new_form: form, reset_user: nil, temp: nil)}
   end
 
   def handle_event("cancel_new", _params, socket), do: {:noreply, assign(socket, :new_form, nil)}
 
   def handle_event("validate_new", %{"user" => params}, socket) do
-    form = params |> Accounts.change_new_user() |> to_form(action: :validate)
+    form = params |> Accounts.change_added_user() |> to_form(action: :validate)
     {:noreply, assign(socket, :new_form, form)}
   end
 
   def handle_event("create", %{"user" => params}, socket) do
-    attrs = Map.take(params, ["username", "role", "password", "password_confirmation"])
+    attrs = Map.take(params, ["username", "role"])
 
     case Accounts.create_user(socket.assigns.current_user, attrs) do
-      {:ok, user} ->
+      {:ok, user, temp} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Added #{user.username}. They can sign in now.")
-         |> assign(:new_form, nil)
+         |> assign(new_form: nil, temp: %{user: user, password: temp, created: true})
          |> load_users()}
 
       {:error, %Ecto.Changeset{} = changeset} ->
@@ -354,48 +426,41 @@ defmodule NotepadWeb.Admin.UsersLive do
 
   def handle_event("start_reset", %{"id" => id}, socket) do
     case find_user(socket, id) do
-      nil ->
-        {:noreply, socket}
-
-      user ->
-        {:noreply,
-         assign(socket,
-           reset_user: user,
-           reset_form: to_form(Accounts.change_password()),
-           new_form: nil
-         )}
+      nil -> {:noreply, socket}
+      user -> {:noreply, assign(socket, reset_user: user, new_form: nil, temp: nil)}
     end
   end
 
   def handle_event("cancel_reset", _params, socket),
-    do: {:noreply, assign(socket, reset_form: nil, reset_user: nil)}
+    do: {:noreply, assign(socket, :reset_user, nil)}
 
-  def handle_event("validate_reset", %{"user" => params}, socket) do
-    {:noreply,
-     assign(
-       socket,
-       :reset_form,
-       params |> Accounts.change_password() |> to_form(action: :validate)
-     )}
-  end
+  def handle_event("reset", _params, socket) do
+    %{current_user: actor, reset_user: target} = socket.assigns
+    socket = assign(socket, :reset_user, nil)
 
-  def handle_event("reset", %{"user" => params}, socket) do
-    attrs = Map.take(params, ["password", "password_confirmation"])
-
-    case Accounts.reset_password(socket.assigns.current_user, socket.assigns.reset_user.id, attrs) do
-      {:ok, user} ->
+    case target && Accounts.reset_password(actor, target.id) do
+      {:ok, user, temp} ->
         {:noreply,
          socket
-         |> put_flash(:info, "New password set for #{user.username}.")
-         |> assign(reset_form: nil, reset_user: nil)}
+         |> assign(:temp, %{user: user, password: temp, created: false})
+         |> load_users()}
 
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign(socket, :reset_form, to_form(changeset))}
+      {:error, :self} ->
+        {:noreply,
+         put_flash(socket, :error, "Change your own password under Account → Password.")}
+
+      {:error, :not_found} ->
+        {:noreply, load_users(socket)}
+
+      nil ->
+        {:noreply, socket}
 
       {:error, _} ->
         {:noreply, forbidden(socket)}
     end
   end
+
+  def handle_event("clear_temp", _params, socket), do: {:noreply, assign(socket, :temp, nil)}
 
   def handle_event("ask_deactivate", %{"id" => id}, socket) do
     {:noreply, assign(socket, :confirm_user, find_user(socket, id))}

@@ -305,8 +305,12 @@ defmodule NotepadWeb.AccountLive do
                         Change password
                       </.button>
                     </div>
-                    <p class="mt-2 text-[12px] text-ink-3">
-                      Forgotten it? Your Admin can set a new one.
+                    <p id="password-forgot-help" class="mt-2 text-[12px] text-ink-3">
+                      <%= if @current_user.role == :admin do %>
+                        Forgotten it? Ask another Admin, or contact OSWORKS support.
+                      <% else %>
+                        Forgotten it? Your Admin can set a new one.
+                      <% end %>
                     </p>
                   </.form>
                 </section>

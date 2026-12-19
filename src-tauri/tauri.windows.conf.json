@@ -9,6 +9,10 @@
     "targets": [
       "nsis"
     ],
+    "resources": {
+      "target/rel": "rel",
+      "../packaging/windows/recover-admin.cmd": "recover-admin.cmd"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",

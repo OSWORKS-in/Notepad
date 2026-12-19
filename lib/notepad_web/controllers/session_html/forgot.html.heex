@@ -1,0 +1,32 @@
+<Layouts.auth
+  flash={@flash}
+  title="Forgot your password?"
+  subtitle="No problem. Notes stay on this computer, so the way back in depends on who you are."
+>
+  <ul id="forgot-help" class="auth-help">
+    <li id="forgot-user">
+      <span class="auth-help-icon"><.icon name="hero-user" class="size-4" /></span>
+      <div>
+        <p class="auth-help-title">Not the Admin?</p>
+        <p>
+          Ask your Admin to reset it. They will give you a temporary password,
+          and you choose your own when you sign in.
+        </p>
+      </div>
+    </li>
+    <li id="forgot-admin">
+      <span class="auth-help-icon"><.icon name="hero-shield-check" class="size-4" /></span>
+      <div>
+        <p class="auth-help-title">The Admin?</p>
+        <p>
+          Ask another Admin to reset it. If you are the only Admin, contact OSWORKS support at <a href="mailto:office@osworks.in">office@osworks.in</a>: a technician can give you
+          a way back in on this computer.
+        </p>
+      </div>
+    </li>
+  </ul>
+
+  <.link href={~p"/login"} id="forgot-back" class="btn btn-block auth-submit">
+    <.icon name="hero-arrow-left" /> Back to sign in
+  </.link>
+</Layouts.auth>

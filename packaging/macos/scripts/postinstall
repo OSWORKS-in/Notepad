@@ -28,4 +28,12 @@ if [ ! -s "$SECRET" ]; then
   mv -f "$SECRET.new" "$SECRET"
 fi
 
+# The terminal command, for the support recovery tool:
+# sudo osworks-notepad recover-admin (docs/support-recovery.md).
+APP="/Applications/OSWORKS Notepad.app"
+if [ -f "$APP/Contents/Resources/osworks-notepad" ]; then
+  mkdir -p /usr/local/bin
+  install -m 0755 "$APP/Contents/Resources/osworks-notepad" /usr/local/bin/osworks-notepad
+fi
+
 exit 0

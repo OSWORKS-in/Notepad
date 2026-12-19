@@ -12,6 +12,12 @@ defmodule Notepad.Accounts.User do
     field :role, Ecto.Enum, values: [:admin, :user], default: :user
     field :active, :boolean, default: true
 
+    # Set while the password is a temporary one made by the app (a reset, a new
+    # user, or the recovery tool). It signs in once before
+    # `temporary_password_until`; the user must then choose their own.
+    field :must_change_password, :boolean, default: false
+    field :temporary_password_until, :utc_datetime_usec
+
     # The profile, all optional; the user fills it in on the Account page.
     field :first_name, :string
     field :last_name, :string
@@ -75,18 +81,13 @@ defmodule Notepad.Accounts.User do
 
   @username_format ~r/^[a-z0-9][a-z0-9._-]{2,31}$/
 
-  @doc "Changeset for creating a user (by the first-run setup or by an Admin)."
+  @doc "Changeset for creating a user with a password they chose (the first-run setup)."
   @spec create_changeset(t(), map(), keyword()) :: Ecto.Changeset.t()
   def create_changeset(user, attrs, opts \\ []) do
     user
-    |> cast(attrs, [:username, :password, :role])
-    |> update_change(:username, &normalize_username/1)
-    |> validate_required([:username, :password, :role])
-    |> validate_format(:username, @username_format,
-      message: "use 3 to 32 lowercase letters, digits, dot, dash or underscore"
-    )
-    |> unsafe_validate_unique(:username, Notepad.Repo)
-    |> unique_constraint(:username)
+    |> new_user_changeset(attrs)
+    |> cast(attrs, [:password])
+    |> validate_required([:password])
     |> validate_password(opts)
   end
 
@@ -100,6 +101,36 @@ defmodule Notepad.Accounts.User do
     |> cast(attrs, [:password])
     |> validate_required([:password])
     |> validate_password(opts)
+  end
+
+  @doc """
+  Changeset that gives a user a temporary password (already checked by
+  `Notepad.Accounts.TempPassword`), valid until `until`.
+  """
+  @spec temporary_password_changeset(t(), String.t(), DateTime.t()) :: Ecto.Changeset.t()
+  def temporary_password_changeset(user, temp, until) do
+    change(user,
+      hashed_password: Bcrypt.hash_pwd_salt(temp),
+      must_change_password: true,
+      temporary_password_until: until
+    )
+  end
+
+  @doc """
+  Changeset for a new user made by an Admin or the recovery tool: a username and
+  a role; the password is a temporary one set with `temporary_password_changeset/3`.
+  """
+  @spec new_user_changeset(t(), map()) :: Ecto.Changeset.t()
+  def new_user_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:username, :role])
+    |> update_change(:username, &normalize_username/1)
+    |> validate_required([:username, :role])
+    |> validate_format(:username, @username_format,
+      message: "use 3 to 32 lowercase letters, digits, dot, dash or underscore"
+    )
+    |> unsafe_validate_unique(:username, Notepad.Repo)
+    |> unique_constraint(:username)
   end
 
   defp validate_password(changeset, opts) do
