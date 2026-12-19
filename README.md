@@ -8,7 +8,7 @@
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.2.1-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.3.0-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -17,7 +17,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 
-[Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Development](#development) · [Documentation](#documentation)
+[Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Forgot your password?](#forgot-your-password) · [Development](#development) · [Documentation](#documentation)
 
 </div>
 
@@ -44,6 +44,8 @@ Several people share one computer, each with their own sign-in, notes, history a
 - First-run Admin setup (`/setup`); there are no default passwords
 - Passwords hashed with `bcrypt`; sign-in locks for 5 minutes after 5 failed attempts
 - Automatic sign-out after 15 idle minutes; two roles, **Admin** and **User**, enforced in the backend
+- Password resets use a **temporary password** (`WORD-1234-WORD`): shown once, good for one sign-in within 7 days, then the user chooses their own. An Admin never types or knows anyone's password
+- A support **recovery tool** restores Admin access when no Admin can sign in, and a warning shows while only one Admin can
 - **Account** page: photo, name, how your name is shown, a short bio and a password change with a strength meter. No email or phone number is stored
 - Recent sign-ins and a theme switcher (Light, Dark, System)
 
@@ -93,7 +95,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 | Mac with Apple Silicon (M1 or later) | `OSWORKS-Notepad_<version>_aarch64.pkg` |
 | Mac with an Intel chip | `OSWORKS-Notepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.2.1_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.3.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -102,7 +104,7 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.2.1_amd64.deb
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.3.0_amd64.deb
 ```
 
 **Open.** Use **Notepad** in the applications menu (Office), or a terminal:
@@ -114,11 +116,11 @@ osworks-notepad                 # notepad-poc works too
 **Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.2.2 over 0.2.1)
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.2.2_amd64.deb
+# A newer version (for example 0.3.1 over 0.3.0)
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.3.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.2.1_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.3.0_amd64.deb
 
 # Check the installed version
 dpkg -s notepad-poc | grep '^Version'
@@ -134,20 +136,20 @@ sudo apt purge notepad-poc      # also deletes all app data and secrets
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.2.1_amd64.deb
+scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.3.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSWORKS-Notepad_0.2.1_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSWORKS-Notepad_0.3.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.2.1_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.3.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.2.1_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.3.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. See [docs/windows-build.md](docs/windows-build.md).
@@ -156,16 +158,31 @@ Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.2.1_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.3.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.2.1_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.3.0_aarch64.pkg
   ```
 
 The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSWORKS Notepad`, shared by every user of the Mac. See [docs/macos-build.md](docs/macos-build.md).
+
+## Forgot your password?
+
+Notepad works offline, so there is no reset by email. Click **Forgot password?** on the sign-in page for these steps:
+
+- **A User:** ask your Admin. They click **Password** next to your name under **Users** and give you a temporary password. Sign in with it once, then choose your own.
+- **An Admin:** ask another Admin to do the same for you. If no Admin can sign in, contact OSWORKS support at office@osworks.in. A technician restores access on the computer itself:
+
+  ```sh
+  sudo osworks-notepad recover-admin     # Linux and macOS
+  ```
+
+  On Windows: **Start → OSWORKS Notepad Recovery**. It gives an Admin a temporary password, signs everyone out and writes the step to the Activity log. See [docs/support-recovery.md](docs/support-recovery.md).
+
+Keep a second Admin so you never need the tool. The Users page warns while only one Admin can sign in.
 
 ---
 
@@ -195,6 +212,7 @@ mix precommit
 
 - [Proposal](docs/proposal.md) · [Findings report](docs/findings-report.md) · [Acceptance tests](docs/acceptance-tests.md)
 - [Windows build](docs/windows-build.md) · [macOS build](docs/macos-build.md) · [Making a release](docs/releasing.md)
+- [Restoring Admin access (support)](docs/support-recovery.md)
 - [Third-party licences](docs/third-party-licenses.md)
 
 ## License

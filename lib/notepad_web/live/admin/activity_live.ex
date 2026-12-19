@@ -326,7 +326,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
   defp action_color(action) do
     cond do
       action in ~w(access_denied sign_in_failed note_delete user_deactivate) -> "red"
-      action in ~w(restore password_reset) -> "yellow"
+      action in ~w(restore password_reset admin_recovery) -> "yellow"
       action in ~w(note_create user_create user_activate setup) -> "green"
       action in ~w(backup export note_update) -> "blue"
       true -> "gray"

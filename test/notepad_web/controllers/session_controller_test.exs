@@ -109,6 +109,30 @@ defmodule NotepadWeb.SessionControllerTest do
       assert html_response(conn, 422) =~ "locked for 5 minutes"
     end
 
+    test "a used temporary password gets its own message (CR-A2)", %{conn: conn, user: user} do
+      {:ok, _, temp} = Accounts.reset_password(admin_fixture(), user.id)
+      {:ok, _} = Accounts.authenticate("lakshmi", temp)
+
+      conn =
+        post(conn, ~p"/login", %{"session" => %{"username" => "lakshmi", "password" => temp}})
+
+      body = html_response(conn, 422)
+      assert body =~ "This temporary password has been used or has expired."
+      refute get_session(conn, "user_token")
+    end
+
+    test "Forgot password? explains who can help (CR-E1)", %{conn: conn} do
+      doc = conn |> get(~p"/login") |> html_response(200) |> LazyHTML.from_document()
+      assert [href] = doc |> LazyHTML.query("#forgot-link") |> LazyHTML.attribute("href")
+
+      doc = conn |> get(href) |> html_response(200) |> LazyHTML.from_document()
+      assert LazyHTML.query(doc, "#forgot-user") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "#forgot-admin") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "#forgot-back[href='/login']") |> Enum.count() == 1
+      # One page for everyone: it asks for no username, so it reveals nobody.
+      assert LazyHTML.query(doc, "input") |> Enum.count() == 0
+    end
+
     test "every password box has a show-password button", %{conn: conn} do
       body = html_response(get(conn, ~p"/login"), 200)
       assert body =~ ~r/id="session_password".*?data-reveal/s

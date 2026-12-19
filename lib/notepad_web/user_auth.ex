@@ -7,6 +7,11 @@ defmodule NotepadWeb.UserAuth do
   restore ends it everywhere at once. Live screens re-check the session on
   every action and every 30 seconds, so an idle screen signs itself out after
   15 minutes (FR-04) even if the window sends nothing.
+
+  A user signed in with a temporary password (`must_change_password`) reaches
+  only "Choose your password", sign-out and the legal pages until they choose
+  their own (change request CR-A3). Every page and live screen checks it here,
+  on the server, so a typed address or a forged request cannot get past it.
   """
 
   use NotepadWeb, :verified_routes
@@ -24,7 +29,10 @@ defmodule NotepadWeb.UserAuth do
 
   ## Controller helpers
 
-  @doc "Starts a session for `user` and goes to the notes list."
+  @doc """
+  Starts a session for `user` and goes to the notes list, or to "Choose your
+  password" after a temporary password.
+  """
   def sign_in(conn, user) do
     token = Accounts.create_session(user)
     window = get_session(conn, DesktopGuard.session_key())
@@ -36,8 +44,11 @@ defmodule NotepadWeb.UserAuth do
     |> put_session(@token_key, token)
     |> put_session(:live_socket_id, Accounts.live_socket_id(token))
     |> forget_panel()
-    |> redirect(to: ~p"/")
+    |> redirect(to: home_path(user))
   end
+
+  defp home_path(%{must_change_password: true}), do: ~p"/choose-password"
+  defp home_path(_user), do: ~p"/"
 
   @doc "Ends the session, closes its live screens and goes to the sign-in page."
   def sign_out(conn) do
@@ -79,14 +90,40 @@ defmodule NotepadWeb.UserAuth do
     end
   end
 
-  @doc "Sends visitors who are not signed in to set-up or sign-in."
+  @doc """
+  Sends visitors who are not signed in to set-up or sign-in, and a user who
+  still has to choose a password to "Choose your password".
+  """
   def require_user(conn, _opts) do
     cond do
-      conn.assigns[:current_user] -> conn
-      Accounts.first_run?() -> conn |> redirect(to: ~p"/setup") |> halt()
-      true -> conn |> redirect(to: ~p"/login") |> halt()
+      must_change?(conn.assigns[:current_user]) ->
+        conn |> redirect(to: ~p"/choose-password") |> halt()
+
+      conn.assigns[:current_user] ->
+        conn
+
+      Accounts.first_run?() ->
+        conn |> redirect(to: ~p"/setup") |> halt()
+
+      true ->
+        conn |> redirect(to: ~p"/login") |> halt()
     end
   end
+
+  @doc """
+  Lets through only a signed-in user who still has to choose a password, for
+  the "Choose your password" page.
+  """
+  def require_pending_password(conn, _opts) do
+    case conn.assigns[:current_user] do
+      %{must_change_password: true} -> conn
+      nil -> conn |> redirect(to: ~p"/login") |> halt()
+      _user -> conn |> redirect(to: ~p"/") |> halt()
+    end
+  end
+
+  defp must_change?(%{must_change_password: true}), do: true
+  defp must_change?(_user), do: false
 
   @doc "Sends signed-in users away from the sign-in and set-up pages."
   def redirect_if_signed_in(conn, _opts) do
@@ -104,7 +141,8 @@ defmodule NotepadWeb.UserAuth do
   def on_mount(:require_user, _params, session, socket) do
     with true <- DesktopGuard.window_session?(session),
          token when is_binary(token) <- session[@token_key],
-         {:ok, user} <- Accounts.session_user(token, touch: true) do
+         {:ok, user} <- Accounts.session_user(token, touch: true),
+         false <- must_change?(user) do
       socket =
         socket
         |> Phoenix.Component.assign(current_user: user, session_token: token)
@@ -115,6 +153,7 @@ defmodule NotepadWeb.UserAuth do
       {:cont, socket}
     else
       {:error, :expired} -> {:halt, to_login(socket, @idle_message)}
+      true -> {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/choose-password")}
       _ -> {:halt, to_login(socket, nil)}
     end
   end

@@ -13,30 +13,31 @@ defmodule NotepadWeb.AdminLiveTest do
   @png "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
   describe "users (FR-05)" do
-    test "adds a user", %{conn: conn} do
+    test "adds a user with a temporary password, shown once (CR-A5)", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/admin/users")
       view |> element("#add-user") |> render_click()
-      assert has_element?(view, "#new-user-form [data-reveal]")
+      # The Admin no longer chooses the password.
+      refute has_element?(view, "#new-user-form input[type=password]")
 
-      view
-      |> form("#new-user-form", user: %{username: "x", password: "short"})
-      |> render_change()
+      view |> form("#new-user-form", user: %{username: "x"}) |> render_change()
+      assert has_element?(view, "#new-user-form", "use 3 to 32")
 
-      assert has_element?(view, "#new-user-form", "at least 8 characters")
+      view |> form("#new-user-form", user: %{username: "priya", role: "user"}) |> render_submit()
 
-      view
-      |> form("#new-user-form",
-        user: %{
-          username: "priya",
-          role: "user",
-          password: valid_password(),
-          password_confirmation: valid_password()
-        }
-      )
-      |> render_submit()
+      assert %User{role: :user, active: true, must_change_password: true} =
+               user = Repo.get_by(User, username: "priya")
 
-      assert %User{role: :user, active: true} = user = Repo.get_by(User, username: "priya")
       assert has_element?(view, "#users-#{user.id}", "priya")
+      assert has_element?(view, "#temp-tag-#{user.id}")
+
+      temp = view |> element("#temp-password") |> render() |> LazyHTML.from_fragment()
+      temp = LazyHTML.text(temp)
+      assert temp =~ Notepad.Accounts.TempPassword.format()
+      assert {:ok, _} = Accounts.authenticate("priya", temp)
+
+      view |> element("#temp-password-done") |> render_click()
+      refute has_element?(view, "#temp-password-panel")
+      refute render(view) =~ temp
     end
 
     test "switches a user off after confirming, and back on", %{conn: conn} do
@@ -63,19 +64,48 @@ defmodule NotepadWeb.AdminLiveTest do
       assert Repo.get!(User, admin.id).active
     end
 
-    test "sets a new password", %{conn: conn} do
+    test "gives a temporary password after confirming (CR-A1)", %{conn: conn} do
       user = user_fixture(username: "gopi")
       {:ok, view, _html} = live(conn, ~p"/admin/users")
       view |> element("#reset-#{user.id}") |> render_click()
-      assert has_element?(view, "#reset-form [data-reveal]")
+      assert has_element?(view, "#reset-dialog")
+      refute has_element?(view, "#reset-dialog input[type=password]")
+
+      view |> element("#confirm-reset-#{user.id}") |> render_click()
+
+      temp = view |> element("#temp-password") |> render() |> LazyHTML.from_fragment()
+      temp = LazyHTML.text(temp)
+      assert has_element?(view, "#copy-temp-password[data-copy='#{temp}']")
+      assert {:error, :invalid} = Accounts.authenticate("gopi", valid_password())
+      assert {:ok, _} = Accounts.authenticate("gopi", temp)
+    end
+
+    test "cancelling the reset changes nothing", %{conn: conn} do
+      user = user_fixture(username: "meena")
+      {:ok, view, _html} = live(conn, ~p"/admin/users")
+      view |> element("#reset-#{user.id}") |> render_click()
+      render_click(view, "cancel_reset")
+      refute has_element?(view, "#reset-dialog")
+      assert {:ok, _} = Accounts.authenticate("meena", valid_password())
+    end
+
+    test "the Admin has no Password button for themselves", %{conn: conn, admin: admin} do
+      {:ok, view, _html} = live(conn, ~p"/admin/users")
+      refute has_element?(view, "#reset-#{admin.id}")
+    end
+
+    test "warns while only one Admin can sign in (CR-E2)", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/admin/users")
+      assert has_element?(view, "#one-admin-warning")
+
+      view |> element("#add-second-admin") |> render_click()
+      assert has_element?(view, "#new-user-form select option[value=admin][selected]")
 
       view
-      |> form("#reset-form",
-        user: %{password: "new password 1", password_confirmation: "new password 1"}
-      )
+      |> form("#new-user-form", user: %{username: "second", role: "admin"})
       |> render_submit()
 
-      assert {:ok, _} = Accounts.authenticate("gopi", "new password 1")
+      refute has_element?(view, "#one-admin-warning")
     end
   end
 

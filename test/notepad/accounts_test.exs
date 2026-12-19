@@ -181,8 +181,10 @@ defmodule Notepad.AccountsTest do
     end
 
     test "an Admin creates users; a User cannot", %{admin: admin, user: user} do
-      attrs = %{"username" => "new.person", "password" => valid_password(), "role" => "user"}
-      assert {:ok, %User{username: "new.person"}} = Accounts.create_user(admin, attrs)
+      attrs = %{"username" => "new.person", "role" => "user"}
+
+      assert {:ok, %User{username: "new.person", must_change_password: true}, _temp} =
+               Accounts.create_user(admin, attrs)
 
       assert {:error, :forbidden} =
                Accounts.create_user(user, %{attrs | "username" => "sneaky", "role" => "admin"})
@@ -192,11 +194,7 @@ defmodule Notepad.AccountsTest do
 
     test "usernames are unique", %{admin: admin} do
       assert {:error, changeset} =
-               Accounts.create_user(admin, %{
-                 "username" => "RAVI",
-                 "password" => valid_password(),
-                 "role" => "user"
-               })
+               Accounts.create_user(admin, %{"username" => "RAVI", "role" => "user"})
 
       assert errors_on(changeset).username != []
     end
@@ -223,17 +221,18 @@ defmodule Notepad.AccountsTest do
 
     test "an Admin resets a password; old sessions end", %{admin: admin, user: user} do
       token = Accounts.create_session(user)
-      new = "a brand new pass"
 
-      assert {:ok, _} =
-               Accounts.reset_password(admin, user.id, %{
-                 "password" => new,
-                 "password_confirmation" => new
-               })
+      assert {:ok, _, temp} = Accounts.reset_password(admin, user.id)
 
       assert {:error, :invalid} = Accounts.session_user(token)
       assert {:error, :invalid} = Accounts.authenticate("ravi", valid_password())
-      assert {:ok, _} = Accounts.authenticate("ravi", new)
+      assert {:ok, _} = Accounts.authenticate("ravi", temp)
+    end
+
+    test "a User cannot reset anyone, and an Admin not themselves", %{admin: admin, user: user} do
+      assert {:error, :forbidden} = Accounts.reset_password(user, admin.id)
+      assert {:error, :self} = Accounts.reset_password(admin, admin.id)
+      refute Repo.get!(User, admin.id).must_change_password
     end
 
     test "a User changes their own password only with the current one", %{user: user} do

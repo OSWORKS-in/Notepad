@@ -27,6 +27,15 @@ defmodule NotepadWeb.Router do
     post "/setup", SetupController, :create
     get "/login", SessionController, :new
     post "/login", SessionController, :create
+    get "/forgot-password", SessionController, :forgot
+  end
+
+  # Signed in with a temporary password: the only page open until a password is
+  # chosen (change request CR-A3, enforced in NotepadWeb.UserAuth).
+  scope "/", NotepadWeb do
+    pipe_through [:browser, :require_pending_password]
+    get "/choose-password", PasswordController, :new
+    post "/choose-password", PasswordController, :create
   end
 
   scope "/", NotepadWeb do

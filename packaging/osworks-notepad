@@ -1,3 +1,56 @@
 #!/bin/sh
-# Opens Notepad by OSWORKS from a terminal. Same as running notepad-poc.
+# OSWORKS Notepad from a terminal.
+#
+#   osworks-notepad                     opens the app, the same as notepad-poc
+#   sudo osworks-notepad recover-admin  the support recovery tool: gives an
+#                                       Admin a temporary password when no Admin
+#                                       can sign in (docs/support-recovery.md)
+#
+# Installed as /usr/bin/osworks-notepad by the Linux package, and as
+# /usr/local/bin/osworks-notepad by the macOS installer.
+
+if [ "$1" = "recover-admin" ]; then
+  shift
+
+  # Only someone with the computer's administrator rights may use it (CR-D1).
+  if [ "$(id -u)" != 0 ]; then
+    echo "Run it with administrator rights: sudo osworks-notepad recover-admin" >&2
+    exit 1
+  fi
+
+  # Who ran it, for the Activity log (CR-D3).
+  who=${SUDO_USER:-root}
+  eval_expr='Notepad.Release.recover_admin(System.argv())'
+  cd / || exit 1
+
+  if [ "$(uname -s)" = Darwin ]; then
+    rel="/Applications/OSWORKS Notepad.app/Contents/Resources/rel/bin/notepad"
+    [ -x "$rel" ] || { echo "OSWORKS Notepad is not installed in /Applications." >&2; exit 1; }
+
+    # The data folder belongs to the group "staff"; new files take its group,
+    # and this mask keeps them usable by the group, as the app does.
+    umask 0007
+    exec env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/var/root LANG=en_US.UTF-8 \
+      RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
+      "$rel" eval "$eval_expr" "$@"
+  fi
+
+  rel=/usr/lib/notepad-poc/rel/bin/notepad
+  [ -x "$rel" ] || { echo "Notepad is not installed: $rel is missing." >&2; exit 1; }
+  getent group notepad >/dev/null || { echo "The notepad group is missing: reinstall Notepad." >&2; exit 1; }
+
+  # Run as the person who used sudo, with the notepad group only, as the
+  # setgid helper runs the app: files it makes in /var/lib/notepad-poc stay
+  # usable by the app, never root's alone.
+  umask 007
+  exec setpriv --reuid="${SUDO_UID:-nobody}" --regid=notepad --clear-groups \
+    env -i PATH=/usr/bin:/bin HOME=/usr/lib/notepad-poc LANG=C.UTF-8 \
+    RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
+    "$rel" eval "$eval_expr" "$@"
+fi
+
+if [ "$(uname -s)" = Darwin ]; then
+  exec open -a "OSWORKS Notepad" --args "$@"
+fi
+
 exec /usr/bin/notepad-poc "$@"

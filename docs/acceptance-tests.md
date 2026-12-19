@@ -79,3 +79,37 @@ must be run again on 0.2.0 before sign-off:
 | AT-03 (review, 18 Dec) | A note opened by its address (after a reload, or from another page) now keeps its place in the newest-first list (FR-09); before, its row moved to the bottom. |
 | AT-03, AT-06 (review, 17 Dec) | The side panel starts closed after every sign-in and opens only from its button or Ctrl+. The pin icon is a pushpin. A failed save shows its real reason (never "please check the note"), small structure slips are repaired and saved, database or timeout trouble is retried, and failures go to `~/.local/state/notepad-poc/notepad.log`. Terms and Privacy were updated to match and redesigned. |
 
+
+## Version 0.3.0: Change request, Phase 1 (password reset and Admin recovery)
+
+The change request of 19 Dec 2026 asks that nobody is locked out for good, and that an Admin never knows another
+user's password. 0.3.0 delivers the parts that work **offline**:
+
+- **A. Temporary passwords.** An Admin's reset, and every new user, gets a temporary password (`WORD-1234-WORD`),
+  shown once. It works for one sign-in within 7 days, and then the user must choose their own.
+- **D. Support recovery tool.** `sudo osworks-notepad recover-admin` on Linux and macOS, or **Start → OSWORKS Notepad
+  Recovery** on Windows (see `docs/support-recovery.md`).
+- **E. Help.** A **Forgot password?** page, a second-Admin warning on Users, and a tip on the setup page.
+
+This brings back a *Forgot password?* link on sign-in (review 2 of 18 Dec removed it). The link opens a help page;
+it does not reset anything by itself.
+
+Registration and recovery keys (B, C) are **Phase 2**, because they need the OSWORKS service, email and a legal review.
+RT-07 to RT-13 and RT-17 belong to Phase 2. RT-17's "no network use" already holds, because Phase 1 adds no network
+use.
+
+| # | Test | Pass when | How we run it | Result |
+| --- | --- | --- | --- | --- |
+| RT-01 | Admin resets Priya's password | Temporary password shown once; Admin never types one; Priya signed out; `password_reset` logged | `admin_live_test.exs` (CR-A1), `accounts_temporary_test.exs`; then Users → Password → *Create temporary password* in the window | **Pass.** Automated tests pass. In the browser (19 Dec, 1366×768): a confirmation, then a panel with a `WORD-1234-WORD` password and Copy; Done hides it for good. Priya's previous password stopped working at once. The log shows `password_reset` with `temporary true` and her username only. |
+| RT-02 | Priya signs in with it and tries to open notes, or types a notes address | Only *Choose your password* is reachable | `password_controller_test.exs`: `/`, a new or existing note, Account, Users, note images and photos all redirect, and a live screen will not mount; then in the window | **Pass.** Automated tests pass. In the browser, Priya's sign-in (typed in lower case) opened *Choose your password*; `/`, `/notes/new`, `/account` and `/admin/users` each came back to it. |
+| RT-03 | Priya enters the temporary password as her new one | Refused | `password_controller_test.exs`, `accounts_temporary_test.exs` | **Pass.** Automated tests pass. In the browser: "choose a password that is different from the temporary one". A second try on the same form then worked (found and fixed while testing: the form shown again had turned into a PUT). |
+| RT-04 | Priya sets a new password | Works; temporary password no longer works; `password_set` logged; no password in the log | `accounts_temporary_test.exs`, `password_controller_test.exs`; then Activity in the window | **Pass.** Automated tests pass. In the browser the notes opened, the temporary password was then refused, and Activity shows `password_set` with no details. No password appears anywhere in the log. |
+| RT-05 | Temporary password not used for 7 days | Refused; Admin can reset again | `accounts_temporary_test.exs` sets the expiry in the past; sign-in says "This temporary password has been used or has expired" (`session_controller_test.exs`) | Automated: pass |
+| RT-06 | New user's first sign-in | Must choose their own password | `admin_live_test.exs` (CR-A5): Add user asks only for a username and role; then sign in as the new user in the window | **Pass.** Automated tests pass. In the browser, a new user shows a *Temporary password* tag until they choose their own, and a new Admin added from the warning got a temporary password too. |
+| RT-14 | Run the recovery tool without, then with, administrator rights | Refused without; with rights, temporary password set; `admin_recovery` logged with the OS user | `release_test.exs` (CR-D1: the script refuses a non-root user); the installed `.deb` in a Debian 13 container | **Pass.** Automated tests pass. Package `OSWORKS-Notepad_0.3.0_amd64.deb` in a throwaway Debian 13 container: as user `tester`, "Run it with administrator rights" and exit 1. As root, via `sudo` as `tester`: `--user meera` and the menu (answer `y`) each printed a temporary password; answering `n`, a non-Admin, and `--new` while an Admin is active changed nothing. The password signed in once, then gave `temporary_expired`. Each run logged `admin_recovery` with `os_user` `tester`. No password text in the data folder, and the database stayed `tester:notepad` 0660 with no root-owned files. |
+| RT-15 | User clicks *Forgot password?* | Told to ask their Admin | `session_controller_test.exs` (CR-E1); then in the window | **Pass.** Automated tests pass. In the browser, *Forgot password?* sits beside Remember me and opens a page with the User and Admin answers and Back to sign in. |
+| RT-16 | Only one active Admin | Users page shows the warning | `admin_live_test.exs` (CR-E2): shown with one Admin, gone with two | **Pass.** Automated tests pass. In the browser, the warning showed with one Admin, its *Add an Admin* button opened Add user with the role Admin, and the warning went away once there were two. |
+
+"In the browser" means the app run from source in headless Chrome on Debian 12, with a scratch database. The same
+steps in the installed app's window are still to be run before sign-off. The Windows and macOS recovery tools are
+checked by installing those builds; the Debian runs above don't cover them.

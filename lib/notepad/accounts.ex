@@ -10,12 +10,20 @@ defmodule Notepad.Accounts do
     * Sessions expire after 15 minutes without activity (FR-04).
     * An Admin can create users, deactivate them and reset their passwords;
       deactivated users cannot sign in and are signed out at once (FR-05).
+    * A reset or a new user gets a temporary password made by the app, which
+      the Admin reads out once and never types. It signs in once within 7
+      days; the user must then choose their own before anything else
+      (change request CR-A1 to CR-A7).
+    * `recover_admin/2` is the support recovery tool's way back in when no
+      Admin can sign in (CR-D1 to CR-D3).
   """
 
   import Ecto.Query
   alias Ecto.Multi
   alias Notepad.{Audit, Authz, Notes, Repo}
-  alias Notepad.Accounts.{LoginAttempt, Photo, Session, User}
+  alias Notepad.Accounts.{LoginAttempt, Photo, Session, TempPassword, User}
+
+  @temporary_days 7
 
   ## First run
 
@@ -54,11 +62,17 @@ defmodule Notepad.Accounts do
   Checks a username and password.
 
   Returns `{:ok, user}`, `{:error, :invalid}`, `{:error, :inactive}` (right
-  password, deactivated account) or `{:error, {:locked, until}}`. Every outcome
-  is written to the activity log.
+  password, deactivated account), `{:error, :temporary_expired}` (a temporary
+  password already used or past its 7 days) or `{:error, {:locked, until}}`.
+  Every outcome is written to the activity log.
+
+  A temporary password is used up by signing in with it: the user is then held
+  on "Choose your password" (`NotepadWeb.UserAuth`), and the same password does
+  not sign in again. It may be typed in lower case.
   """
   @spec authenticate(term(), term()) ::
-          {:ok, User.t()} | {:error, :invalid | :inactive | {:locked, DateTime.t()}}
+          {:ok, User.t()}
+          | {:error, :invalid | :inactive | :temporary_expired | {:locked, DateTime.t()}}
   def authenticate(username, password) do
     username = username |> User.normalize_username() |> String.slice(0, 64)
     password = if is_binary(password), do: password, else: ""
@@ -77,12 +91,16 @@ defmodule Notepad.Accounts do
 
   defp check_password(%User{} = user, username, password, now) do
     cond do
-      not Bcrypt.verify_pass(password, user.hashed_password) ->
+      not password_matches?(user, password) ->
         failed(username, user, now)
 
       not user.active ->
         log_failure(username, user, "deactivated")
         {:error, :inactive}
+
+      user.must_change_password ->
+        Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+        use_up_temporary(user, username, now)
 
       true ->
         Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
@@ -95,6 +113,32 @@ defmodule Notepad.Accounts do
     # Spend the same time as a real check so timing does not reveal unknown names.
     Bcrypt.no_user_verify()
     failed(username, nil, now)
+  end
+
+  # A temporary password is shown in capitals, but may be typed in any case.
+  defp password_matches?(user, password) do
+    Bcrypt.verify_pass(password, user.hashed_password) or
+      (user.must_change_password and String.upcase(password) != password and
+         Bcrypt.verify_pass(String.upcase(password), user.hashed_password))
+  end
+
+  # Marks the temporary password used, in one statement, so two sign-ins at the
+  # same moment cannot both get in with it.
+  defp use_up_temporary(user, username, now) do
+    query =
+      from(u in User,
+        where: u.id == ^user.id and u.must_change_password and u.temporary_password_until > ^now
+      )
+
+    case Repo.update_all(query, set: [temporary_password_until: now]) do
+      {1, _} ->
+        Audit.log(user, "sign_in", details: %{"password" => "temporary"})
+        {:ok, %{user | temporary_password_until: now}}
+
+      _ ->
+        log_failure(username, user, "temporary password used or expired")
+        {:error, :temporary_expired}
+    end
   end
 
   defp failed(username, user, now) do
@@ -303,26 +347,48 @@ defmodule Notepad.Accounts do
     end
   end
 
-  @doc "Returns a changeset for the new-user form."
+  @doc "Returns a changeset for the first-run setup form (username and password)."
   @spec change_new_user(map()) :: Ecto.Changeset.t()
   def change_new_user(attrs \\ %{}), do: User.create_changeset(%User{}, attrs, hash: false)
 
-  @doc "Creates a user with role `\"user\"` or `\"admin\"`."
+  @doc "Returns a changeset for the Admin's Add user form (username and role)."
+  @spec change_added_user(map()) :: Ecto.Changeset.t()
+  def change_added_user(attrs \\ %{}), do: User.new_user_changeset(%User{}, attrs)
+
+  @doc "How long a temporary password works, in days (CR-A2)."
+  @spec temporary_days() :: pos_integer()
+  def temporary_days, do: @temporary_days
+
+  @doc """
+  Creates a user with role `\"user\"` or `\"admin\"` and a temporary password
+  (CR-A5). Returns the password once, to show to the Admin; it is not kept.
+  """
   @spec create_user(User.t(), map()) ::
-          {:ok, User.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
+          {:ok, User.t(), String.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
   def create_user(actor, attrs) do
     with :ok <- Authz.authorize(actor, :manage_users) do
+      {temp, until} = new_temporary()
+
       Multi.new()
-      |> Multi.insert(:user, User.create_changeset(%User{}, stringify(attrs)))
+      |> Multi.insert(:user, fn _ ->
+        %User{}
+        |> User.new_user_changeset(stringify(attrs))
+        |> User.temporary_password_changeset(temp, until)
+      end)
       |> Audit.log_multi(:log, actor, "user_create", fn %{user: u} ->
         [details: %{"username" => u.username, "role" => to_string(u.role)}]
       end)
       |> Repo.transaction()
       |> case do
-        {:ok, %{user: user}} -> {:ok, user}
+        {:ok, %{user: user}} -> {:ok, user, temp}
         {:error, :user, changeset, _} -> {:error, changeset}
       end
     end
+  end
+
+  defp new_temporary do
+    until = DateTime.add(DateTime.utc_now(), @temporary_days * 24 * 60 * 60, :second)
+    {TempPassword.generate(), until}
   end
 
   @doc """
@@ -350,26 +416,74 @@ defmodule Notepad.Accounts do
     end
   end
 
-  @doc "Sets a new password for another user and ends their sessions."
-  @spec reset_password(User.t(), integer(), map()) ::
-          {:ok, User.t()} | {:error, :forbidden | :not_found} | {:error, Ecto.Changeset.t()}
-  def reset_password(actor, user_id, attrs) do
+  @doc """
+  Gives another user a temporary password (CR-A1) and ends their sessions
+  (CR-A7). Returns the password once, to show to the Admin; it is not kept, and
+  the log records only who reset whom. Admins change their own password under
+  Account instead (`{:error, :self}`).
+  """
+  @spec reset_password(User.t(), integer()) ::
+          {:ok, User.t(), String.t()} | {:error, :forbidden | :not_found | :self}
+  def reset_password(actor, user_id) do
     with :ok <- Authz.authorize(actor, :manage_users),
-         %User{} = user <- Repo.get(User, user_id) || {:error, :not_found} do
-      Multi.new()
-      |> Multi.update(:user, User.password_changeset(user, stringify(attrs)))
-      |> Audit.log_multi(:log, actor, "password_reset", fn _ ->
-        [details: %{"username" => user.username}]
-      end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{user: user}} ->
-          sign_out_user(user.id)
-          {:ok, user}
+         %User{} = user <- Repo.get(User, user_id) || {:error, :not_found},
+         :ok <- if(user.id == actor.id, do: {:error, :self}, else: :ok) do
+      {temp, until} = new_temporary()
 
-        {:error, :user, changeset, _} ->
-          {:error, changeset}
+      {:ok, %{user: user}} =
+        Multi.new()
+        |> Multi.update(:user, User.temporary_password_changeset(user, temp, until))
+        |> Audit.log_multi(:log, actor, "password_reset", fn _ ->
+          [details: %{"username" => user.username, "temporary" => true}]
+        end)
+        |> Repo.transaction()
+
+      sign_out_user(user.id)
+      {:ok, user, temp}
+    end
+  end
+
+  @doc """
+  Sets the password of a user who signed in with a temporary one (CR-A3, CR-A4).
+  The new password must differ from the temporary one; the usual rules apply.
+  Logged as `password_set`, with no password (CR-A6).
+  """
+  @spec set_password_after_reset(User.t(), map()) ::
+          {:ok, User.t()} | {:error, :forbidden} | {:error, Ecto.Changeset.t()}
+  def set_password_after_reset(actor, attrs) do
+    attrs = stringify(attrs)
+
+    with :ok <- Authz.authorize(actor, :change_own_password),
+         %User{must_change_password: true} = user <-
+           Repo.get(User, actor.id) || {:error, :forbidden} do
+      changeset =
+        user
+        |> User.password_changeset(attrs, hash: false)
+        |> Ecto.Changeset.validate_change(:password, fn :password, new ->
+          if password_matches?(user, new),
+            do: [password: "choose a password that is different from the temporary one"],
+            else: []
+        end)
+
+      if changeset.valid? do
+        Multi.new()
+        |> Multi.update(:user, fn _ ->
+          user
+          |> User.password_changeset(attrs)
+          |> Ecto.Changeset.change(must_change_password: false, temporary_password_until: nil)
+        end)
+        |> Audit.log_multi(:log, actor, "password_set", fn _ -> [] end)
+        |> Repo.transaction()
+        |> case do
+          {:ok, %{user: user}} -> {:ok, user}
+          {:error, :user, changeset, _} -> {:error, changeset}
+        end
+      else
+        {:error, %{changeset | action: :update}}
       end
+    else
+      %User{} -> {:error, :forbidden}
+      error -> error
     end
   end
 
@@ -390,6 +504,86 @@ defmodule Notepad.Accounts do
         {:ok, %{user: user}} -> {:ok, user}
         {:error, :user, changeset, _} -> {:error, changeset}
       end
+    end
+  end
+
+  @doc "The number of active Admins; the Users page warns when there is only one (CR-E2)."
+  @spec active_admin_count() :: non_neg_integer()
+  def active_admin_count do
+    Repo.aggregate(from(u in User, where: u.role == :admin and u.active), :count)
+  end
+
+  ## Support recovery (no actor: run by the recovery tool on the computer itself)
+
+  @doc "All Admin accounts, active or not, by username, for the recovery tool."
+  @spec list_admins() :: [User.t()]
+  def list_admins do
+    Repo.all(from(u in User, where: u.role == :admin, order_by: u.username))
+  end
+
+  @doc """
+  The support recovery tool's way back in (CR-D2, CR-D3). Run on the computer
+  with its administrator rights (`osworks-notepad recover-admin`), never from a
+  screen of the app.
+
+    * `{:existing, username}` gives that Admin a temporary password and
+      reactivates the account if it was switched off.
+    * `{:new, username}` creates a new Admin with a temporary password. It is
+      refused while an Admin is active: pick one of them instead.
+
+  Everyone is signed out. Logged as `admin_recovery`, with the operating-system
+  user who ran the tool. Returns the temporary password once.
+  """
+  @spec recover_admin({:existing | :new, String.t()}, String.t()) ::
+          {:ok, User.t(), String.t()}
+          | {:error, :not_found | :not_admin | :admin_active}
+          | {:error, Ecto.Changeset.t()}
+  def recover_admin(target, os_user) do
+    {temp, until} = new_temporary()
+
+    Multi.new()
+    |> Multi.run(:user, fn repo, _ -> recovery_target(repo, target, temp, until) end)
+    |> Multi.delete_all(:sessions, Session)
+    |> Audit.log_multi(:log, :system, "admin_recovery", fn %{user: user} ->
+      [
+        details: %{
+          "username" => user.username,
+          "os_user" => os_user,
+          "created" => match?({:new, _}, target)
+        }
+      ]
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{user: user}} -> {:ok, user, temp}
+      {:error, :user, reason, _} -> {:error, reason}
+    end
+  end
+
+  defp recovery_target(repo, {:existing, username}, temp, until) do
+    case repo.get_by(User, username: User.normalize_username(username)) do
+      nil ->
+        {:error, :not_found}
+
+      %User{role: :admin} = user ->
+        user
+        |> User.temporary_password_changeset(temp, until)
+        |> Ecto.Changeset.change(active: true)
+        |> repo.update()
+
+      %User{} ->
+        {:error, :not_admin}
+    end
+  end
+
+  defp recovery_target(repo, {:new, username}, temp, until) do
+    if repo.exists?(from(u in User, where: u.role == :admin and u.active)) do
+      {:error, :admin_active}
+    else
+      %User{}
+      |> User.new_user_changeset(%{"username" => username, "role" => "admin"})
+      |> User.temporary_password_changeset(temp, until)
+      |> repo.insert()
     end
   end
 
