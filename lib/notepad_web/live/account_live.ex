@@ -35,6 +35,7 @@ defmodule NotepadWeb.AccountLive do
       flash={@flash}
       current_user={@current_user}
       reminder={@registration_reminder}
+      verified={@recovery_verified}
       active={:account}
       title="Your account"
       wide
@@ -45,6 +46,7 @@ defmodule NotepadWeb.AccountLive do
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 id="account-name" class="acct-name">{display_name(@current_user)}</h2>
+              <Layouts.verified_tick :if={@recovery_verified} id="account-verified" class="size-5" />
               <span
                 :if={display_name(@current_user) != @current_user.username}
                 id="account-username"

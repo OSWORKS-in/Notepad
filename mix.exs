@@ -4,7 +4,7 @@ defmodule Notepad.MixProject do
   def project do
     [
       app: :notepad,
-      version: "0.4.0",
+      version: "0.5.0",
       # ElixirKit needs Elixir 1.19 (the SRS minimum is 1.16).
       elixir: "~> 1.19",
       # The Repo adapter is chosen at compile time (NOTEPAD_DB), so each database
@@ -33,7 +33,7 @@ defmodule Notepad.MixProject do
   def application do
     [
       mod: {Notepad.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools] ++ test_applications(Mix.env())
     ]
   end
 
@@ -42,6 +42,11 @@ defmodule Notepad.MixProject do
       preferred_envs: [precommit: :test]
     ]
   end
+
+  # The export tests read the Word and Excel files' XML with :xmerl; the app
+  # itself never needs it.
+  defp test_applications(:test), do: [:xmerl]
+  defp test_applications(_), do: []
 
   # Specifies which paths to compile per environment.
   defp elixirc_paths(:test), do: ["lib", "test/support"]
@@ -91,10 +96,34 @@ defmodule Notepad.MixProject do
         # On macOS, sign every native file of the release (the Erlang VM and the
         # NIFs): ad hoc by default, or with APPLE_SIGNING_IDENTITY. Does nothing
         # on Linux and Windows. See docs/macos-build.md.
-        steps: [:assemble, &ElixirKit.Release.codesign/1],
+        # The PDF tool (src-tauri/pdf) goes into bin/ before signing, so macOS
+        # signs it with the rest.
+        steps: [:assemble, &copy_pdf_tool/1, &ElixirKit.Release.codesign/1],
         entitlements: Path.join(__DIR__, "src-tauri/App.entitlements")
       ]
     ]
+  end
+
+  # Copies the PDF export tool, built by `cargo build --release -p
+  # osworks-notepad-pdf`, into the release's bin/. Without it the release still
+  # works; only PDF export says it is not available.
+  defp copy_pdf_tool(release) do
+    exe = if match?({:win32, _}, :os.type()), do: ".exe", else: ""
+    source = Path.join(__DIR__, "src-tauri/target/release/osworks-notepad-pdf" <> exe)
+    target = Path.join([release.path, "bin", "osworks-notepad-pdf" <> exe])
+
+    if File.exists?(source) do
+      File.cp!(source, target)
+      File.chmod!(target, 0o755)
+    else
+      Mix.shell().info([
+        :yellow,
+        "* PDF tool not found at #{source}; this release cannot export PDF files.",
+        :reset
+      ])
+    end
+
+    release
   end
 
   # Aliases are shortcuts or tasks specific to the current project.

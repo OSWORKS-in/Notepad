@@ -1,6 +1,6 @@
 [package]
 name = "osworks-notepad"
-version = "0.4.0"
+version = "0.5.0"
 description = "Notepad by OSWORKS: desktop window for the Phoenix LiveView backend"
 authors = ["OSWORKS"]
 edition = "2021"
@@ -8,7 +8,7 @@ rust-version = "1.80"
 publish = false
 
 [workspace]
-members = ["helper"]
+members = ["helper", "pdf"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

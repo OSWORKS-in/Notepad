@@ -7,7 +7,9 @@ defmodule NotepadWeb.Admin.UsersLive do
   """
   use NotepadWeb, :live_view
 
-  alias Notepad.{Accounts, Audit, LocalTime, Notes}
+  on_mount {NotepadWeb.UserAuth, :admin_only}
+
+  alias Notepad.{Accounts, Audit, LocalTime, Notes, Registration}
 
   @impl true
   def render(assigns) do
@@ -16,6 +18,7 @@ defmodule NotepadWeb.Admin.UsersLive do
       flash={@flash}
       current_user={@current_user}
       reminder={@registration_reminder}
+      verified={@recovery_verified}
       active={:users}
       title="Users"
       count={"#{@user_count} active"}
@@ -108,11 +111,17 @@ defmodule NotepadWeb.Admin.UsersLive do
             <span class="inline-flex items-center gap-2.5">
               <.avatar user={user} />
               <span class="min-w-0">
-                <span class={[
-                  "block truncate font-medium",
-                  if(user.active, do: "text-ink", else: "text-ink-3")
-                ]}>
-                  {display_name(user)}
+                <span class="flex min-w-0 items-center gap-1">
+                  <span class={[
+                    "truncate font-medium",
+                    if(user.active, do: "text-ink", else: "text-ink-3")
+                  ]}>
+                    {display_name(user)}
+                  </span>
+                  <Layouts.verified_tick
+                    :if={user.id == @key_holder_id and user.role == :admin}
+                    id={"user-verified-#{user.id}"}
+                  />
                 </span>
                 <span
                   :if={display_name(user) != user.username}
@@ -381,7 +390,8 @@ defmodule NotepadWeb.Admin.UsersLive do
        temp: nil,
        confirm_user: nil,
        query: "",
-       search_form: to_form(%{"q" => ""}, as: :search)
+       search_form: to_form(%{"q" => ""}, as: :search),
+       key_holder_id: key_holder_id()
      )
      |> load_users()}
   end
@@ -492,6 +502,14 @@ defmodule NotepadWeb.Admin.UsersLive do
 
       {:error, _} ->
         {:noreply, socket |> forbidden() |> load_users()}
+    end
+  end
+
+  # The Admin whose recovery key works gets a tick by their name.
+  defp key_holder_id do
+    case Registration.get() do
+      %{status: "verified", user_id: id} -> id
+      _ -> nil
     end
   end
 

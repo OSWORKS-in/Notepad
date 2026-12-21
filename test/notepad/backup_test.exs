@@ -238,7 +238,9 @@ defmodule Notepad.BackupTest do
       note_fixture(user, title: "Tea, \"masala\"", amount: "1234.50", body: "line one\nline two")
       note_fixture(admin, title: "admin note")
 
-      assert {:ok, %{path: path, count: 2}} = Export.export_notes(admin, dir)
+      assert {:ok, %{path: path, count: 2}} =
+               Export.export(admin, %{format: :csv, scope: :all, folder: dir})
+
       csv = File.read!(path)
       assert "﻿" <> _ = csv
 
@@ -253,7 +255,12 @@ defmodule Notepad.BackupTest do
                &("Tea, \"masala\"" in &1 and "1234.50" in &1 and "line one\nline two" in &1)
              )
 
-      assert {:ok, %{count: 1}} = Export.export_notes(user, tmp_folder("user-export"))
+      assert {:ok, %{count: 1}} =
+               Export.export(user, %{
+                 format: "csv",
+                 scope: :all,
+                 folder: tmp_folder("user-export")
+               })
     end
   end
 

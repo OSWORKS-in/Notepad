@@ -154,7 +154,8 @@ defmodule NotepadWeb.UserAuth do
   `on_mount` checks for live screens.
 
     * `:require_user` - a signed-in, active user from the app's own window.
-    * `:require_admin` - the same, and an Admin.
+    * `:admin_only` - for an Admin page inside the signed-in live session,
+      after `:require_user` has run: the signed-in user must be an Admin.
   """
   def on_mount(:require_user, _params, session, socket) do
     with true <- DesktopGuard.window_session?(session),
@@ -176,20 +177,14 @@ defmodule NotepadWeb.UserAuth do
     end
   end
 
-  def on_mount(:require_admin, params, session, socket) do
-    case on_mount(:require_user, params, session, socket) do
-      {:cont, socket} ->
-        if Authz.admin?(socket.assigns.current_user) do
-          {:cont, socket}
-        else
-          {:halt,
-           socket
-           |> Phoenix.LiveView.put_flash(:error, "That page is for Admins only.")
-           |> Phoenix.LiveView.redirect(to: ~p"/")}
-        end
-
-      halt ->
-        halt
+  def on_mount(:admin_only, _params, _session, socket) do
+    if Authz.admin?(socket.assigns[:current_user]) do
+      {:cont, socket}
+    else
+      {:halt,
+       socket
+       |> Phoenix.LiveView.put_flash(:error, "That page is for Admins only.")
+       |> Phoenix.LiveView.redirect(to: ~p"/")}
     end
   end
 

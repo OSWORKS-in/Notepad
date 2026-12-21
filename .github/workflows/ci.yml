@@ -98,7 +98,7 @@ jobs:
         working-directory: src-tauri
         # Only our crates. --all also checks ElixirKit (a pinned path dependency),
         # whose style can differ from the newest rustfmt.
-        run: cargo fmt -p osworks-notepad -p osworks-notepad-backend --check
+        run: cargo fmt -p osworks-notepad -p osworks-notepad-backend -p osworks-notepad-pdf --check
       - name: Clippy (warnings are errors)
         working-directory: src-tauri
         run: |

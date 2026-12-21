@@ -8,7 +8,7 @@
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.4.0-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.5.0-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -74,7 +74,10 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Portable `.npbak` backups with SHA-256 checksums that move between SQLite and PostgreSQL
 - Automatic daily backups (the newest 7 are kept) and one-click backup to a USB drive
 - Three-step verified restore: type `RESTORE` to confirm, and a backup is made automatically first
-- UTF-8 CSV export of the notes you can see
+- Export to PDF, Word (.docx), Excel (.xlsx) or UTF-8 CSV: the open note on its own, the notes ticked in the list, or every note you can see
+  - One note gives one file named after it, such as `12 - Rent receipt.pdf`
+  - Several notes give one Excel or CSV file with a row per note, or a `.zip` holding one PDF or Word file per note
+  - PDF and Word keep the note's formatting: headings, alignment, lists, task lists, tables, quotes, code and pictures, with Tamil and Hindi text and ₹ amounts shown correctly
 
 ### Desktop app
 

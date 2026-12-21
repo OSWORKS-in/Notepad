@@ -1,0 +1,275 @@
+defmodule Notepad.ExportTest do
+  use Notepad.DataCase, async: false
+  @moduletag :capture_log
+
+  doctest Notepad.Export.Files
+  doctest Notepad.Export.Image
+
+  import Ecto.Query
+  alias Notepad.{Export, Notes, Repo}
+  alias Notepad.Audit.Entry
+  alias Notepad.Export.Files
+
+  # A 2×1 PNG, enough for the size reader and both document formats.
+  @png Base.decode64!(
+         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg=="
+       )
+
+  setup do
+    admin = admin_fixture(username: "admin")
+    user = user_fixture(username: "uma")
+    other = user_fixture(username: "kavya")
+    %{admin: admin, user: user, other: other, dir: tmp_folder("export")}
+  end
+
+  defp export(actor, format, scope, dir),
+    do: Export.export(actor, %{format: format, scope: scope, folder: dir})
+
+  defp rich_note(user) do
+    note = note_fixture(user, title: "Rent: Dec/Jan?", amount: "1234.50")
+    {:ok, asset} = Notes.add_asset(user, note.id, %{filename: "dot.png", data: @png})
+
+    text = fn t -> %{"type" => "text", "text" => t} end
+    para = fn t -> %{"type" => "paragraph", "content" => [text.(t)]} end
+
+    content = %{
+      "type" => "doc",
+      "content" => [
+        %{"type" => "heading", "attrs" => %{"level" => 2}, "content" => [text.("Heading")]},
+        %{
+          "type" => "paragraph",
+          "attrs" => %{"textAlign" => "center"},
+          "content" => [
+            %{"type" => "text", "text" => "bold", "marks" => [%{"type" => "bold"}]},
+            text.(" வணக்கம் ₹ & <tag>")
+          ]
+        },
+        %{
+          "type" => "bulletList",
+          "content" => [%{"type" => "listItem", "content" => [para.("one")]}]
+        },
+        %{
+          "type" => "orderedList",
+          "attrs" => %{"start" => 3},
+          "content" => [%{"type" => "listItem", "content" => [para.("three")]}]
+        },
+        %{
+          "type" => "taskList",
+          "content" => [
+            %{"type" => "taskItem", "attrs" => %{"checked" => true}, "content" => [para.("done")]}
+          ]
+        },
+        %{"type" => "blockquote", "content" => [para.("quoted")]},
+        %{"type" => "codeBlock", "content" => [text.("let x = 1\n  y")]},
+        %{
+          "type" => "table",
+          "content" => [
+            %{
+              "type" => "tableRow",
+              "content" => [%{"type" => "tableHeader", "content" => [para.("Head")]}]
+            },
+            %{
+              "type" => "tableRow",
+              "content" => [%{"type" => "tableCell", "content" => [para.("Cell")]}]
+            }
+          ]
+        },
+        %{"type" => "image", "attrs" => %{"src" => "/notes/#{note.id}/assets/#{asset.id}"}},
+        %{"type" => "horizontalRule"}
+      ]
+    }
+
+    {:ok, note} = Notes.update_note(user, note.id, %{"content" => content})
+    note
+  end
+
+  defp unzip(path) do
+    {:ok, entries} = :zip.unzip(String.to_charlist(path), [:memory])
+    Map.new(entries, fn {name, data} -> {List.to_string(name), data} end)
+  end
+
+  defp xml(data) do
+    {doc, _} = data |> :binary.bin_to_list() |> :xmerl_scan.string(quiet: true)
+    doc
+  end
+
+  defp xpath(doc, path), do: :xmerl_xpath.string(String.to_charlist(path), doc)
+
+  defp last_export do
+    Repo.one!(from e in Entry, where: e.action == "export", order_by: [desc: e.id], limit: 1)
+  end
+
+  describe "one note" do
+    test "Word: named after the note, structure mapped", %{user: user, dir: dir} do
+      note = rich_note(user)
+
+      assert {:ok, %{path: path, count: 1, format: :docx}} =
+               export(user, :docx, {:note, note.id}, dir)
+
+      assert Path.basename(path) == "#{note.id} - Rent Dec-Jan.docx"
+      assert File.ls!(dir) == [Path.basename(path)], "no .part file is left behind"
+
+      parts = unzip(path)
+
+      for name <- ~w([Content_Types].xml word/document.xml word/styles.xml word/numbering.xml
+                     word/footer1.xml word/_rels/document.xml.rels docProps/core.xml) do
+        assert Map.has_key?(parts, name), "#{name} is missing"
+      end
+
+      assert Enum.any?(Map.keys(parts), &String.starts_with?(&1, "word/media/"))
+
+      doc = xml(parts["word/document.xml"])
+      styles = for s <- xpath(doc, "//w:pStyle/@w:val"), do: to_string(elem(s, 8))
+      assert "Title" in styles and "Heading2" in styles and "Code" in styles
+      assert xpath(doc, "//w:jc[@w:val='center']") != []
+      assert xpath(doc, "//w:numPr") |> length() == 2
+      assert xpath(doc, "//w:tbl") |> length() == 1
+      assert xpath(doc, "//w:drawing") |> length() == 1
+
+      text = parts["word/document.xml"]
+      assert text =~ "வணக்கம் ₹ &amp; &lt;tag&gt;"
+      assert text =~ "☑"
+
+      assert %{details: %{"format" => "docx", "count" => 1, "note" => id}} = last_export()
+      assert id == note.id
+    end
+
+    test "Excel: one typed row", %{user: user, dir: dir} do
+      note = rich_note(user)
+      assert {:ok, %{path: path}} = export(user, "xlsx", {:note, note.id}, dir)
+      assert Path.extname(path) == ".xlsx"
+
+      parts = unzip(path)
+      sheet = xml(parts["xl/worksheets/sheet1.xml"])
+      assert xpath(sheet, "//sheetData/row") |> length() == 2
+      assert xpath(sheet, "//pane[@state='frozen']") != []
+      assert xpath(sheet, "//autoFilter") != []
+
+      [amount] = xpath(sheet, "//row[@r='2']/c[@r='D2']/v/text()")
+      assert amount |> elem(4) |> to_string() |> Float.parse() == {1234.5, ""}
+      assert [_] = xpath(sheet, "//row[@r='2']/c[@r='E2'][not(@t)]/v")
+      assert [_] = xpath(sheet, "//row[@r='2']/c[@r='B2'][@t='inlineStr']")
+      assert xml(parts["xl/styles.xml"]) |> xpath("//numFmt") |> length() == 2
+    end
+
+    test "CSV: one row, formula-safe", %{user: user, dir: dir} do
+      note = note_fixture(user, title: "=SUM(A1)", body: "hi")
+      assert {:ok, %{path: path}} = export(user, :csv, {:note, note.id}, dir)
+      assert Path.basename(path) == "#{note.id} - =SUM(A1).csv"
+
+      [_header, row] =
+        path
+        |> File.read!()
+        |> String.trim_leading("\uFEFF")
+        |> Notepad.Export.CSV.parse_string(skip_headers: false)
+
+      assert Enum.at(row, 1) == "'=SUM(A1)"
+    end
+
+    test "a note the actor cannot see is not found", %{user: user, other: other, dir: dir} do
+      theirs = note_fixture(other, title: "private")
+
+      assert {:error, "That note could not be found."} =
+               export(user, :csv, {:note, theirs.id}, dir)
+
+      assert {:error, _} = export(user, :csv, {:note, "nope"}, dir)
+      assert File.ls!(dir) == []
+    end
+  end
+
+  describe "several notes" do
+    test "Word in a .zip, one file per note", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+      b = note_fixture(user, title: "Beta")
+      note_fixture(user, title: "Not chosen")
+
+      assert {:ok, %{path: path, count: 2}} = export(user, :docx, {:ids, [a.id, "#{b.id}"]}, dir)
+      assert Path.basename(path) =~ ~r/^notepad-notes-.+-docx\.zip$/
+
+      assert unzip(path) |> Map.keys() |> Enum.sort() ==
+               Enum.sort(["#{a.id} - Alpha.docx", "#{b.id} - Beta.docx"])
+
+      assert %{details: %{"count" => 2} = details} = last_export()
+      refute Map.has_key?(details, "note")
+    end
+
+    test "one selected note is named after the note", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+      assert {:ok, %{path: path}} = export(user, :xlsx, {:ids, [a.id]}, dir)
+      assert Path.basename(path) == "#{a.id} - Alpha.xlsx"
+    end
+
+    test "forged IDs export nothing of other people's", %{user: user, other: other, dir: dir} do
+      mine = note_fixture(user, title: "Mine")
+      theirs = note_fixture(other, title: "Theirs")
+
+      assert {:ok, %{count: 1, path: path}} =
+               export(user, :csv, {:ids, [mine.id, theirs.id, "x"]}, dir)
+
+      refute File.read!(path) =~ "Theirs"
+
+      assert {:error, "There are no notes to export."} =
+               export(user, :csv, {:ids, [theirs.id]}, dir)
+    end
+
+    test "all: an Admin gets every note, a User their own", ctx do
+      note_fixture(ctx.user, title: "U1")
+      note_fixture(ctx.other, title: "K1")
+      note_fixture(ctx.admin, title: "A1")
+
+      assert {:ok, %{count: 3}} = export(ctx.admin, :xlsx, :all, ctx.dir)
+      assert {:ok, %{count: 1}} = export(ctx.user, :xlsx, :all, tmp_folder("export-user"))
+    end
+
+    test "two exports in a row never overwrite", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+      {:ok, %{path: p1}} = export(user, :csv, {:note, a.id}, dir)
+      {:ok, %{path: p2}} = export(user, :csv, {:note, a.id}, dir)
+      assert Path.basename(p2) == "#{a.id} - Alpha (2).csv"
+      assert p1 != p2
+    end
+  end
+
+  describe "checks" do
+    test "an unknown format or a bad folder is refused", %{user: user, dir: dir} do
+      note_fixture(user)
+      assert {:error, "Choose PDF, Word, Excel or CSV."} = export(user, "exe", :all, dir)
+      assert {:error, _} = export(user, :csv, :all, "relative/path")
+    end
+
+    test "file names are safe on every system" do
+      assert Files.note_name(4, "a/b\\c:d*e?f\"g<h>i|j", "pdf") == "4 - a-b-cdefghi-j.pdf"
+      assert Files.note_name(5, "\u202Eevil\u0007", "txt") == "5 - evil.txt"
+      assert Files.note_name(6, "தமிழ் குறிப்பு", "docx") == "6 - தமிழ் குறிப்பு.docx"
+      assert String.length(Files.note_name(7, String.duplicate("x", 300), "pdf")) <= 92
+    end
+  end
+
+  describe "PDF" do
+    # Left out by test_helper.exs when the PDF tool is not built.
+    @describetag :pdf_tool
+
+    test "one note, with Tamil text, a table and an image", %{user: user, dir: dir} do
+      note = rich_note(user)
+      assert {:ok, %{path: path}} = export(user, :pdf, {:note, note.id}, dir)
+      assert Path.basename(path) == "#{note.id} - Rent Dec-Jan.pdf"
+      assert "%PDF" <> _ = File.read!(path)
+
+      if pdftotext = System.find_executable("pdftotext") do
+        {text, 0} = System.cmd(pdftotext, [path, "-"])
+        assert text =~ "வணக்கம்"
+        assert text =~ "Heading"
+      end
+    end
+
+    test "several notes in a .zip", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+      b = note_fixture(user, title: "Beta")
+      assert {:ok, %{path: path, count: 2}} = export(user, :pdf, :all, dir)
+
+      files = unzip(path)
+      assert Map.keys(files) |> Enum.sort() == ["#{a.id} - Alpha.pdf", "#{b.id} - Beta.pdf"]
+      assert Enum.all?(files, fn {_, data} -> String.starts_with?(data, "%PDF") end)
+    end
+  end
+end
