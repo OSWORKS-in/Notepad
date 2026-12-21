@@ -29,6 +29,10 @@ defmodule NotepadWeb.Layouts do
   attr :wide, :boolean, default: false, doc: "let the page use the full width"
   attr :bare, :boolean, default: false, doc: "no page padding (the notes panes)"
 
+  attr :reminder, :boolean,
+    default: false,
+    doc: "show the reminder to register (`NotepadWeb.RegistrationReminder`)"
+
   slot :actions, doc: "buttons at the right of the top bar"
   slot :inner_block, required: true
 
@@ -208,6 +212,30 @@ defmodule NotepadWeb.Layouts do
             <span :if={@count} class="topbar-count">{@count}</span>
             <div :if={@actions != []} class="topbar-actions">{render_slot(@actions)}</div>
           </header>
+
+          <div :if={@reminder} id="registration-reminder" class="reg-banner" role="note">
+            <.icon name="hero-key" class="size-4" />
+            <p class="min-w-0 flex-1">
+              <strong>Register to recover on your own, any time.</strong>
+              Forgot your password? A registered Admin gets back in with a key sent to their email.
+            </p>
+            <.button
+              size="sm"
+              variant="primary"
+              navigate={~p"/account?tab=registration"}
+              id="registration-reminder-open"
+            >
+              Register
+            </.button>
+            <.button
+              size="sm"
+              variant="ghost"
+              phx-click="hide_registration_reminder"
+              id="registration-reminder-hide"
+            >
+              Hide for 30 days
+            </.button>
+          </div>
 
           <main id="main" class="panel">
             <%= if @bare do %>

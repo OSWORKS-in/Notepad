@@ -1,10 +1,11 @@
-//! `notepad-poc-backend`: starts the Notepad backend with the `notepad` group.
+//! `osworks-notepad-backend`: starts the Notepad backend with the
+//! `osworks-notepad` group.
 //!
-//! The database in `/var/lib/notepad-poc` can only be opened by the `notepad`
-//! group (NFR-06), so other OS users cannot read or copy it. This program is
-//! installed setgid `notepad` (mode 2755, see the package's postinst). The
-//! desktop window runs it; it then runs the Elixir release, and only that
-//! release can reach the data.
+//! The database in `/var/lib/osworks-notepad` can only be opened by the
+//! `osworks-notepad` group (NFR-06), so other OS users cannot read or copy it.
+//! This program is installed setgid `osworks-notepad` (mode 2755, see the
+//! package's postinst). The desktop window runs it; it then runs the Elixir
+//! release, and only that release can reach the data.
 //!
 //! The window (GTK) never runs setgid, because GTK refuses to. This program is
 //! the only setgid part, so it trusts nothing it is given:
@@ -24,9 +25,9 @@ use std::ffi::CStr;
 use std::os::unix::process::CommandExt;
 use std::process::{exit, Command};
 
-const RELEASE: &str = "/usr/lib/notepad-poc/rel/bin/notepad";
-const HOME: &str = "/usr/lib/notepad-poc";
-const GROUP: &CStr = c"notepad";
+const RELEASE: &str = "/usr/lib/osworks-notepad/rel/bin/notepad";
+const HOME: &str = "/usr/lib/osworks-notepad";
+const GROUP: &CStr = c"osworks-notepad";
 
 pub fn main() {
     // SAFETY: plain libc calls without pointers we own.
@@ -37,19 +38,21 @@ pub fn main() {
     }
 
     let Some(gid) = notepad_gid() else {
-        fail("The \"notepad\" group is missing. Reinstall the notepad-poc package.");
+        fail("The \"osworks-notepad\" group is missing. Reinstall the osworks-notepad package.");
     };
 
     if egid != gid {
-        fail("notepad-poc-backend is not installed setgid notepad. Reinstall the notepad-poc package.");
+        fail(
+            "osworks-notepad-backend is not installed setgid osworks-notepad. Reinstall the osworks-notepad package.",
+        );
     }
 
-    // Make the real and saved group ids `notepad` too. Debian's /bin/sh (dash),
+    // Make the real and saved group ids `osworks-notepad` too. Debian's /bin/sh (dash),
     // which the release's start script uses, drops a group that is only
     // effective, and the backend would then lose access to its own data.
     // SAFETY: plain libc call; gid is our current effective gid.
     if unsafe { libc::setresgid(gid, gid, gid) } != 0 {
-        fail("could not take on the notepad group");
+        fail("could not take on the osworks-notepad group");
     }
 
     // New files (the database, its WAL and backups) are for the group only.
@@ -127,7 +130,7 @@ fn notepad_gid() -> Option<libc::gid_t> {
 }
 
 fn fail(message: &str) -> ! {
-    eprintln!("notepad-poc-backend: {message}");
+    eprintln!("osworks-notepad-backend: {message}");
     exit(1)
 }
 

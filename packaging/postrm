@@ -1,20 +1,21 @@
 #!/bin/sh
-# notepad-poc postrm.
+# osworks-notepad postrm.
 #
-#   apt remove notepad-poc   keeps every note, user, log and backup (NFR-04).
-#   apt purge notepad-poc    also deletes the data, the secret and the group.
+#   apt remove osworks-notepad   keeps every note, user, log and backup (NFR-04).
+#   apt purge osworks-notepad    also deletes the data, the secret and the group.
 set -e
 
-HELPER=/usr/lib/notepad-poc/notepad-poc-backend
+GROUP=osworks-notepad
+HELPER=/usr/lib/osworks-notepad/osworks-notepad-backend
 
 case "$1" in
   purge)
     if dpkg-statoverride --list "$HELPER" >/dev/null 2>&1; then
       dpkg-statoverride --remove "$HELPER"
     fi
-    rm -rf /var/lib/notepad-poc /etc/notepad-poc
-    if getent group notepad >/dev/null; then
-      groupdel notepad || true
+    rm -rf /var/lib/osworks-notepad /etc/osworks-notepad
+    if getent group "$GROUP" >/dev/null; then
+      groupdel "$GROUP" || true
     fi
     ;;
 

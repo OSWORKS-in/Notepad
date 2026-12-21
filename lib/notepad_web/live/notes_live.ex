@@ -41,6 +41,7 @@ defmodule NotepadWeb.NotesLive do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
+      reminder={@registration_reminder}
       active={:notes}
       title={screen_title(@admin?)}
       note_count={@note_total}

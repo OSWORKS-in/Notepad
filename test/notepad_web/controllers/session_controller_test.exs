@@ -25,7 +25,8 @@ defmodule NotepadWeb.SessionControllerTest do
           }
         })
 
-      assert redirected_to(conn) == ~p"/"
+      # Straight to the offer to register (CR-B1).
+      assert redirected_to(conn) == ~p"/account?tab=registration&welcome=1"
       assert %User{role: :admin} = Repo.get_by(User, username: "owner")
       assert get_session(conn, "user_token")
     end

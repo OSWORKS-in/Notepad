@@ -17,9 +17,10 @@ defmodule NotepadWeb.SetupController do
            Map.take(params, ["username", "password", "password_confirmation"])
          ) do
       {:ok, user} ->
+        # The welcome offers registration before anything else (CR-B1).
         conn
         |> put_flash(:info, "Welcome! You are the Admin. Add the other people from Users.")
-        |> UserAuth.sign_in(user)
+        |> UserAuth.sign_in(user, to: ~p"/account?#{[tab: "registration", welcome: "1"]}")
 
       {:error, :already_set_up} ->
         redirect(conn, to: ~p"/login")

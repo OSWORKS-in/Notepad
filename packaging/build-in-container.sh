@@ -43,9 +43,9 @@ if [ -n "${GLIBC_MAX:-}" ]; then
   echo "glibc check: every binary runs on glibc $GLIBC_MAX"
 fi
 
-# Tauri names the file after the package (notepad-poc_<version>_amd64.deb);
+# Tauri names the file after the package (osworks-notepad_<version>_amd64.deb);
 # ship it under the same name as the other installers.
 name=$(basename "$deb")
-out="OSWORKS-Notepad_${name#notepad-poc_}"
+out="OSWORKS-Notepad_${name#osworks-notepad_}"
 cp "$deb" "/out/$out"
 echo "built: $out"

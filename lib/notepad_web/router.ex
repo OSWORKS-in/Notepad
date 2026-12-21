@@ -28,6 +28,11 @@ defmodule NotepadWeb.Router do
     get "/login", SessionController, :new
     post "/login", SessionController, :create
     get "/forgot-password", SessionController, :forgot
+    # A registered Admin's own way back in (change request C).
+    get "/recover", RecoveryController, :new
+    post "/recover", RecoveryController, :create
+    get "/recover/password", RecoveryController, :edit
+    post "/recover/password", RecoveryController, :update
   end
 
   # Signed in with a temporary password: the only page open until a password is
@@ -57,7 +62,7 @@ defmodule NotepadWeb.Router do
     get "/users/:id/photo", UserPhotoController, :show
 
     live_session :signed_in,
-      on_mount: [{NotepadWeb.UserAuth, :require_user}],
+      on_mount: [{NotepadWeb.UserAuth, :require_user}, NotepadWeb.RegistrationReminder],
       layout: false do
       live "/", NotesLive, :index
       live "/notes/new", NotesLive, :new
@@ -66,7 +71,7 @@ defmodule NotepadWeb.Router do
     end
 
     live_session :admin,
-      on_mount: [{NotepadWeb.UserAuth, :require_admin}],
+      on_mount: [{NotepadWeb.UserAuth, :require_admin}, NotepadWeb.RegistrationReminder],
       layout: false do
       live "/admin/users", Admin.UsersLive, :index
       live "/admin/activity", Admin.ActivityLive, :index

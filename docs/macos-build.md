@@ -70,12 +70,9 @@ give to other people, build on GitHub, or install Erlang/OTP from <https://githu
    account, exactly as on Linux.
 
 To remove it: drag **OSWORKS Notepad** from Applications to the Bin. The notes, users and backups are kept. To make
-macOS forget the package and its command too: `sudo pkgutil --forget in.osworks.notepad-poc` and
+macOS forget the package and its command too: `sudo pkgutil --forget in.osworks.notepad` (for 0.3.0 or earlier:
+`in.osworks.notepad-poc`) and
 `sudo rm /usr/local/bin/osworks-notepad`.
-
-The installer also puts the command `osworks-notepad` in `/usr/local/bin`. Its `sudo osworks-notepad recover-admin`
-is the support recovery tool for when no Admin can sign in: it gives an Admin a temporary password and signs everyone
-out. See [support-recovery.md](support-recovery.md).
 
 ## 3. Where the data is
 
@@ -101,7 +98,7 @@ install again.
 
 | | Linux (`.deb`) | macOS (`.pkg`) |
 |---|---|---|
-| Who can open the database file | Only the backend, through the `notepad` group (setgid helper `notepad-poc-backend`) | Every person who signs in to the Mac (group `staff`) |
+| Who can open the database file | Only the backend, through the `osworks-notepad` group (setgid helper `osworks-notepad-backend`) | Every person who signs in to the Mac (group `staff`) |
 | Starting the backend | Through the setgid helper | The window starts the bundled release (`Contents/Resources/rel/bin/notepad`) directly |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 

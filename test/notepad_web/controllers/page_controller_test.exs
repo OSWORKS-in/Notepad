@@ -52,7 +52,7 @@ defmodule NotepadWeb.PageControllerTest do
     end
 
     test "number their sections in order", %{conn: conn} do
-      for {path, count} <- [{~p"/terms", 14}, {~p"/privacy", 13}] do
+      for {path, count} <- [{~p"/terms", 14}, {~p"/privacy", 14}] do
         doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
         titles = doc |> LazyHTML.query(".doc-section h2") |> Enum.map(&LazyHTML.text/1)
 
@@ -62,6 +62,15 @@ defmodule NotepadWeb.PageControllerTest do
           assert String.starts_with?(title, "#{n}. ")
         end
       end
+    end
+
+    test "Privacy explains the optional registration (change request B)", %{conn: conn} do
+      doc = conn |> get(~p"/privacy") |> html_response(200) |> LazyHTML.from_document()
+      text = doc |> LazyHTML.query("section#privacy-registration") |> LazyHTML.text()
+
+      assert text =~ "email address"
+      assert text =~ "recovery key"
+      assert text =~ "never receives notes"
     end
 
     test "can be read signed in", %{conn: conn} do

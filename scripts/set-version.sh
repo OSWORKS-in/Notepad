@@ -24,7 +24,7 @@ export V="$new"
 perl -0pi -e 's/^(\s*version: )"[^"]*"/$1"$ENV{V}"/m' mix.exs
 perl -0pi -e 's/^(\s*"version": )"[^"]*"/$1"$ENV{V}"/m' src-tauri/tauri.conf.json
 perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{V}"/m' src-tauri/Cargo.toml
-perl -0pi -e 's/(name = "notepad-poc"\nversion = )"[^"]*"/$1"$ENV{V}"/' src-tauri/Cargo.lock
+perl -0pi -e 's/(name = "osworks-notepad"\nversion = )"[^"]*"/$1"$ENV{V}"/' src-tauri/Cargo.lock
 perl -0pi -e 's{badge/version-[0-9.]+-}{badge/version-$ENV{V}-}' README.md
 
 for f in mix.exs src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock README.md; do

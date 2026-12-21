@@ -5,7 +5,7 @@ plainly permissive licence and are discussed in the README.
 
 ## Elixir and Erlang packages (Hex / git)
 
-38 packages, 0 to check.
+43 packages, 0 to check.
 
 | Package | Version | Licence | |
 |---|---|---|---|
@@ -23,13 +23,17 @@ plainly permissive licence and are discussed in the README.
 | esbuild | 0.10.1 | MIT |  |
 | exqlite | 0.44.0 | MIT |  |
 | file_system | 1.1.1 | Apache-2.0 |  |
+| finch | 0.25.0 | MIT |  |
 | fine | 0.2.0 | Apache-2.0 |  |
 | heroicons | git | MIT (repository LICENSE; only the SVG files are used) |  |
 | hpax | 1.1.1 | Apache-2.0 |  |
 | jason | 1.4.5 | Apache-2.0 |  |
 | lazy_html | 0.1.16 | Apache-2.0 |  |
 | mime | 2.0.7 | Apache-2.0 |  |
+| mint | 1.12.1 | Apache-2.0 |  |
 | nimble_csv | 1.3.1 | Apache-2.0 |  |
+| nimble_options | 1.2.0 | Apache-2.0 |  |
+| nimble_pool | 1.2.0 | Apache-2.0 |  |
 | phoenix | 1.8.19 | MIT |  |
 | phoenix_ecto | 4.7.1 | MIT |  |
 | phoenix_html | 4.4.0 | MIT |  |
@@ -40,6 +44,7 @@ plainly permissive licence and are discussed in the README.
 | plug | 1.20.6 | Apache-2.0 |  |
 | plug_crypto | 2.2.1 | Apache-2.0 |  |
 | postgrex | 0.23.1 | Apache-2.0 |  |
+| req | 0.7.5 | Apache-2.0 |  |
 | tailwind | 0.5.2 | MIT |  |
 | telemetry | 1.4.3 | Apache-2.0 |  |
 | telemetry_metrics | 1.2.0 | Apache-2.0 |  |

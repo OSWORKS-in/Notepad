@@ -1,4 +1,4 @@
-//! `notepad-poc-backend`: starts the Notepad backend with the `notepad` group
+//! `osworks-notepad-backend`: starts the Notepad backend with the `osworks-notepad` group
 //! on Linux. See `unix.rs`.
 //!
 //! Only Linux uses it. On Windows and macOS the desktop window starts the
@@ -15,6 +15,6 @@ fn main() {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("notepad-poc-backend is only used on Linux; start Notepad from its app icon.");
+    eprintln!("osworks-notepad-backend is only used on Linux; start Notepad from its app icon.");
     std::process::exit(1)
 }

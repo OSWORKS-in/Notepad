@@ -1,3 +1,4 @@
+<%!-- DRAFT (change request, phase 2): the registration parts wait on OSWORKS's legal review. --%>
 <Layouts.doc
   flash={@flash}
   title={@title}
@@ -33,7 +34,9 @@
     </ul>
     <p>
       The Admin can also manage accounts, read the activity log, and make and restore backups.
-      Notepad works without the internet and has no server elsewhere.
+      Notepad works without the internet. If an Admin chooses to register it with OSWORKS, a
+      small OSWORKS service emails codes and recovery keys; nothing else is sent (see the
+      Privacy Policy).
     </p>
   </:section>
 
@@ -52,11 +55,18 @@
       <li>
         <strong>Your password</strong>
         — keep it to yourself and do not share your account. Anything done while signed in as you
-        is recorded as you. If you forget it, ask your Admin to set a new one.
+        is recorded as you. If you forget it, ask your Admin to set a new one. An Admin of a
+        registered Notepad can use the recovery key that was emailed to them.
       </li>
       <li>
         <strong>Failed sign-ins</strong>
-        — after 5 wrong passwords in a row, the account is locked for 5 minutes.
+        — after 5 wrong passwords in a row, the account is locked for 5 minutes. After 5 wrong
+        recovery keys, recovery waits 15 minutes.
+      </li>
+      <li>
+        <strong>Recovery key</strong>
+        — treat it like a password. Anyone with the key can set a new password for the Admin who
+        registered, so keep the email that holds it safe.
       </li>
       <li>
         <strong>Signing out</strong>
@@ -168,6 +178,10 @@
       Notepad works offline on this computer. OSWORKS may update it from time to time, and an
       update may add, change or remove features. Keep your own copy of anything you cannot
       afford to lose.
+    </p>
+    <p>
+      The registration service is provided on the same terms. If it cannot be reached,
+      registering and emailing keys wait until it can, and the rest of Notepad keeps working.
     </p>
   </:section>
 

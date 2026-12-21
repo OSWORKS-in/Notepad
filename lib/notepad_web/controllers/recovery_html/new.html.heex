@@ -1,0 +1,43 @@
+<Layouts.auth
+  flash={@flash}
+  title="Use your recovery key"
+  subtitle="It came by email when you registered this computer: five groups of four letters and digits."
+>
+  <div :if={@error} id="recovery-error" class="callout callout-danger mb-4" role="alert">
+    <.icon name="hero-exclamation-circle" class="callout-icon" />
+    <p class="min-w-0 flex-1">{@error}</p>
+  </div>
+
+  <.form for={@form} id="recovery-form" action={~p"/recover"} class="auth-form">
+    <.input
+      field={@form[:key]}
+      label="Recovery key"
+      icon="hero-key"
+      placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+      hint="Capitals, spaces and dashes don't matter."
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      maxlength="40"
+      class="input input-mono"
+      value=""
+      autofocus
+      required
+    />
+    <.button
+      id="recovery-submit"
+      variant="primary"
+      type="submit"
+      class="btn-block auth-submit"
+      phx-disable-with="Checking…"
+    >
+      Continue <.icon name="hero-arrow-right" />
+    </.button>
+  </.form>
+
+  <p class="auth-agree">
+    Lost the key? Ask another Admin, or contact OSWORKS support at <a href="mailto:office@osworks.in">office@osworks.in</a>.
+    <br />
+    <.link href={~p"/login"} id="recovery-back">Back to sign in</.link>
+  </p>
+</Layouts.auth>

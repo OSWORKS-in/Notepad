@@ -54,7 +54,7 @@ Xfce menu → Notepad (Tauri window, runs as the signed-in OS user)
 - **Money:** stored as whole paise (integers), so ₹0.10 + ₹0.20 is exactly ₹0.30 (FR-11).
 - **Audit:** every note change is saved together with its log entry in one transaction, and the log records old and new values. The app offers no way to change or delete log entries (FR-12 to FR-14).
 - **Crash safety:** SQLite runs in WAL mode with full sync, and we test it by killing the app and powering off the PC mid-save (NFR-07, AT-10).
-- **No telemetry and no network use** (NFR-02, NFR-10).
+- **No telemetry; the network only for optional registration** (NFR-02, NFR-10, as changed by the change request of 19 Dec 2026). Notepad connects to the internet only when an Admin registers, verifies or changes the email, unregisters, or when a recovery key is emailed. Notes, users and passwords are never sent. Without registering, Notepad makes no network connections.
 
 ## 4. Points we would like you to confirm
 

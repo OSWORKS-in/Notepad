@@ -31,6 +31,14 @@ config :notepad,
   auto_backup_keep: 7,
   auto_backup_enabled: true
 
+# Registration and recovery keys (change request B and C). The OSWORKS
+# registration service is the app's only network use; a wrong recovery key
+# locks the key for 15 minutes after 5 tries (CR-C5).
+config :notepad,
+  registration_url: "https://test.osworks.in",
+  registration_req_options: [],
+  recovery_lockout_seconds: 900
+
 # Configure the endpoint
 config :notepad, NotepadWeb.Endpoint,
   url: [host: "localhost"],
@@ -79,6 +87,11 @@ config :logger, :default_formatter,
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
+
+# Shown as [FILTERED] in the request and LiveView logs (debug level): passwords
+# and tokens (Phoenix's defaults), plus recovery keys and the emailed
+# verification codes (RT-08).
+config :phoenix, :filter_parameters, ["password", "token", "key", "code"]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

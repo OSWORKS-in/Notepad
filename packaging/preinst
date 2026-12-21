@@ -1,0 +1,30 @@
+#!/bin/sh
+# osworks-notepad preinst.
+#
+# Earlier versions of this package were called notepad-poc. Installing this
+# one removes that one, and postinst then moves its notes, backups and secret
+# to this package's folders. That must not happen while the old app is still
+# open, so stop here if it is, before any note is moved. (apt may already have
+# removed notepad-poc's program files; running the install again finishes it.)
+set -e
+
+case "$1" in
+  install|upgrade)
+    for proc in /proc/[0-9]*; do
+      # The program's path; where that cannot be read (no ptrace rights, as
+      # in a container), the first word of its command line.
+      prog=$(readlink "$proc/exe" 2>/dev/null || true)
+      if [ -z "$prog" ]; then
+        prog=$(tr '\0' '\n' < "$proc/cmdline" 2>/dev/null | head -n 1 || true)
+      fi
+      case $prog in
+        /usr/lib/notepad-poc/* | /usr/bin/notepad-poc* | notepad-poc)
+          echo "Notepad is open. Close it on every account of this computer, then install again." >&2
+          exit 1
+          ;;
+      esac
+    done
+    ;;
+esac
+
+exit 0

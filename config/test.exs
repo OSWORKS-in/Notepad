@@ -30,8 +30,14 @@ config :notepad, :data_dir, Path.expand("../tmp/test/data", __DIR__)
 
 config :notepad,
   auto_backup_enabled: false,
+  registration_flush_on_start: false,
   edit_sweeper_enabled: false,
   snapshot_isolation: false
+
+# The registration service is never called from tests: Req.Test stands in.
+config :notepad,
+  registration_url: "http://registration.test",
+  registration_req_options: [plug: {Req.Test, Notepad.Registration.Client}]
 
 # Fast password hashing in tests only.
 config :bcrypt_elixir, :log_rounds, 4

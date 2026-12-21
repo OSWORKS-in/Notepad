@@ -29,6 +29,12 @@ if token = System.get_env("NOTEPAD_LAUNCH_TOKEN") do
     check_origin: {NotepadWeb.DesktopGuard, :valid_origin?, []}
 end
 
+# Points the app at another registration service, e.g. one running on this
+# computer while testing.
+if url = System.get_env("NOTEPAD_REGISTRATION_URL") do
+  config :notepad, :registration_url, url
+end
+
 if config_env() == :prod do
   # The installed app only serves the desktop window. Without a launch token no
   # request is let in at all.
@@ -49,7 +55,7 @@ if config_env() == :prod do
     case os do
       :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSWORKS Notepad")
       :macos -> "/Library/Application Support/OSWORKS Notepad"
-      :linux -> "/var/lib/notepad-poc"
+      :linux -> "/var/lib/osworks-notepad"
     end
 
   data_dir = System.get_env("NOTEPAD_DATA_DIR", default_data_dir)
@@ -73,8 +79,8 @@ if config_env() == :prod do
 
   # Warnings and errors (a save that failed, and why) go to a small log file
   # of the OS user running the app, so there is something to read when a
-  # problem is reported: $XDG_STATE_HOME/notepad-poc/notepad.log, else
-  # ~/.local/state/notepad-poc/notepad.log. At most 3 files of 1 MB; it never
+  # problem is reported: $XDG_STATE_HOME/osworks-notepad/notepad.log, else
+  # ~/.local/state/osworks-notepad/notepad.log. At most 3 files of 1 MB; it never
   # holds the text of a note. On Windows: %LOCALAPPDATA%\OSWORKS Notepad\logs;
   # on macOS: ~/Library/Logs/OSWORKS Notepad.
   log_dir =
@@ -96,7 +102,7 @@ if config_env() == :prod do
         Path.join(
           System.get_env("XDG_STATE_HOME") ||
             Path.join(System.user_home() || "/tmp", ".local/state"),
-          "notepad-poc"
+          "osworks-notepad"
         )
     end
 
@@ -121,7 +127,7 @@ if config_env() == :prod do
   # by the installer's postinstall script (packaging/macos/scripts) on macOS.
   default_secret_file =
     if os == :linux,
-      do: "/etc/notepad-poc/secret_key_base",
+      do: "/etc/osworks-notepad/secret_key_base",
       else: Path.join(data_dir, "secret_key_base")
 
   secret_file = System.get_env("NOTEPAD_SECRET_FILE", default_secret_file)

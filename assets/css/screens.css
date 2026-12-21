@@ -1130,6 +1130,260 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  /* ── Account → Registration (change request B and C) ───────────────── */
+  .reg-welcome {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-brand-line);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-brand-soft);
+    animation: reg-rise 240ms ease-out;
+  }
+
+  .reg-welcome h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .reg-welcome p {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+
+  .reg-welcome-icon,
+  .reg-done-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-brand);
+  }
+
+  .reg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .reg-form {
+    display: grid;
+    gap: 4px;
+    max-width: 460px;
+  }
+
+  .reg-legal {
+    margin: -2px 0 4px;
+    font-size: 12.5px;
+    color: var(--color-ink-3);
+  }
+
+  .reg-legal a {
+    color: var(--color-brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .reg-note {
+    padding: 14px 16px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-subtle);
+    font-size: 12.5px;
+    color: var(--color-ink-2);
+  }
+
+  .reg-note h4 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .reg-note h4 + ul {
+    display: grid;
+    gap: 4px;
+    margin: 6px 0 14px 20px;
+    list-style: disc;
+  }
+
+  .reg-note ul:last-child {
+    margin-bottom: 0;
+  }
+
+  .reg-verify {
+    max-width: 520px;
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-md);
+    animation: reg-rise 240ms ease-out;
+  }
+
+  .reg-verify-text {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+
+  .reg-verify-text > [class*="hero-"] {
+    flex-shrink: 0;
+    color: var(--color-brand);
+  }
+
+  .reg-verify-text strong {
+    color: var(--color-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .reg-code-form {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .reg-code-form > .field {
+    width: 180px;
+  }
+
+  .reg-code-form > button {
+    margin-top: 22px;
+  }
+
+  .reg-code-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 20px;
+    letter-spacing: 0.3em;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .reg-code-input:focus {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px var(--color-brand-soft);
+  }
+
+  .reg-verify-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  .reg-done {
+    max-width: 640px;
+  }
+
+  .reg-done-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .reg-done-icon {
+    background: var(--color-tag-green-bg);
+    color: var(--color-tag-green);
+  }
+
+  .reg-done-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .reg-done-text {
+    font-size: 12.5px;
+    color: var(--color-ink-3);
+  }
+
+  .reg-facts dd {
+    overflow-wrap: anywhere;
+  }
+
+  /* The recovery key box on the sign-in screens. */
+  .input.input-mono {
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .input.input-mono::placeholder {
+    text-transform: none;
+  }
+
+  /* The reminder to register (CR-B5), under the top bar. */
+  .reg-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 14px 0;
+    padding: 8px 10px 8px 14px;
+    border: 1px solid var(--color-brand-line);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-brand-soft);
+    font-size: 13px;
+    color: var(--color-ink-2);
+  }
+
+  .reg-banner > [class*="hero-"] {
+    flex-shrink: 0;
+    color: var(--color-brand);
+  }
+
+  @media (max-width: 639.98px) {
+    .reg-banner {
+      flex-wrap: wrap;
+    }
+  }
+
+  .reg-banner strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  @keyframes reg-rise {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reg-welcome,
+    .reg-verify {
+      animation: none;
+    }
+  }
+
+  @media (max-width: 899.98px) {
+    .reg-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
 }
 
 /* Icon switches. The hero-* icon classes live in the utilities layer and set

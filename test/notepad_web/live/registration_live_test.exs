@@ -1,0 +1,159 @@
+defmodule NotepadWeb.RegistrationLiveTest do
+  @moduledoc """
+  Account → Registration (CR-B1 to B7, C4), the reminder banner (CR-B5) and the
+  welcome after setup, against a fake registration service.
+  """
+  use NotepadWeb.ConnCase
+
+  import Phoenix.LiveViewTest
+  alias Notepad.{Registration, RegistrationStub}
+
+  @form %{"email" => "owner@example.com", "business_name" => "Ravi Stores", "consent" => "true"}
+
+  setup %{conn: conn} do
+    service = RegistrationStub.start()
+    %{conn: conn, admin: admin} = signed_in_admin(%{conn: conn})
+    %{conn: conn, admin: admin, service: service}
+  end
+
+  defp open(conn, path \\ ~p"/account?tab=registration") do
+    {:ok, view, _html} = live(conn, path)
+    RegistrationStub.allow(view.pid)
+    view
+  end
+
+  defp register(view) do
+    view |> form("#registration-form", registration: @form) |> render_submit()
+    view |> form("#verify-form", verify: %{code: RegistrationStub.code()}) |> render_submit()
+  end
+
+  test "the tab is for Admins only", %{conn: conn} do
+    view = open(conn)
+    assert has_element?(view, "#account-tab-registration[aria-selected='true']")
+    assert has_element?(view, "#registration-form")
+    assert has_element?(view, "#registration-privacy-note")
+
+    %{conn: user_conn} = signed_in_user(%{conn: build_conn()})
+    {:ok, view, _} = live(user_conn, ~p"/account?tab=registration")
+    refute has_element?(view, "#account-tab-registration")
+    refute has_element?(view, "#registration")
+    assert has_element?(view, "#account-tab-profile[aria-selected='true']")
+  end
+
+  test "register: the form, the code, then registered", %{conn: conn, service: service} do
+    view = open(conn)
+    assert has_element?(view, "#registration-reminder")
+
+    view
+    |> form("#registration-form", registration: %{@form | "consent" => "false"})
+    |> render_submit()
+
+    assert has_element?(view, "#registration-form .field-error")
+    refute has_element?(view, "#verify-form")
+
+    view |> form("#registration-form", registration: @form) |> render_submit()
+    assert has_element?(view, "#registration-code-email", "owner@example.com")
+
+    view |> form("#verify-form", verify: %{code: "000000"}) |> render_submit()
+    assert has_element?(view, "#registration-error", "4 tries left")
+
+    view |> form("#verify-form", verify: %{code: RegistrationStub.code()}) |> render_submit()
+    assert has_element?(view, "#registration-done")
+    assert has_element?(view, "#registration-email", "owner@example.com")
+    refute has_element?(view, "#recovery-key-panel")
+    refute has_element?(view, "#registration-reminder")
+    assert [_key] = RegistrationStub.keys(service)
+  end
+
+  test "offline: says so and changes nothing (CR-B7)", %{conn: conn, service: service} do
+    RegistrationStub.set(service, :offline, true)
+    view = open(conn)
+    view |> form("#registration-form", registration: @form) |> render_submit()
+    assert has_element?(view, "#registration-error", "No internet connection")
+    assert has_element?(view, "#registration-form")
+    refute Registration.get()
+  end
+
+  test "a key that cannot be emailed is shown once (CR-C4)", %{conn: conn, service: service} do
+    RegistrationStub.set(service, :key_offline, true)
+    view = open(conn)
+    register(view)
+
+    assert has_element?(view, "#recovery-key-panel #recovery-key")
+    assert has_element?(view, "#copy-recovery-key[data-copy]")
+    view |> element("#recovery-key-done") |> render_click()
+    refute has_element?(view, "#recovery-key-panel")
+    assert Registration.outbox?()
+  end
+
+  test "change email, then unregister", %{conn: conn, service: service} do
+    view = open(conn)
+    register(view)
+
+    view |> element("#registration-change") |> render_click()
+
+    view
+    |> form("#registration-email-form", registration_email: %{email: "new@example.com"})
+    |> render_submit()
+
+    assert has_element?(view, "#registration-code-email", "new@example.com")
+    view |> form("#verify-form", verify: %{code: RegistrationStub.code()}) |> render_submit()
+    assert has_element?(view, "#registration-email", "new@example.com")
+    assert length(RegistrationStub.keys(service)) == 2
+
+    view |> element("#registration-remove") |> render_click()
+    assert has_element?(view, "#unregister-dialog")
+    view |> element("#unregister-confirm") |> render_click()
+    refute has_element?(view, "#registration-done")
+    assert has_element?(view, "#registration-form")
+    refute Registration.registered?()
+  end
+
+  test "the registering Admin's password help points to the key", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/account")
+    assert has_element?(view, "#password-forgot-help", "contact OSWORKS support")
+
+    register(open(conn))
+    {:ok, view, _} = live(conn, ~p"/account")
+    assert has_element?(view, "#password-forgot-help", "Use recovery key")
+  end
+
+  describe "reminder banner (CR-B5)" do
+    test "shown to Admins, hidden for 30 days on request", %{conn: conn} do
+      view = open(conn, ~p"/")
+      assert has_element?(view, "#registration-reminder")
+
+      assert has_element?(
+               view,
+               "#registration-reminder-open[href='/account?tab=registration']"
+             )
+
+      view |> element("#registration-reminder-hide") |> render_click()
+      refute has_element?(view, "#registration-reminder")
+
+      {:ok, view, _} = live(conn, ~p"/admin/users")
+      refute has_element?(view, "#registration-reminder")
+    end
+
+    test "never shown to Users" do
+      %{conn: user_conn} = signed_in_user(%{conn: build_conn()})
+      {:ok, view, _} = live(user_conn, ~p"/")
+      refute has_element?(view, "#registration-reminder")
+    end
+  end
+
+  describe "welcome after setup (CR-B1)" do
+    test "Register or Skip for now; the reminder still shows", %{conn: conn} do
+      view = open(conn, ~p"/account?tab=registration&welcome=1")
+      assert has_element?(view, "#registration-welcome")
+      assert has_element?(view, "#registration-form")
+
+      assert {:error, {:live_redirect, %{to: "/"}}} =
+               view |> element("#registration-skip") |> render_click()
+
+      # Skipping doesn't hide the reminder (RT-13).
+      {:ok, view, _} = live(conn, ~p"/")
+      assert has_element?(view, "#registration-reminder")
+    end
+  end
+end

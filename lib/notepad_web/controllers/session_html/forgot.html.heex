@@ -18,10 +18,23 @@
       <span class="auth-help-icon"><.icon name="hero-shield-check" class="size-4" /></span>
       <div>
         <p class="auth-help-title">The Admin?</p>
-        <p>
-          Ask another Admin to reset it. If you are the only Admin, contact OSWORKS support at <a href="mailto:office@osworks.in">office@osworks.in</a>: a technician can give you
-          a way back in on this computer.
-        </p>
+        <%= if @masked_email do %>
+          <p id="forgot-key-help">
+            Use the recovery key sent to <strong id="forgot-email">{@masked_email}</strong>
+            when you registered.
+          </p>
+          <.link href={~p"/recover"} id="forgot-use-key" class="btn btn-sm mt-2">
+            <.icon name="hero-key" /> Use recovery key
+          </.link>
+          <p class="mt-2">
+            Lost the key? Ask another Admin to reset your password, or contact OSWORKS support at <a href="mailto:office@osworks.in">office@osworks.in</a>.
+          </p>
+        <% else %>
+          <p>
+            Ask another Admin to reset it. If you are the only Admin, contact OSWORKS support at <a href="mailto:office@osworks.in">office@osworks.in</a>: a technician can give you
+            a way back in on this computer.
+          </p>
+        <% end %>
       </div>
     </li>
   </ul>

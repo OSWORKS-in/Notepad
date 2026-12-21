@@ -14,9 +14,9 @@ defmodule Notepad.LoadTest do
 
   On an installed system, with the app closed:
 
-      sudo -g notepad sh -c 'umask 007; cd /; /usr/lib/notepad-poc/rel/bin/notepad eval "Notepad.LoadTest.run(10_000)"'
+      sudo -g osworks-notepad sh -c 'umask 007; cd /; /usr/lib/osworks-notepad/rel/bin/notepad eval "Notepad.LoadTest.run(10_000)"'
 
-  Running as group `notepad` with umask 007 keeps the database files readable
+  Running as group `osworks-notepad` with umask 007 keeps the database files readable
   by the app; running as root would leave them owned by root.
   """
 

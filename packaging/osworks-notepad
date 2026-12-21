@@ -1,10 +1,10 @@
 #!/bin/sh
 # OSWORKS Notepad from a terminal.
 #
-#   osworks-notepad                     opens the app, the same as notepad-poc
+#   osworks-notepad                     opens the app
 #   sudo osworks-notepad recover-admin  the support recovery tool: gives an
 #                                       Admin a temporary password when no Admin
-#                                       can sign in (docs/support-recovery.md)
+#                                       can sign in (OSWORKS support only)
 #
 # Installed as /usr/bin/osworks-notepad by the Linux package, and as
 # /usr/local/bin/osworks-notepad by the macOS installer.
@@ -35,16 +35,16 @@ if [ "$1" = "recover-admin" ]; then
       "$rel" eval "$eval_expr" "$@"
   fi
 
-  rel=/usr/lib/notepad-poc/rel/bin/notepad
+  rel=/usr/lib/osworks-notepad/rel/bin/notepad
   [ -x "$rel" ] || { echo "Notepad is not installed: $rel is missing." >&2; exit 1; }
-  getent group notepad >/dev/null || { echo "The notepad group is missing: reinstall Notepad." >&2; exit 1; }
+  getent group osworks-notepad >/dev/null || { echo "The osworks-notepad group is missing: reinstall Notepad." >&2; exit 1; }
 
-  # Run as the person who used sudo, with the notepad group only, as the
-  # setgid helper runs the app: files it makes in /var/lib/notepad-poc stay
+  # Run as the person who used sudo, with the osworks-notepad group only, as
+  # the setgid helper runs the app: files it makes in /var/lib/osworks-notepad stay
   # usable by the app, never root's alone.
   umask 007
-  exec setpriv --reuid="${SUDO_UID:-nobody}" --regid=notepad --clear-groups \
-    env -i PATH=/usr/bin:/bin HOME=/usr/lib/notepad-poc LANG=C.UTF-8 \
+  exec setpriv --reuid="${SUDO_UID:-nobody}" --regid=osworks-notepad --clear-groups \
+    env -i PATH=/usr/bin:/bin HOME=/usr/lib/osworks-notepad LANG=C.UTF-8 \
     RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
     "$rel" eval "$eval_expr" "$@"
 fi
@@ -53,4 +53,4 @@ if [ "$(uname -s)" = Darwin ]; then
   exec open -a "OSWORKS Notepad" --args "$@"
 fi
 
-exec /usr/bin/notepad-poc "$@"
+exec /usr/bin/osworks-notepad-app "$@"

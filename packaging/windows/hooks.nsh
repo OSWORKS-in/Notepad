@@ -7,12 +7,12 @@
 ;   3. make the app's secret (secret_key_base, 64 random bytes in base64) once,
 ;      readable by those users but changeable only by administrators;
 ;   4. add the Start-menu shortcut "OSWORKS Notepad Recovery", the support
-;      recovery tool (recover-admin.cmd; see docs/support-recovery.md). It asks
+;      recovery tool (recover-admin.cmd, for OSWORKS support). It asks
 ;      for administrator rights itself. Uninstalling removes the shortcut.
 ;
 ; Uninstalling keeps the folder and its notes, like the Linux package.
 ;
-; Known limit: unlike the Linux "notepad" group, any Windows user of
+; Known limit: unlike the Linux "osworks-notepad" group, any Windows user of
 ; the PC can copy the database file itself. See docs/windows-build.md.
 
 !macro NSIS_HOOK_POSTINSTALL

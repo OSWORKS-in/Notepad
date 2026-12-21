@@ -19,7 +19,7 @@ defmodule NotepadWeb.UserAuth do
   import Plug.Conn
   import Phoenix.Controller
 
-  alias Notepad.{Accounts, Authz}
+  alias Notepad.{Accounts, Authz, Registration}
   alias NotepadWeb.DesktopGuard
 
   @token_key "user_token"
@@ -31,9 +31,28 @@ defmodule NotepadWeb.UserAuth do
 
   @doc """
   Starts a session for `user` and goes to the notes list, or to "Choose your
-  password" after a temporary password.
+  password" after a temporary password. `to:` goes elsewhere instead (the
+  welcome after setup).
+
+  An Admin's sign-in also sends a recovery key still owed by email (CR-C4).
   """
-  def sign_in(conn, user) do
+  def sign_in(conn, user, opts \\ []) do
+    to = if user.must_change_password, do: home_path(user), else: opts[:to] || home_path(user)
+
+    conn
+    |> start_session(user)
+    |> redirect(to: to)
+  end
+
+  @doc """
+  Starts a session for `user` without going anywhere: for a page that must be
+  shown once right after it (the recovery key, CR-C4).
+  """
+  def start_session(conn, user) do
+    if Authz.admin?(user) and Registration.outbox?() do
+      Task.Supervisor.start_child(Notepad.TaskSupervisor, &Registration.flush_outbox/0)
+    end
+
     token = Accounts.create_session(user)
     window = get_session(conn, DesktopGuard.session_key())
 
@@ -44,7 +63,6 @@ defmodule NotepadWeb.UserAuth do
     |> put_session(@token_key, token)
     |> put_session(:live_socket_id, Accounts.live_socket_id(token))
     |> forget_panel()
-    |> redirect(to: home_path(user))
   end
 
   defp home_path(%{must_change_password: true}), do: ~p"/choose-password"
