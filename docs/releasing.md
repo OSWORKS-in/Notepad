@@ -20,6 +20,13 @@ Each file also gets a `.sha256` checksum file. GitHub adds the source code
 [`.github/release-notes.md`](../.github/release-notes.md), followed by the list of
 pull requests merged since the last release.
 
+## Before the first release
+
+The installers are built with the registration service's address in them. Set it once on GitHub: **Settings →
+Secrets and variables → Actions → Variables → New repository variable**, name `NOTEPAD_REGISTRATION_URL`, value the
+service's `https://` address. Without it, every build stops with "NOTEPAD_REGISTRATION_URL is missing". Local
+builds read it from `.env` instead (see `.env.example`).
+
 ## Steps
 
 1. **Set the new version.** Each release needs a higher version number; apt and

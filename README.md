@@ -199,6 +199,10 @@ Registration needs the internet; nothing else in Notepad does. If the key email 
 ## Development
 
 ```sh
+# Settings and secrets go in .env, which git never stores: copy the example and
+# fill it in (it explains each one)
+cp .env.example .env
+
 # Put Elixir 1.19 and OTP 27 on the PATH, then fetch and set up everything
 . scripts/env.sh
 mix setup
@@ -207,7 +211,7 @@ mix setup
 cargo tauri dev --no-watch
 mix phx.server
 
-# Tests: SQLite, PostgreSQL and Rust
+# Tests: SQLite, PostgreSQL (TEST_DATABASE_URL in .env) and Rust
 mix test
 NOTEPAD_DB=postgres mix test
 (cd src-tauri && cargo test --workspace)

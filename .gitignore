@@ -47,3 +47,8 @@ npm-debug.log
 
 # OSWORKS technical support guides: internal, never published
 /osworks-support/
+
+# Settings and secrets (see .env.example)
+.env
+.env.*
+!.env.example

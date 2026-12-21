@@ -6,7 +6,8 @@ The contract between Notepad (`Notepad.Registration.Client`) and the OSWORKS reg
 and C of the change request of 19 Dec 2026 and the service requirements SV-01 to SV-08.
 
 - **Base URL:** `https://test.osworks.in`, OSWORKS's own domain. Notepad reads it from
-  the `registration_url` setting. `NOTEPAD_REGISTRATION_URL` overrides it, for testing against a local service.
+  `NOTEPAD_REGISTRATION_URL` in `.env` (see `.env.example`), and every build puts it into the installed app. Set in
+  the shell, the same variable points a development run at a local service.
 - **Transport:** HTTPS. Bodies are JSON both ways (`Content-Type: application/json`).
 - **Timeouts and retries:** Notepad waits 5 s to connect and 10 s for an answer. It never retries by itself: an
   Admin presses the button again.

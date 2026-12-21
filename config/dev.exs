@@ -15,7 +15,9 @@ case System.get_env("NOTEPAD_DB", "sqlite") do
 
   "postgres" ->
     config :notepad, Notepad.Repo,
-      url: System.get_env("DATABASE_URL", "ecto://postgres:postgres@localhost:55432/notepad_dev"),
+      url:
+        System.get_env("DATABASE_URL") ||
+          raise("DATABASE_URL is missing: set it in .env (see .env.example)"),
       pool_size: 5,
       stacktrace: true,
       show_sensitive_data_on_connection_error: true
@@ -36,7 +38,6 @@ config :notepad, NotepadWeb.Endpoint,
   check_origin: false,
   code_reloader: true,
   debug_errors: true,
-  secret_key_base: "nuY4Y42UTv8C4/I4CNF7aBeEGGof6hT+0gXPS+n5iIVJTOIDbNyFAYlJJEP3S7EL",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:notepad, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:notepad, ~w(--watch)]}
