@@ -7,6 +7,41 @@
 # General application configuration
 import Config
 
+# Secrets and addresses are never written in these files: they come from the
+# environment. For development and for building, keep them in the file .env
+# next to mix.exs (copy .env.example; git ignores .env). A variable already set
+# in the environment wins over .env, and an empty value counts as not set.
+env_file = Path.expand("../.env", __DIR__)
+
+if File.regular?(env_file) do
+  env_file
+  |> File.read!()
+  |> String.split(["\r\n", "\n"])
+  |> Enum.with_index(1)
+  |> Enum.each(fn {line, number} ->
+    line = line |> String.trim() |> String.replace_prefix("export ", "")
+
+    unless line == "" or String.starts_with?(line, "#") do
+      case String.split(line, "=", parts: 2) do
+        [name, value] ->
+          name = String.trim(name)
+          value = String.trim(value)
+
+          value =
+            if String.length(value) >= 2 and String.first(value) in ["\"", "'"] and
+                 String.last(value) == String.first(value),
+               do: String.slice(value, 1..-2//1),
+               else: value
+
+          if value != "" and System.get_env(name) in [nil, ""], do: System.put_env(name, value)
+
+        _ ->
+          raise "#{env_file}, line #{number}: expected NAME=value"
+      end
+    end
+  end)
+end
+
 config :notepad,
   ecto_repos: [Notepad.Repo],
   generators: [timestamp_type: :utc_datetime_usec]
@@ -32,10 +67,11 @@ config :notepad,
   auto_backup_enabled: true
 
 # Registration and recovery keys (change request B and C). The OSWORKS
-# registration service is the app's only network use; a wrong recovery key
-# locks the key for 15 minutes after 5 tries (CR-C5).
+# registration service is the app's only network use; its address comes from
+# NOTEPAD_REGISTRATION_URL (.env) and is built into the installed app. A wrong
+# recovery key locks the key for 15 minutes after 5 tries (CR-C5).
 config :notepad,
-  registration_url: "https://test.osworks.in",
+  registration_url: System.get_env("NOTEPAD_REGISTRATION_URL"),
   registration_req_options: [],
   recovery_lockout_seconds: 900
 

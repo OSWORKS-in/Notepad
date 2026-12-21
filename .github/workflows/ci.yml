@@ -24,7 +24,7 @@ jobs:
     env:
       MIX_ENV: test
       NOTEPAD_DB: ${{ matrix.db }}
-      DATABASE_URL: ecto://postgres:postgres@localhost:5432/notepad_test
+      TEST_DATABASE_URL: ecto://postgres:postgres@localhost:5432/notepad_test
     services:
       postgres:
         image: postgres:17

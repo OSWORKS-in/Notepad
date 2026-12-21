@@ -20,7 +20,8 @@ case System.get_env("NOTEPAD_DB", "sqlite") do
   "postgres" ->
     config :notepad, Notepad.Repo,
       url:
-        System.get_env("DATABASE_URL", "ecto://postgres:postgres@localhost:55432/notepad_test") <>
+        (System.get_env("TEST_DATABASE_URL") ||
+           raise("TEST_DATABASE_URL is missing: set it in .env (see .env.example)")) <>
           (System.get_env("MIX_TEST_PARTITION") || ""),
       pool_size: System.schedulers_online() * 2,
       pool: Ecto.Adapters.SQL.Sandbox
@@ -46,7 +47,8 @@ config :bcrypt_elixir, :log_rounds, 4
 # you can enable the server option below.
 config :notepad, NotepadWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
-  secret_key_base: "t4Lh/zvZsD6oTJ8sNyH5NY+hG4L5lYAob+3pCx93zETDkwjwJqEb/BmngMol13Jh",
+  # A new random secret for each test run: nothing to keep.
+  secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48)),
   server: false
 
 # Print only warnings and errors during test

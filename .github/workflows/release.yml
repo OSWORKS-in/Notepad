@@ -34,6 +34,9 @@ env:
   ELIXIR_VERSION: "1.19.5"
   OTP_VERSION: "27.3"
   TAG: ${{ inputs.tag || github.ref_name }}
+  # The registration service's address, built into the app: the repository
+  # variable NOTEPAD_REGISTRATION_URL (Settings → Secrets and variables → Actions).
+  NOTEPAD_REGISTRATION_URL: ${{ vars.NOTEPAD_REGISTRATION_URL }}
 
 jobs:
   check:

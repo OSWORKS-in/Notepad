@@ -7,7 +7,17 @@ if System.get_env("PHX_SERVER") do
 end
 
 if config_env() == :dev do
+  need = fn name ->
+    System.get_env(name) ||
+      raise "#{name} is missing: copy .env.example to .env and fill it in"
+  end
+
+  # Checked here, when the server starts, so mix tasks that don't start it
+  # (deps.get, compile) work without them.
+  need.("NOTEPAD_REGISTRATION_URL")
+
   config :notepad, NotepadWeb.Endpoint,
+    secret_key_base: need.("SECRET_KEY_BASE"),
     http: [ip: {127, 0, 0, 1}, port: String.to_integer(System.get_env("PORT", "4000"))],
     live_reload: [
       web_console_logger: true,
@@ -29,13 +39,13 @@ if token = System.get_env("NOTEPAD_LAUNCH_TOKEN") do
     check_origin: {NotepadWeb.DesktopGuard, :valid_origin?, []}
 end
 
-# Points the app at another registration service, e.g. one running on this
-# computer while testing.
-if url = System.get_env("NOTEPAD_REGISTRATION_URL") do
-  config :notepad, :registration_url, url
-end
-
 if config_env() == :prod do
+  # The address built in from .env can be replaced when the app starts, e.g. to
+  # try it against a service running on this computer.
+  if url = System.get_env("NOTEPAD_REGISTRATION_URL") do
+    config :notepad, :registration_url, url
+  end
+
   # The installed app only serves the desktop window. Without a launch token no
   # request is let in at all.
   config :notepad, :desktop_guard, true
