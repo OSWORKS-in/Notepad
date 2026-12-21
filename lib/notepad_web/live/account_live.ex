@@ -4,29 +4,37 @@ defmodule NotepadWeb.AccountLive do
   time. Profile comes first: their photo, their names and how the name is
   shown, contact details and a short bio, with the password change (FR-05)
   under the photo. Then their recent sign-ins, the colour theme, and the
-  app's version with the Terms and Privacy Policy. The tab is in the URL
-  (`?tab=sign-ins`); the old `?tab=password` opens Profile.
+  app's version with the Terms and Privacy Policy. Admins also have
+  Registration (`NotepadWeb.AccountLive.RegistrationPanel`). The tab is in
+  the URL (`?tab=sign-ins`); the old `?tab=password` opens Profile.
   """
   use NotepadWeb, :live_view
 
-  alias Notepad.{Accounts, Audit, Authz, LocalTime, Notes}
+  alias Notepad.{Accounts, Audit, Authz, LocalTime, Notes, Registration}
+  alias NotepadWeb.AccountLive.RegistrationPanel
 
   @tabs [
     {"profile", "Profile", "hero-user-circle"},
     {"sign-ins", "Sign-ins", "hero-finger-print"},
     {"appearance", "Appearance", "hero-swatch"},
+    {"registration", "Registration", "hero-key"},
     {"about", "About", "hero-information-circle"}
   ]
-  @tab_ids Enum.map(@tabs, &elem(&1, 0))
+
+  # Registration is for Admins only (CR-B4).
+  defp tabs(user) do
+    if Authz.admin?(user), do: @tabs, else: Enum.reject(@tabs, &(elem(&1, 0) == "registration"))
+  end
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :tabs, @tabs)
+    assigns = assign(assigns, :tabs, tabs(assigns.current_user))
 
     ~H"""
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
+      reminder={@registration_reminder}
       active={:account}
       title="Your account"
       wide
@@ -306,10 +314,14 @@ defmodule NotepadWeb.AccountLive do
                       </.button>
                     </div>
                     <p id="password-forgot-help" class="mt-2 text-[12px] text-ink-3">
-                      <%= if @current_user.role == :admin do %>
-                        Forgotten it? Ask another Admin, or contact OSWORKS support.
-                      <% else %>
-                        Forgotten it? Your Admin can set a new one.
+                      <%= cond do %>
+                        <% @key_holder? -> %>
+                          Forgotten it? Use the recovery key emailed to you: sign out, then
+                          Forgot password? → Use recovery key.
+                        <% @current_user.role == :admin -> %>
+                          Forgotten it? Ask another Admin, or contact OSWORKS support.
+                        <% true -> %>
+                          Forgotten it? Your Admin can set a new one.
                       <% end %>
                     </p>
                   </.form>
@@ -392,6 +404,17 @@ defmodule NotepadWeb.AccountLive do
                   </button>
                 </div>
               </section>
+            <% "registration" -> %>
+              <RegistrationPanel.panel
+                registration={@registration}
+                reg_form={@reg_form}
+                reg_email_form={@reg_email_form}
+                reg_code_form={@reg_code_form}
+                reg_error={@reg_error}
+                reg_confirm_unregister={@reg_confirm_unregister}
+                reg_welcome={@reg_welcome}
+                reg_held_key={@reg_held_key}
+              />
             <% "about" -> %>
               <section id="about" class="acct-section">
                 <header class="acct-section-head">
@@ -461,7 +484,8 @@ defmodule NotepadWeb.AccountLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    tab = if params["tab"] in @tab_ids, do: params["tab"], else: "profile"
+    tab_ids = Enum.map(tabs(socket.assigns.current_user), &elem(&1, 0))
+    tab = if params["tab"] in tab_ids, do: params["tab"], else: "profile"
 
     # The forms start over each time the tab is shown: the password boxes
     # empty, so the strength meter and checks start over with them, and the
@@ -475,10 +499,24 @@ defmodule NotepadWeb.AccountLive do
           |> assign(:photo_error, nil),
         else: socket
 
-    {:noreply, assign(socket, :tab, tab)}
+    socket =
+      if tab == "registration",
+        do: RegistrationPanel.assign_panel(socket, params["welcome"] == "1"),
+        else: socket
+
+    {:noreply,
+     socket
+     |> assign(:tab, tab)
+     |> assign(:key_holder?, Registration.key_holder?(socket.assigns.current_user))}
   end
 
   @impl true
+  def handle_event("reg_" <> _ = event, params, socket) do
+    if Authz.admin?(socket.assigns.current_user),
+      do: RegistrationPanel.handle_event(event, params, socket),
+      else: {:noreply, put_flash(socket, :error, "You are not allowed to do that.")}
+  end
+
   def handle_event("validate", %{"user" => params}, socket) do
     changeset = Accounts.change_password(params)
 

@@ -21,6 +21,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
+      reminder={@registration_reminder}
       active={:activity}
       title="Activity log"
       count={"#{group(@page.total_count)} #{if @page.total_count == 1, do: "entry", else: "entries"}"}
@@ -325,11 +326,20 @@ defmodule NotepadWeb.Admin.ActivityLive do
 
   defp action_color(action) do
     cond do
-      action in ~w(access_denied sign_in_failed note_delete user_deactivate) -> "red"
-      action in ~w(restore password_reset admin_recovery) -> "yellow"
-      action in ~w(note_create user_create user_activate setup) -> "green"
-      action in ~w(backup export note_update) -> "blue"
-      true -> "gray"
+      action in ~w(access_denied sign_in_failed note_delete user_deactivate recovery_key_failed) ->
+        "red"
+
+      action in ~w(restore password_reset admin_recovery recovery_key_used) ->
+        "yellow"
+
+      action in ~w(note_create user_create user_activate setup registration_completed) ->
+        "green"
+
+      action in ~w(backup export note_update) ->
+        "blue"
+
+      true ->
+        "gray"
     end
   end
 

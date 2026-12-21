@@ -4,7 +4,7 @@ defmodule Notepad.MixProject do
   def project do
     [
       app: :notepad,
-      version: "0.3.0",
+      version: "0.4.0",
       # ElixirKit needs Elixir 1.19 (the SRS minimum is 1.16).
       elixir: "~> 1.19",
       # The Repo adapter is chosen at compile time (NOTEPAD_DB), so each database
@@ -76,6 +76,7 @@ defmodule Notepad.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:bcrypt_elixir, "~> 3.2"},
       {:nimble_csv, "~> 1.2"},
+      {:req, "~> 0.5"},
       {:elixirkit, github: "livebook-dev/elixirkit"}
     ]
   end

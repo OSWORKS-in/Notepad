@@ -19,6 +19,7 @@ defmodule NotepadWeb.Admin.BackupLive do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
+      reminder={@registration_reminder}
       active={:backup}
       title="Backup and restore"
       wide

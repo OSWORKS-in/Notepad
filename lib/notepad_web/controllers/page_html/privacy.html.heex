@@ -5,17 +5,21 @@
   updated={@updated}
   back={@back}
 >
+  <%!-- DRAFT (change request, phase 2): the registration parts of this policy wait on
+       OSWORKS's legal review, and the hosting country and email provider on the client. --%>
   <p>
     This policy explains what Notepad stores about you, why, who can see it, and how long it is
-    kept. Notepad is made by OSWORKS and runs only on this computer.
+    kept. Notepad is made by OSWORKS and runs on this computer.
   </p>
 
   <:section id="privacy-overview" title="Overview">
     <p>
-      <strong>Nothing leaves this computer.</strong>
-      Notepad does not use the internet. It does not send your notes, your profile or anything
-      else to OSWORKS or to anyone, and it has no tracking, advertising or analytics. Your
-      organisation, through its Admin, is responsible for the data kept in Notepad.
+      <strong>Your notes never leave this computer.</strong>
+      Notepad does not send your notes, your profile or anything you write to OSWORKS or to
+      anyone, and it has no tracking, advertising or analytics. It uses the internet only if an
+      Admin chooses to register Notepad with OSWORKS, and then only for that (see "Registration
+      with OSWORKS"). Your organisation, through its Admin, is responsible for the data kept in
+      Notepad.
     </p>
   </:section>
 
@@ -58,6 +62,44 @@
     </ul>
   </:section>
 
+  <:section id="privacy-registration" title="Registration with OSWORKS (optional)">
+    <p>
+      An Admin can register Notepad so that they can get back in on their own if they forget
+      their password. Registering is optional, and Notepad works the same without it.
+    </p>
+    <p>
+      When an Admin registers, Notepad sends these details to the OSWORKS registration service:
+    </p>
+    <ul>
+      <li>the Admin's email address, and the business name if they give one;</li>
+      <li>
+        a random number that stands for this copy of Notepad. It says nothing about the computer
+        or the people who use it;
+      </li>
+      <li>the app's name and version;</li>
+      <li>the time the Admin agreed to this policy.</li>
+    </ul>
+    <p>
+      The service also records when Notepad was registered and when it last contacted the
+      service. It never receives notes, usernames, passwords, profiles or the activity log.
+    </p>
+    <p>OSWORKS uses these details only to:</p>
+    <ul>
+      <li>email a 6-digit code that confirms the address belongs to the Admin;</li>
+      <li>
+        email the Admin a <strong>recovery key</strong>, and a new one after the key is used or
+        the email address changes;
+      </li>
+      <li>answer the Admin when they ask OSWORKS support about the registration.</li>
+    </ul>
+    <p>
+      The service sends the recovery key by email and does not keep it. Notepad keeps only a
+      one-way hash of it. If the email cannot be sent at that moment, for example because there
+      is no internet, Notepad shows the key once and keeps it on this computer until it has been
+      sent, then deletes it.
+    </p>
+  </:section>
+
   <:section id="privacy-use" title="How it is used">
     <p>Notepad uses this information only to:</p>
     <ul>
@@ -90,11 +132,11 @@
       Notes, accounts, profiles, photos, pictures and the activity log are kept in Notepad's
       database on this computer, which only the Notepad program and the computer's administrator
       can open directly. The error log is a file in your user folder
-      (<code>~/.local/state/notepad-poc</code>).
+      (<code>~/.local/state/osworks-notepad</code>).
     </p>
     <p>
       Passwords are stored as bcrypt hashes, accounts are locked for 5 minutes after 5 failed
-      sign-ins, you are signed out after 15 minutes without activity, and every action is checked
+      sign-ins, recovery is locked for 15 minutes after 5 wrong recovery keys, you are signed out after 15 minutes without activity, and every action is checked
       against your role, not only hidden on screen. Keeping the computer itself safe is up to your
       organisation.
     </p>
@@ -113,13 +155,25 @@
         The error log keeps about 3 MB at most; the oldest lines are removed as new ones are added.
       </li>
       <li>The remembered username is removed when you sign in without "Remember me".</li>
+      <li>
+        Registration details are kept by OSWORKS for as long as Notepad stays registered.
+        Unregistering (Account → Registration) deletes them from the service at once. Codes stop
+        working after 10 minutes and are deleted soon after. A registration whose code is never
+        typed in is deleted after a day.
+      </li>
     </ul>
   </:section>
 
   <:section id="privacy-sharing" title="Sharing">
     <p>
-      Notepad does not share your information with OSWORKS or with anyone outside your
-      organisation. Inside it, information is shown only as described under "Who can see what".
+      Notepad does not share your notes or anything you write with OSWORKS or with anyone outside
+      your organisation. Inside it, information is shown only as described under "Who can see
+      what".
+    </p>
+    <p>
+      If an Admin registers, only the details listed under "Registration with OSWORKS" go to
+      OSWORKS. Codes and recovery keys are emailed through an email delivery service that works
+      for OSWORKS. OSWORKS does not sell these details.
     </p>
     <p>
       Backups and CSV exports contain the data they were made from. A copy saved on a USB drive
@@ -137,6 +191,10 @@
       <li>
         Entries in the activity log cannot be changed or removed from inside Notepad, so that the
         record stays complete.
+      </li>
+      <li>
+        An Admin can change the registered email address, or unregister, at any time under
+        Account → Registration. You can also ask OSWORKS to delete a registration.
       </li>
       <li>
         You can also write to OSWORKS at <a href="mailto:office@osworks.in">office@osworks.in</a>. We reply within 30 days.
@@ -163,8 +221,9 @@
 
   <:section id="privacy-transfers" title="Transfers to other countries">
     <p>
-      None. Your information stays on this computer and is not sent to any other country or
-      service.
+      Your notes and everything else in Notepad stay on this computer. Only if an Admin registers
+      are the registration details sent to the OSWORKS registration service, which may be hosted
+      outside India. They are sent over an encrypted connection.
     </p>
   </:section>
 

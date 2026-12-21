@@ -21,6 +21,8 @@ defmodule Notepad.Application do
       {Task.Supervisor, name: Notepad.TaskSupervisor},
       Notepad.Backup.Daily,
       Notepad.Notes.EditSweeper,
+      # Sends a recovery key still owed by email, once, then exits (CR-C4).
+      {Task, &flush_registration_outbox/0},
       # Talks to the Tauri shell when started from it; does nothing otherwise.
       {ElixirKit.PubSub,
        connect: System.get_env("ELIXIRKIT_PUBSUB") || :ignore, on_exit: fn -> System.stop() end},
@@ -31,6 +33,13 @@ defmodule Notepad.Application do
 
     opts = [strategy: :one_for_one, name: Notepad.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp flush_registration_outbox do
+    if Application.get_env(:notepad, :registration_flush_on_start, true) and
+         Notepad.Registration.outbox?() do
+      Notepad.Registration.flush_outbox()
+    end
   end
 
   @impl true

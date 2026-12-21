@@ -29,7 +29,7 @@ if [ ! -s "$SECRET" ]; then
 fi
 
 # The terminal command, for the support recovery tool:
-# sudo osworks-notepad recover-admin (docs/support-recovery.md).
+# sudo osworks-notepad recover-admin (OSWORKS support only).
 APP="/Applications/OSWORKS Notepad.app"
 if [ -f "$APP/Contents/Resources/osworks-notepad" ]; then
   mkdir -p /usr/local/bin

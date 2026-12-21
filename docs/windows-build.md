@@ -62,10 +62,6 @@ code-signed. Choose **More info → Run anyway**.
 
 To remove it: **Settings → Apps → OSWORKS Notepad → Uninstall**. The notes, users and backups are kept.
 
-The installer also adds **Start → OSWORKS Notepad Recovery**, the support recovery tool for when no Admin can sign in.
-It asks for administrator approval, gives an Admin a temporary password and signs everyone out. See
-[support-recovery.md](support-recovery.md). Uninstalling removes the shortcut too.
-
 ## 3. Where the data is
 
 | What | Where |
@@ -89,7 +85,7 @@ To start again from nothing (for a test), uninstall, delete `C:\ProgramData\OSWO
 
 | | Linux (`.deb`) | Windows (`.exe`) |
 |---|---|---|
-| Who can open the database file | Only the backend, through the `notepad` group (setgid helper `notepad-poc-backend`) | Every Windows user of the PC |
+| Who can open the database file | Only the backend, through the `osworks-notepad` group (setgid helper `osworks-notepad-backend`) | Every Windows user of the PC |
 | Starting the backend | Through the setgid helper | The window starts the bundled release (`rel\bin\notepad.bat`) directly, with no console window |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 

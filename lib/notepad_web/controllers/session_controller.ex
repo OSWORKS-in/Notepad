@@ -54,7 +54,8 @@ defmodule NotepadWeb.SessionController do
   def delete(conn, _params), do: UserAuth.sign_out(conn)
 
   @doc "Forgot password? help: users ask their Admin; an Admin contacts support (CR-E1)."
-  def forgot(conn, _params), do: render(conn, :forgot)
+  def forgot(conn, _params),
+    do: render(conn, :forgot, masked_email: Notepad.Registration.masked_email())
 
   defp remembered_username(conn) do
     conn = fetch_cookies(conn, signed: [@remember_cookie])

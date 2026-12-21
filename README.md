@@ -8,7 +8,7 @@
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.3.0-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.4.0-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -45,7 +45,8 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Passwords hashed with `bcrypt`; sign-in locks for 5 minutes after 5 failed attempts
 - Automatic sign-out after 15 idle minutes; two roles, **Admin** and **User**, enforced in the backend
 - Password resets use a **temporary password** (`WORD-1234-WORD`): shown once, good for one sign-in within 7 days, then the user chooses their own. An Admin never types or knows anyone's password
-- A support **recovery tool** restores Admin access when no Admin can sign in, and a warning shows while only one Admin can
+- If no Admin can sign in and Notepad is not registered, OSWORKS support restores Admin access on the computer itself; a warning shows while only one Admin can sign in
+- Optional **registration** with OSWORKS (**Account → Registration**): the registering Admin gets a **recovery key** by email and can reset their own password with it. Only the email, business name, app version and a random install number are sent; never notes, users or passwords
 - **Account** page: photo, name, how your name is shown, a short bio and a password change with a strength meter. No email or phone number is stored
 - Recent sign-ins and a theme switcher (Light, Dark, System)
 
@@ -79,7 +80,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 - Opens maximized above the panel or taskbar, and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
 - No animations: screens, menus and dialogs appear at once; only the loading spinners turn
-- Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only by its own service account (`notepad-poc-backend`)
+- Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osworks-notepad`)
 - **Terms of Service** and **Privacy Policy** (`/terms`, `/privacy`) explain what is stored, who can see it, how long it is kept and how to reach the Grievance Officer
 
 ---
@@ -95,7 +96,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 | Mac with Apple Silicon (M1 or later) | `OSWORKS-Notepad_<version>_aarch64.pkg` |
 | Mac with an Intel chip | `OSWORKS-Notepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.3.0_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.4.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -104,52 +105,64 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.3.0_amd64.deb
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.4.0_amd64.deb
 ```
 
-**Open.** Use **Notepad** in the applications menu (Office), or a terminal:
+**Open.** Use **OSWORKS Notepad** in the applications menu (Office), or a terminal:
 
 ```sh
-osworks-notepad                 # notepad-poc works too
+osworks-notepad
 ```
 
 **Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.3.1 over 0.3.0)
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.3.1_amd64.deb
+# A newer version (for example 0.4.1 over 0.4.0)
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.4.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.3.0_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.4.0_amd64.deb
 
 # Check the installed version
-dpkg -s notepad-poc | grep '^Version'
+dpkg -s osworks-notepad | grep '^Version'
 ```
+
+**From 0.3.0 or earlier.** Earlier versions were installed as the package `notepad-poc`. Close Notepad on every
+account of the computer, then install the new `.deb` as above: it replaces `notepad-poc` and moves its notes, users, history,
+backups and secret to `/var/lib/osworks-notepad` and `/etc/osworks-notepad`. If Notepad is still open, the install
+stops with "Notepad is open" before touching any notes; close it and run the same command again. Afterwards, clear what the old package left behind (its empty settings and
+the old `notepad` group); your notes are not touched:
+
+```sh
+sudo apt purge notepad-poc
+```
+
+The first start after the change asks for the username again (the window's remembered sign-in is new).
 
 **Remove:**
 
 ```sh
-sudo apt remove notepad-poc     # keeps notes, users and backups
-sudo apt purge notepad-poc      # also deletes all app data and secrets
+sudo apt remove osworks-notepad   # keeps notes, users and backups
+sudo apt purge osworks-notepad    # also deletes all app data and secrets
 ```
 
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.3.0_amd64.deb
+scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.4.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSWORKS-Notepad_0.3.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSWORKS-Notepad_0.4.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.3.0_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.4.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.3.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.4.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. See [docs/windows-build.md](docs/windows-build.md).
@@ -158,31 +171,28 @@ Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.3.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.4.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.3.0_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.4.0_aarch64.pkg
   ```
 
 The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSWORKS Notepad`, shared by every user of the Mac. See [docs/macos-build.md](docs/macos-build.md).
 
 ## Forgot your password?
 
-Notepad works offline, so there is no reset by email. Click **Forgot password?** on the sign-in page for these steps:
+Click **Forgot password?** on the sign-in page for these steps:
 
 - **A User:** ask your Admin. They click **Password** next to your name under **Users** and give you a temporary password. Sign in with it once, then choose your own.
-- **An Admin:** ask another Admin to do the same for you. If no Admin can sign in, contact OSWORKS support at office@osworks.in. A technician restores access on the computer itself:
+- **The Admin who registered Notepad:** click **Use recovery key**, type the key from the email OSWORKS sent when you registered, and choose a new password. A new key is emailed at once and the old one stops working. After 5 wrong keys, recovery waits 15 minutes.
+- **Another Admin:** ask another Admin to reset your password. If no Admin can sign in and there is no key, contact OSWORKS support at office@osworks.in. An OSWORKS technician restores access on the computer itself, and the step is written to the Activity log.
 
-  ```sh
-  sudo osworks-notepad recover-admin     # Linux and macOS
-  ```
+Keep a second Admin, or register, so you never need OSWORKS support for this. The Users page warns while only one Admin can sign in, and a banner invites Admins to register (it can be hidden for 30 days).
 
-  On Windows: **Start → OSWORKS Notepad Recovery**. It gives an Admin a temporary password, signs everyone out and writes the step to the Activity log. See [docs/support-recovery.md](docs/support-recovery.md).
-
-Keep a second Admin so you never need the tool. The Users page warns while only one Admin can sign in.
+Registration needs the internet; nothing else in Notepad does. If the key email cannot be sent, for example offline, Notepad shows the key once and emails it as soon as it can. See [docs/registration-api.md](docs/registration-api.md).
 
 ---
 
@@ -212,7 +222,7 @@ mix precommit
 
 - [Proposal](docs/proposal.md) · [Findings report](docs/findings-report.md) · [Acceptance tests](docs/acceptance-tests.md)
 - [Windows build](docs/windows-build.md) · [macOS build](docs/macos-build.md) · [Making a release](docs/releasing.md)
-- [Restoring Admin access (support)](docs/support-recovery.md)
+- [Registration service API](docs/registration-api.md)
 - [Third-party licences](docs/third-party-licenses.md)
 
 ## License

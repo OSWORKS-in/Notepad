@@ -87,8 +87,8 @@ user's password. 0.3.0 delivers the parts that work **offline**:
 
 - **A. Temporary passwords.** An Admin's reset, and every new user, gets a temporary password (`WORD-1234-WORD`),
   shown once. It works for one sign-in within 7 days, and then the user must choose their own.
-- **D. Support recovery tool.** `sudo osworks-notepad recover-admin` on Linux and macOS, or **Start → OSWORKS Notepad
-  Recovery** on Windows (see `docs/support-recovery.md`).
+- **D. Support recovery tool.** Run by OSWORKS technical support on the computer itself, with administrator rights
+  (OSWORKS's internal support guide).
 - **E. Help.** A **Forgot password?** page, a second-Admin warning on Users, and a tip on the setup page.
 
 This brings back a *Forgot password?* link on sign-in (review 2 of 18 Dec removed it). The link opens a help page;
@@ -106,10 +106,52 @@ use.
 | RT-04 | Priya sets a new password | Works; temporary password no longer works; `password_set` logged; no password in the log | `accounts_temporary_test.exs`, `password_controller_test.exs`; then Activity in the window | **Pass.** Automated tests pass. In the browser the notes opened, the temporary password was then refused, and Activity shows `password_set` with no details. No password appears anywhere in the log. |
 | RT-05 | Temporary password not used for 7 days | Refused; Admin can reset again | `accounts_temporary_test.exs` sets the expiry in the past; sign-in says "This temporary password has been used or has expired" (`session_controller_test.exs`) | Automated: pass |
 | RT-06 | New user's first sign-in | Must choose their own password | `admin_live_test.exs` (CR-A5): Add user asks only for a username and role; then sign in as the new user in the window | **Pass.** Automated tests pass. In the browser, a new user shows a *Temporary password* tag until they choose their own, and a new Admin added from the warning got a temporary password too. |
-| RT-14 | Run the recovery tool without, then with, administrator rights | Refused without; with rights, temporary password set; `admin_recovery` logged with the OS user | `release_test.exs` (CR-D1: the script refuses a non-root user); the installed `.deb` in a Debian 13 container | **Pass.** Automated tests pass. Package `OSWORKS-Notepad_0.3.0_amd64.deb` in a throwaway Debian 13 container: as user `tester`, "Run it with administrator rights" and exit 1. As root, via `sudo` as `tester`: `--user meera` and the menu (answer `y`) each printed a temporary password; answering `n`, a non-Admin, and `--new` while an Admin is active changed nothing. The password signed in once, then gave `temporary_expired`. Each run logged `admin_recovery` with `os_user` `tester`. No password text in the data folder, and the database stayed `tester:notepad` 0660 with no root-owned files. |
+| RT-14 | Run the recovery tool without, then with, administrator rights | Refused without; with rights, temporary password set; `admin_recovery` logged with the OS user | `release_test.exs` (CR-D1: the script refuses a non-root user); the installed `.deb` in a Debian 13 container | **Pass.** Automated tests pass. Package `OSWORKS-Notepad_0.3.0_amd64.deb` in a throwaway Debian 13 container: as user `tester`, "Run it with administrator rights" and exit 1. As root, via `sudo` as `tester`: naming the Admin `meera` and choosing from the menu (answer `y`) each printed a temporary password; answering `n`, a non-Admin, and asking for a new Admin while an Admin is active changed nothing. The password signed in once, then gave `temporary_expired`. Each run logged `admin_recovery` with `os_user` `tester`. No password text in the data folder, and the database stayed `tester:notepad` 0660 with no root-owned files. |
 | RT-15 | User clicks *Forgot password?* | Told to ask their Admin | `session_controller_test.exs` (CR-E1); then in the window | **Pass.** Automated tests pass. In the browser, *Forgot password?* sits beside Remember me and opens a page with the User and Admin answers and Back to sign in. |
 | RT-16 | Only one active Admin | Users page shows the warning | `admin_live_test.exs` (CR-E2): shown with one Admin, gone with two | **Pass.** Automated tests pass. In the browser, the warning showed with one Admin, its *Add an Admin* button opened Add user with the role Admin, and the warning went away once there were two. |
 
 "In the browser" means the app run from source in headless Chrome on Debian 12, with a scratch database. The same
 steps in the installed app's window are still to be run before sign-off. The Windows and macOS recovery tools are
 checked by installing those builds; the Debian runs above don't cover them.
+
+## Version 0.4.0: Change request, Phase 2 (registration and recovery keys)
+
+0.4.0 adds parts **B** (optional registration with OSWORKS) and **C** (recovery keys). With them, the Admin who
+registered can get back in alone, with a key emailed when they registered. Phase 1's temporary passwords and support
+tool stay as the fallback.
+
+- **B. Registration.** **Account → Registration**, offered after setup (with *Skip for now*) and by a banner that
+  can be hidden for 30 days. The Admin gives an email, an optional business name, and consent. A 6-digit code
+  confirms the email; it lasts 10 minutes and allows 5 tries. The email can be changed, and the install
+  unregistered, at any time. Offline, each step says so and changes nothing.
+- **C. Recovery keys.** 20 characters (100 bits), emailed by the service and never stored by it; Notepad keeps a
+  SHA-256 only. **Forgot password?** shows the masked email and *Use recovery key*. A key sets a new password, signs
+  out that Admin's sessions, switches the Admin back on, and is replaced by a new one. After 5 wrong keys, recovery
+  waits 15 minutes; every wrong key is logged.
+- **Network use (NFR-02, NFR-10 as changed).** Only registration calls, plus one call to send a held key. See
+  `docs/registration-api.md`.
+
+- **New package name.** On Linux the package is now `osworks-notepad` (it was `notepad-poc`): menu entry
+  *OSWORKS Notepad*, folders `/usr/lib/osworks-notepad`, `/var/lib/osworks-notepad`, `/etc/osworks-notepad`, and the
+  group `osworks-notepad`. It replaces `notepad-poc` and moves its notes and secret across. Windows and macOS already
+  used *OSWORKS Notepad*. Backups keep their file header, so backups made by earlier versions still restore.
+
+The key email can fail, for example offline. The new key is then shown once and held in Notepad's database until
+the service accepts it, and then deleted. That short window is the one exception to RT-08, and is raised with the
+client for confirmation.
+
+"In the browser" means, as above, headless Chrome on Debian 12: Notepad from source with a scratch database, and the
+registration service on this PC with its development mailbox and a throwaway PostgreSQL. RT-17 ran the production
+build instead, with the real service address (`https://register.osworks.in`), which is not live yet.
+
+| # | Test | Pass when | How we run it | Result |
+| --- | --- | --- | --- | --- |
+| RT-07 | Admin registers | Code emailed; 5 wrong codes cancel it; right code registers; key emailed | `registration_test.exs`, `registration_live_test.exs`; then against the local service | **Pass.** Automated tests pass. In the browser the code reached the service's mailbox; wrong codes counted down from 4 tries left, and the 5th said the code had expired; *Send a new code* sent a different code, which registered the install; the key email arrived (in groups of 4) and the key was not shown on screen. |
+| RT-08 | Look for the key | Notepad's DB holds only `key_hash`; the service's DB and logs hold no key | `registration_test.exs`, `registration/log_test.exs`; the service's own tests; then both databases and logs after RT-07 | **Pass.** Notepad's row held a 64-character `key_hash` and an empty outbox; no table held the key, with or without dashes. The service's tables and log held no key. Notepad's *debug* log (development only; the installed app logs warnings) did show the key, in Ecto's query parameters and Phoenix's request parameters. Found here and fixed: those writes are kept out of the query log, and `key` and `code` are now filtered parameters. `log_test.exs` checks both. |
+| RT-09 | Admin forgets the password and uses the key | Masked email on *Forgot password?*; new password works; old key refused; new key emailed; `recovery_key_used` logged | `recovery_controller_test.exs`; then in the browser | **Pass.** Automated tests pass. In the browser *Forgot password?* showed `me•••@example.com` and *Use recovery key*; the key, typed in lower case with spaces, was accepted; the new password signed the Admin in; a new key was emailed; the old key was refused ("That key is not right"); `recovery_key_used` was logged. |
+| RT-10 | 5 wrong keys | Recovery waits 15 minutes; 5 `recovery_key_failed` entries | `registration_test.exs`, `recovery_controller_test.exs`; then in the browser | **Pass.** Automated tests pass. In the browser the 5th wrong key gave "Too many tries. Try again in 15 minutes.", and the right key had to wait too; 5 `recovery_key_failed` entries were added, shown red in Activity (the refused right key added one more, with the reason `locked`). Password sign-in still worked. |
+| RT-11 | Recover with the service stopped | Key shown once; sent and deleted at the next Admin sign-in with the service back | `registration_test.exs`, `recovery_controller_test.exs`; then with the local service stopped and started | **Pass.** Automated tests pass. With the service stopped, recovery showed the new key once, with the could-not-email note; it was not shown again; the outbox held exactly that key. With the service started again, the Admin's next sign-in sent it and emptied the outbox. |
+| RT-12 | Change the email, then unregister | Code to the new address; new key; old key refused; unregister deletes the service's row and no key works | `registration_test.exs`, `registration_live_test.exs`; then against the local service | **Pass.** Automated tests pass. In the browser a code went to the new address, then a new key; the stored hash changed; the service held the new address; the old key was refused. Unregister (after its confirmation) deleted the service's row and the local row; *Forgot password?* no longer offers a key, and `/recover` sends you back to it. |
+| RT-13 | Set up with no internet | *Skip for now* works; Notepad works; the banner shows | `registration_live_test.exs`; then with the service stopped | **Pass.** Automated tests pass. Setup went on to the registration offer; *Register* said "No internet connection. Try again later." and changed nothing; *Skip for now* opened the notes, with the banner showing. Found here and fixed: *Skip for now* used to hide the banner for 30 days. |
+| RT-17 | Use Notepad for a session without registering | No network connections | A production build of Notepad, its sockets read with `ss` every 50 ms (strace is not installed on this PC) | **Pass.** Through first start, setup with *Skip for now*, notes, Account, Users, Activity, Backup, Privacy, Terms and a minute idle, Notepad opened no connection except its own window port. *Register* opened none either, because that address does not resolve yet (the name lookup runs in a helper process, which was not sampled). A second run, pointed at an unreachable address, saw exactly one connection, at the *Register* click, so the sampling does catch them. |
+| AT-15 | Upgrade from `notepad-poc`, remove and purge | Notes and secret move across; old package left as config only; purging it leaves the new data and group; Notepad open stops the install | Debian 13 container (`debian:trixie-slim`), with and without ptrace rights: the 0.4.0 `notepad-poc` package with a real database, then the new package | **Pass.** With the old backend running, the install stopped with "Notepad is open" and no note moved (apt had already removed the old program files; the next install finished the job). With it closed: the database and secret moved to the new folders unchanged and given the group `osworks-notepad`, the helper was registered setgid with the new group, and the new release read the old row and wrote a new one. `apt purge notepad-poc` deleted only the old `notepad` group. Remove kept the data; purge deleted data, secret, group and statoverride. A fresh install on a clean system set everything up again. |

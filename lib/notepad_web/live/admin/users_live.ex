@@ -15,6 +15,7 @@ defmodule NotepadWeb.Admin.UsersLive do
     <Layouts.app
       flash={@flash}
       current_user={@current_user}
+      reminder={@registration_reminder}
       active={:users}
       title="Users"
       count={"#{@user_count} active"}

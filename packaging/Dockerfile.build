@@ -1,4 +1,4 @@
-# Build image for notepad-poc .deb packages.
+# Build image for the osworks-notepad .deb package.
 #
 # Debian 12 (bookworm, glibc 2.36). A binary only runs on a glibc at least as new
 # as the one it was linked against, so building on the oldest supported release

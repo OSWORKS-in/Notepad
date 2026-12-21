@@ -14,6 +14,7 @@ defmodule Notepad.Authz do
   | `:manage_users`                | yes   | no                   |
   | `:view_activity`               | yes   | no                   |
   | `:backup`, `:restore`          | yes   | no                   |
+  | `:manage_registration`         | yes   | no                   |
   | `:export_notes`                | all   | own notes            |
   | `:change_own_password`         | yes   | yes                  |
   | `:change_own_profile`          | yes   | yes                  |
@@ -24,7 +25,14 @@ defmodule Notepad.Authz do
   alias Notepad.Accounts.User
   alias Notepad.Notes.Note
 
-  @admin_only [:list_all_notes, :manage_users, :view_activity, :backup, :restore]
+  @admin_only [
+    :list_all_notes,
+    :manage_users,
+    :view_activity,
+    :backup,
+    :restore,
+    :manage_registration
+  ]
   @own_note [:view_note, :edit_note, :delete_note]
   @everyone [
     :list_notes,

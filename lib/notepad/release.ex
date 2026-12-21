@@ -18,8 +18,8 @@ defmodule Notepad.Release do
 
       bin/notepad eval "Notepad.Release.recover_admin(System.argv())" [--user NAME | --new NAME]
 
-  With no arguments it asks which Admin to recover. See
-  `docs/support-recovery.md`.
+  With no arguments it asks which Admin to recover. For OSWORKS technical
+  support only; how to use it is in the internal support guide, not here.
   """
 
   alias Notepad.{Accounts, LocalTime, Repo}
@@ -58,7 +58,7 @@ defmodule Notepad.Release do
         if database_missing?() do
           not_set_up()
         else
-          # As at app start: keep the database files writable by the notepad group.
+          # As at app start: keep the database files writable by the osworks-notepad group.
           Notepad.DataFiles.prepare_installed()
 
           {:ok, code, _apps} =

@@ -1,0 +1,23 @@
+<Layouts.auth
+  flash={@flash}
+  title="Your new recovery key"
+  subtitle="Your password is set. The key you used no longer works; this one replaces it."
+>
+  <div id="recovery-key-held" class="callout callout-warn mb-4">
+    <.icon name="hero-wifi" class="callout-icon" />
+    <p class="min-w-0 flex-1">
+      <span class="callout-title">It could not be emailed just now.</span>
+      Notepad sends it when the internet is back. Write it down now as well: it won't be shown again.
+    </p>
+  </div>
+
+  <.key_box key={@key} copy={false} />
+
+  <.link
+    href={~p"/"}
+    id="recovery-key-continue"
+    class="btn btn-primary btn-block auth-submit mt-5"
+  >
+    I have saved it, continue <.icon name="hero-arrow-right" />
+  </.link>
+</Layouts.auth>

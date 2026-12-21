@@ -99,11 +99,11 @@ defmodule Notepad.Accounts do
         {:error, :inactive}
 
       user.must_change_password ->
-        Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+        clear_failures(username)
         use_up_temporary(user, username, now)
 
       true ->
-        Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+        clear_failures(username)
         Audit.log(user, "sign_in")
         {:ok, user}
     end
@@ -159,7 +159,11 @@ defmodule Notepad.Accounts do
     )
   end
 
-  defp lock_status(username, now) do
+  @doc false
+  # The lockout counter is shared with recovery keys (`Notepad.Registration`),
+  # which count under a key no username can have.
+  @spec lock_status(String.t(), DateTime.t()) :: :ok | {:locked, DateTime.t()}
+  def lock_status(username, now) do
     case Repo.get_by(LoginAttempt, username: username) do
       %LoginAttempt{locked_until: %DateTime{} = until} = attempt ->
         if DateTime.compare(until, now) == :gt do
@@ -174,9 +178,12 @@ defmodule Notepad.Accounts do
     end
   end
 
-  defp record_failure(username, now) do
+  @doc false
+  @spec record_failure(String.t(), DateTime.t(), keyword()) ::
+          {:error, :invalid | {:locked, DateTime.t()}}
+  def record_failure(username, now, opts \\ []) do
     max = Application.fetch_env!(:notepad, :lockout_max_failures)
-    seconds = Application.fetch_env!(:notepad, :lockout_seconds)
+    seconds = opts[:seconds] || Application.fetch_env!(:notepad, :lockout_seconds)
 
     Repo.insert!(%LoginAttempt{username: username, failed_count: 0, updated_at: now},
       on_conflict: :nothing,
@@ -202,6 +209,13 @@ defmodule Notepad.Accounts do
     else
       {:error, :invalid}
     end
+  end
+
+  @doc false
+  @spec clear_failures(String.t()) :: :ok
+  def clear_failures(username) do
+    Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+    :ok
   end
 
   ## Sessions
@@ -307,7 +321,12 @@ defmodule Notepad.Accounts do
     end
   end
 
-  defp sign_out_user(user_id) do
+  @doc """
+  Ends every session of a user and closes their open screens at once (a reset,
+  a deactivation, a recovery).
+  """
+  @spec sign_out_user(integer()) :: :ok
+  def sign_out_user(user_id) do
     {_, hashes} =
       Repo.delete_all(from(s in Session, where: s.user_id == ^user_id, select: s.token_hash))
 

@@ -44,3 +44,6 @@ npm-debug.log
 /src-tauri/target/
 /src-tauri/helper/target/
 /dist/
+
+# OSWORKS technical support guides: internal, never published
+/osworks-support/
