@@ -734,7 +734,7 @@ defmodule NotepadWeb.CoreComponents do
 
   ## Examples
 
-      <.sheet :if={@export_form} id="export-panel" title="Export to CSV" on_close="toggle_export">
+      <.sheet :if={@export_form} id="export-panel" title="Export notes" on_close="close_export">
         ...
         <:footer>...</:footer>
       </.sheet>

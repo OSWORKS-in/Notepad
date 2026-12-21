@@ -307,4 +307,27 @@ defmodule NotepadWeb.AdminLiveTest do
       refute has_element?(view, "#restore-confirm")
     end
   end
+
+  describe "Admin pages for a User" do
+    # The Admin pages share the signed-in live session with Notes and Account
+    # (so moving between them keeps the sidebar still); each page checks the
+    # role itself.
+    setup do
+      %{conn: sign_in(Phoenix.ConnTest.build_conn(), Notepad.Fixtures.user_fixture())}
+    end
+
+    test "opening one sends the User back to the notes", %{conn: conn} do
+      for path <- [~p"/admin/users", ~p"/admin/activity", ~p"/admin/backup"] do
+        assert {:error, {:redirect, %{to: "/", flash: flash}}} = live(conn, path)
+        assert flash["error"] =~ "Admins only"
+      end
+    end
+
+    test "moving to one from the notes is refused too", %{conn: conn} do
+      for path <- [~p"/admin/users", ~p"/admin/activity", ~p"/admin/backup"] do
+        {:ok, view, _html} = live(conn, ~p"/")
+        assert {:error, {:redirect, %{to: "/"}}} = live_redirect(view, to: path)
+      end
+    end
+  end
 end

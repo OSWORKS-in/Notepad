@@ -86,3 +86,9 @@ config :phoenix_live_view,
   debug_attributes: true,
   # Enable helpful, but potentially expensive runtime checks
   enable_expensive_runtime_checks: true
+
+# The PDF export tool (src-tauri/pdf), where cargo builds it. An installed copy
+# uses the one in the release's bin folder instead.
+config :notepad,
+       :pdf_tool,
+       Path.expand("../src-tauri/target/release/osworks-notepad-pdf", __DIR__)

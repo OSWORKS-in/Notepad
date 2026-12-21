@@ -64,3 +64,9 @@ config :phoenix_live_view,
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# The PDF export tool (src-tauri/pdf), where cargo builds it. An installed copy
+# uses the one in the release's bin folder instead.
+config :notepad,
+       :pdf_tool,
+       Path.expand("../src-tauri/target/release/osworks-notepad-pdf", __DIR__)

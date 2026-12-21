@@ -84,6 +84,17 @@ defmodule NotepadWeb.NotesLive.Editor do
 
       <div class="ml-auto flex items-center gap-1">
         <.button
+          :if={@note.id}
+          id="export-note"
+          variant="ghost"
+          size="sm"
+          square
+          icon="hero-arrow-down-tray"
+          aria-label="Export note"
+          title="Export this note (PDF, Word, Excel, CSV)"
+          phx-click="export_note"
+        />
+        <.button
           :if={@note.id && @can_delete}
           id="delete-note"
           variant="danger-ghost"

@@ -120,7 +120,7 @@ defmodule Notepad.Notes do
   def count_own(%{id: id}), do: Repo.aggregate(from(n in Note, where: n.owner_id == ^id), :count)
 
   @doc false
-  # The notes `actor` may see. Also used by the CSV export.
+  # The notes `actor` may see. Also used by the export.
   def visible_to(actor) do
     if Authz.can?(actor, :list_all_notes, nil) do
       from(n in Note)

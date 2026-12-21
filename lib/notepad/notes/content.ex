@@ -16,7 +16,7 @@ defmodule Notepad.Notes.Content do
   (`NotepadWeb.NotesLive.Doc`), and the editor reads that HTML back into this
   same structure.
 
-  The plain text (`derive_body/1`) is what search, the note list, the CSV export
+  The plain text (`derive_body/1`) is what search, the note list, the CSV and Excel export
   and the activity log use.
   """
 

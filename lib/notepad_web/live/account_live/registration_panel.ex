@@ -21,6 +21,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
   def assign_panel(socket, welcome? \\ false) do
     socket
     |> assign(:registration, Registration.get())
+    |> assign(:recovery_verified, Registration.key_holder?(socket.assigns.current_user))
     |> assign(:reg_form, to_form(Registration.change_form(), as: :registration))
     |> assign(:reg_email_form, nil)
     |> assign(:reg_code_form, code_form())
@@ -387,50 +388,80 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
 
   defp registered(assigns) do
     ~H"""
-    <div id="registration-done" class="reg-done">
-      <div class="reg-done-head">
-        <span class="reg-done-icon" aria-hidden="true"><.icon name="hero-check-badge" /></span>
-        <div class="min-w-0 flex-1">
-          <p class="reg-done-title">This computer is registered.</p>
-          <p class="reg-done-text">
-            If {@registration.user.username} forgets their password, they can use the recovery
-            key sent to this email.
-          </p>
+    <div class="reg-grid">
+      <div id="registration-done" class="reg-card">
+        <div class="reg-card-head">
+          <span class="reg-done-icon" aria-hidden="true"><.icon name="hero-check-badge-solid" /></span>
+          <div class="min-w-0 flex-1">
+            <p class="reg-done-title">Registered with OSWORKS</p>
+            <p class="reg-done-text">
+              Recovery is on for <strong>{@registration.user.username}</strong>.
+            </p>
+          </div>
+          <.tag color="green" dot>Registered</.tag>
         </div>
-        <.tag color="green" dot>Registered</.tag>
+
+        <dl class="reg-facts">
+          <div>
+            <dt><.icon name="hero-envelope" class="size-4" /> Email</dt>
+            <dd id="registration-email">{@registration.email}</dd>
+          </div>
+          <div>
+            <dt><.icon name="hero-user-circle" class="size-4" /> Recovers</dt>
+            <dd id="registration-user">{@registration.user.username}</dd>
+          </div>
+          <div :if={@registration.business_name}>
+            <dt><.icon name="hero-building-storefront" class="size-4" /> Business</dt>
+            <dd id="registration-business">{@registration.business_name}</dd>
+          </div>
+          <div>
+            <dt><.icon name="hero-calendar-days" class="size-4" /> Since</dt>
+            <dd id="registration-since">{LocalTime.format(@registration.registered_at)}</dd>
+          </div>
+        </dl>
+
+        <div :if={!@registration.pending_email} class="reg-card-foot">
+          <.button
+            size="sm"
+            icon="hero-envelope"
+            phx-click="reg_change_email"
+            id="registration-change"
+          >
+            Change email
+          </.button>
+          <.button
+            size="sm"
+            variant="danger-ghost"
+            icon="hero-x-circle"
+            phx-click="reg_ask_unregister"
+            id="registration-remove"
+          >
+            Unregister
+          </.button>
+        </div>
       </div>
-      <dl class="acct-about reg-facts">
-        <div>
-          <dt>Email</dt>
-          <dd id="registration-email">{@registration.email}</dd>
-        </div>
-        <div :if={@registration.business_name}>
-          <dt>Business</dt>
-          <dd id="registration-business">{@registration.business_name}</dd>
-        </div>
-        <div>
-          <dt>Recovers</dt>
-          <dd id="registration-user">{@registration.user.username}</dd>
-        </div>
-        <div>
-          <dt>Since</dt>
-          <dd id="registration-since">{LocalTime.format(@registration.registered_at)}</dd>
-        </div>
-      </dl>
-      <div :if={!@registration.pending_email} class="mt-5 flex flex-wrap gap-2">
-        <.button size="sm" icon="hero-envelope" phx-click="reg_change_email" id="registration-change">
-          Change email
-        </.button>
-        <.button
-          size="sm"
-          variant="danger-ghost"
-          icon="hero-x-circle"
-          phx-click="reg_ask_unregister"
-          id="registration-remove"
-        >
-          Unregister
-        </.button>
-      </div>
+
+      <aside id="registration-how" class="reg-note">
+        <h4><.icon name="hero-lifebuoy" class="size-4" /> How recovery works</h4>
+        <ol class="reg-steps">
+          <li>
+            <span>1</span>
+            <p>On the sign-in screen, choose <strong>Forgot password?</strong></p>
+          </li>
+          <li>
+            <span>2</span>
+            <p>Choose <strong>Use recovery key</strong>.</p>
+          </li>
+          <li>
+            <span>3</span>
+            <p>Type the key from your email, then choose a new password.</p>
+          </li>
+        </ol>
+        <p class="reg-note-foot">
+          <.icon name="hero-arrow-path" class="size-4" />
+          A new key is emailed after every use. Keep that email safe.
+        </p>
+      </aside>
     </div>
     """
   end

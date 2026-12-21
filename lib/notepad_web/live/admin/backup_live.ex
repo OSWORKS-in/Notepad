@@ -8,6 +8,8 @@ defmodule NotepadWeb.Admin.BackupLive do
   """
   use NotepadWeb, :live_view
 
+  on_mount {NotepadWeb.UserAuth, :admin_only}
+
   alias Notepad.{Audit, Backup, Drives, LocalTime}
 
   # The Last backup tile turns amber when the newest backup is older than this.
@@ -20,6 +22,7 @@ defmodule NotepadWeb.Admin.BackupLive do
       flash={@flash}
       current_user={@current_user}
       reminder={@registration_reminder}
+      verified={@recovery_verified}
       active={:backup}
       title="Backup and restore"
       wide

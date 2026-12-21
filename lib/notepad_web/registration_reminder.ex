@@ -5,8 +5,11 @@ defmodule NotepadWeb.RegistrationReminder do
   Hide for 30 days. Shown by `NotepadWeb.Layouts.app/1` when
   `@registration_reminder` is true.
 
-  Runs after `NotepadWeb.UserAuth`'s on_mount, in both signed-in live
-  sessions. Works with no internet: nothing here uses the network (RT-13).
+  Also assigns `@recovery_verified`: true for the Admin whose recovery key
+  works, who gets a tick by their name.
+
+  Runs after `NotepadWeb.UserAuth`'s on_mount, in the signed-in live
+  session. Works with no internet: nothing here uses the network (RT-13).
   """
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [attach_hook: 4]
@@ -20,6 +23,7 @@ defmodule NotepadWeb.RegistrationReminder do
     {:cont,
      socket
      |> assign(:registration_reminder, show?)
+     |> assign(:recovery_verified, Registration.key_holder?(user))
      |> attach_hook(:registration_reminder, :handle_event, &hide/3)}
   end
 

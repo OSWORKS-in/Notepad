@@ -10,6 +10,8 @@ defmodule NotepadWeb.Admin.ActivityLive do
   """
   use NotepadWeb, :live_view
 
+  on_mount {NotepadWeb.UserAuth, :admin_only}
+
   alias Notepad.{Accounts, Audit, LocalTime, Money}
   alias Notepad.Audit.Entry
 
@@ -22,6 +24,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
       flash={@flash}
       current_user={@current_user}
       reminder={@registration_reminder}
+      verified={@recovery_verified}
       active={:activity}
       title="Activity log"
       count={"#{group(@page.total_count)} #{if @page.total_count == 1, do: "entry", else: "entries"}"}

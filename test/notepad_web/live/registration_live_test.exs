@@ -109,6 +109,28 @@ defmodule NotepadWeb.RegistrationLiveTest do
     refute Registration.registered?()
   end
 
+  test "a verified tick beside the registering Admin's name", %{conn: conn, admin: admin} do
+    view = open(conn)
+    refute has_element?(view, "#nav-account-verified")
+    refute has_element?(view, "#account-verified")
+
+    register(view)
+    assert has_element?(view, "#nav-account-verified")
+    assert has_element?(view, "#account-verified")
+
+    {:ok, users, _} = live(conn, ~p"/admin/users")
+    assert has_element?(users, "#user-verified-#{admin.id}")
+    assert has_element?(users, "#nav-account-verified")
+
+    %{conn: other_conn} = signed_in_admin(%{conn: build_conn()})
+    {:ok, other, _} = live(other_conn, ~p"/")
+    refute has_element?(other, "#nav-account-verified"), "only the Admin who registered"
+
+    view |> element("#registration-remove") |> render_click()
+    view |> element("#unregister-confirm") |> render_click()
+    refute has_element?(view, "#nav-account-verified")
+  end
+
   test "the registering Admin's password help points to the key", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/account")
     assert has_element?(view, "#password-forgot-help", "contact OSWORKS support")

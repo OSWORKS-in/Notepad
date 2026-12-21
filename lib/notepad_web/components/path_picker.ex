@@ -1,6 +1,6 @@
 defmodule NotepadWeb.PathPicker do
   @moduledoc """
-  A folder or file field for backup, restore and CSV export.
+  A folder or file field for backup, restore and export.
 
   Inside the desktop window a "Browse…" button opens the system's own file
   dialog (Tauri's dialog plugin). Plugged-in USB drives are offered as

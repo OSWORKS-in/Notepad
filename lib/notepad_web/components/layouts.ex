@@ -33,6 +33,10 @@ defmodule NotepadWeb.Layouts do
     default: false,
     doc: "show the reminder to register (`NotepadWeb.RegistrationReminder`)"
 
+  attr :verified, :boolean,
+    default: false,
+    doc: "the signed-in Admin is registered and can recover with a key (a tick by the name)"
+
   slot :actions, doc: "buttons at the right of the top bar"
   slot :inner_block, required: true
 
@@ -149,8 +153,11 @@ defmodule NotepadWeb.Layouts do
           >
             <.avatar user={@current_user} />
             <span class="min-w-0 flex-1">
-              <span id="nav-account-name" class="block truncate font-medium text-ink">
-                {display_name(@current_user)}
+              <span class="flex min-w-0 items-center gap-1">
+                <span id="nav-account-name" class="truncate font-medium text-ink">
+                  {display_name(@current_user)}
+                </span>
+                <.verified_tick :if={@verified} id="nav-account-verified" />
               </span>
               <span class="block text-[11.5px] text-ink-3">
                 {if Authz.admin?(@current_user), do: "Admin", else: "User"} · Account
@@ -251,6 +258,24 @@ defmodule NotepadWeb.Layouts do
     </div>
 
     <.flash_group flash={@flash} />
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :class, :string, default: nil
+
+  @doc "The blue tick by a registered Admin's name (change request C)."
+  def verified_tick(assigns) do
+    ~H"""
+    <span
+      id={@id}
+      class={["verified-tick", @class]}
+      title="Registered with OSWORKS: can recover with a recovery key"
+      role="img"
+      aria-label="Registered"
+    >
+      <.icon name="hero-check-badge-solid" />
+    </span>
     """
   end
 

@@ -61,6 +61,10 @@ defmodule NotepadWeb.Router do
     get "/notes/:note_id/assets/:id", NoteAssetController, :show
     get "/users/:id/photo", UserPhotoController, :show
 
+    # One live session for every signed-in screen, so moving between Notes,
+    # Account and the Admin pages stays on the same connection and the sidebar
+    # is never redrawn. Each Admin page checks the role itself
+    # (`on_mount {NotepadWeb.UserAuth, :admin_only}`).
     live_session :signed_in,
       on_mount: [{NotepadWeb.UserAuth, :require_user}, NotepadWeb.RegistrationReminder],
       layout: false do
@@ -68,11 +72,6 @@ defmodule NotepadWeb.Router do
       live "/notes/new", NotesLive, :new
       live "/notes/:id", NotesLive, :edit
       live "/account", AccountLive, :index
-    end
-
-    live_session :admin,
-      on_mount: [{NotepadWeb.UserAuth, :require_admin}, NotepadWeb.RegistrationReminder],
-      layout: false do
       live "/admin/users", Admin.UsersLive, :index
       live "/admin/activity", Admin.ActivityLive, :index
       live "/admin/backup", Admin.BackupLive, :index
