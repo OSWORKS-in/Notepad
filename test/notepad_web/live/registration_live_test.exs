@@ -86,6 +86,45 @@ defmodule NotepadWeb.RegistrationLiveTest do
     assert Registration.outbox?()
   end
 
+  test "send a new recovery key: asks first, emails it, the old key stops working",
+       %{conn: conn, service: service} do
+    view = open(conn)
+    register(view)
+    [old_key] = RegistrationStub.keys(service)
+
+    view |> element("#registration-new-key") |> render_click()
+    assert has_element?(view, "#new-key-dialog")
+    view |> element("#new-key-cancel") |> render_click()
+    refute has_element?(view, "#new-key-dialog")
+    assert RegistrationStub.keys(service) == [old_key]
+
+    view |> element("#registration-new-key") |> render_click()
+    view |> element("#new-key-confirm") |> render_click()
+    refute has_element?(view, "#new-key-dialog")
+    refute has_element?(view, "#recovery-key-panel")
+    assert [^old_key, _new] = RegistrationStub.keys(service)
+    assert {:error, :invalid} = Registration.check_key(old_key)
+  end
+
+  test "a new key that cannot be emailed is shown once", %{conn: conn, service: service} do
+    view = open(conn)
+    register(view)
+    RegistrationStub.set(service, :key_offline, true)
+
+    view |> element("#registration-new-key") |> render_click()
+    view |> element("#new-key-confirm") |> render_click()
+    assert has_element?(view, "#recovery-key-panel #recovery-key")
+  end
+
+  test "another Admin sees no new-key button", %{conn: conn} do
+    register(open(conn))
+
+    %{conn: other_conn} = signed_in_admin(%{conn: build_conn()})
+    {:ok, other, _} = live(other_conn, ~p"/account?tab=registration")
+    assert has_element?(other, "#registration-done")
+    refute has_element?(other, "#registration-new-key")
+  end
+
   test "change email, then unregister", %{conn: conn, service: service} do
     view = open(conn)
     register(view)

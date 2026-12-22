@@ -31,7 +31,7 @@ config :notepad, :data_dir, Path.expand("../tmp/test/data", __DIR__)
 
 config :notepad,
   auto_backup_enabled: false,
-  registration_flush_on_start: false,
+  registration_outbox_retry: false,
   edit_sweeper_enabled: false,
   snapshot_isolation: false
 

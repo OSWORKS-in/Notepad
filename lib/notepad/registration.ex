@@ -464,6 +464,34 @@ defmodule Notepad.Registration do
     end
   end
 
+  @doc """
+  Makes a new recovery key for the registered Admin and emails it, for when the
+  key's email never came or was lost. The old key stops working at once. Only
+  the Admin the key recovers may ask, because a key that cannot be emailed is
+  shown on their screen. Logged as `recovery_key_sent`. The result carries the
+  new key only when its email could not be sent, to be shown once.
+  """
+  @spec send_new_key(User.t()) :: {:ok, String.t() | nil} | {:error, :forbidden}
+  def send_new_key(%User{} = actor) do
+    with :ok <- Authz.authorize(actor, :manage_registration),
+         true <- key_holder?(actor) || {:error, :forbidden} do
+      key = Key.generate()
+
+      {:ok, _} =
+        Multi.new()
+        |> Multi.update_all(
+          :key,
+          from(r in Record, where: r.status == "verified" and r.user_id == ^actor.id),
+          [set: [key_hash: Key.hash(key), outbox_key: key]],
+          @quiet
+        )
+        |> Audit.log_multi(:log, actor, "recovery_key_sent", fn _ -> [] end)
+        |> Repo.transaction()
+
+      {:ok, send_or_hold()}
+    end
+  end
+
   @doc "A changeset for the recovery new-password form."
   @spec change_password(map()) :: Ecto.Changeset.t()
   def change_password(attrs \\ %{}), do: Accounts.change_password(attrs)
@@ -477,7 +505,8 @@ defmodule Notepad.Registration do
   @doc """
   Sends a key that is waiting for its email, and forgets it once the service
   has it, or once the service says the registration is gone. Runs when the app
-  starts and when an Admin signs in.
+  starts, every 5 minutes while it is open (`Notepad.Registration.Outbox`), and
+  when an Admin signs in.
   """
   @spec flush_outbox() :: :sent | :nothing | {:error, client_error()}
   def flush_outbox do

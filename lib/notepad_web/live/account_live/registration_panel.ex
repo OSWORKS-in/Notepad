@@ -27,6 +27,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
     |> assign(:reg_code_form, code_form())
     |> assign(:reg_error, nil)
     |> assign(:reg_confirm_unregister, false)
+    |> assign(:reg_confirm_new_key, false)
     |> assign(:reg_welcome, welcome?)
     |> assign_new(:reg_held_key, fn -> nil end)
   end
@@ -155,6 +156,38 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
     end
   end
 
+  def handle_event("reg_ask_new_key", _params, socket),
+    do: {:noreply, assign(socket, :reg_confirm_new_key, true)}
+
+  def handle_event("reg_cancel_new_key", _params, socket),
+    do: {:noreply, assign(socket, :reg_confirm_new_key, false)}
+
+  def handle_event("reg_new_key", _params, socket) do
+    case Registration.send_new_key(socket.assigns.current_user) do
+      {:ok, held} ->
+        email = Registration.mask(socket.assigns.registration.email)
+
+        message =
+          if held,
+            do: "New recovery key made. Save it now: it could not be emailed yet.",
+            else:
+              "A new recovery key is on its way to #{email}. The old key no longer works. " <>
+                "Not there in a few minutes? Look in Junk or Spam."
+
+        {:noreply,
+         socket
+         |> assign(:reg_held_key, held)
+         |> assign_panel()
+         |> put_flash(:info, message)}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(:reg_confirm_new_key, false)
+         |> assign(:reg_error, error_text(reason))}
+    end
+  end
+
   def handle_event("reg_key_done", _params, socket),
     do: {:noreply, assign(socket, :reg_held_key, nil)}
 
@@ -191,8 +224,10 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
   attr :reg_code_form, :any, required: true
   attr :reg_error, :string, required: true
   attr :reg_confirm_unregister, :boolean, required: true
+  attr :reg_confirm_new_key, :boolean, default: false
   attr :reg_welcome, :boolean, required: true
   attr :reg_held_key, :string, required: true
+  attr :recovery_verified, :boolean, default: false, doc: "the signed-in Admin holds the key"
 
   def panel(assigns) do
     ~H"""
@@ -231,7 +266,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
             cancel_label="Use a different email"
           />
         <% true -> %>
-          <.registered registration={@registration} />
+          <.registered registration={@registration} key_holder={@recovery_verified} />
           <.code_step
             :if={@registration.pending_email}
             form={@reg_code_form}
@@ -259,6 +294,27 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
             phx-disable-with="Unregistering…"
           >
             Unregister
+          </.button>
+        </:actions>
+      </.dialog>
+
+      <.dialog
+        :if={@reg_confirm_new_key}
+        id="new-key-dialog"
+        title="Send a new recovery key?"
+        on_close="reg_cancel_new_key"
+      >
+        Notepad makes a new key and emails it to {@registration && @registration.email}. The key
+        you have now stops working at once. Use this when the key's email never came or was lost.
+        <:actions>
+          <.button phx-click="reg_cancel_new_key" id="new-key-cancel">Cancel</.button>
+          <.button
+            variant="primary"
+            phx-click="reg_new_key"
+            id="new-key-confirm"
+            phx-disable-with="Sending…"
+          >
+            Send a new key
           </.button>
         </:actions>
       </.dialog>
@@ -385,6 +441,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
   end
 
   attr :registration, :any, required: true
+  attr :key_holder, :boolean, default: false
 
   defp registered(assigns) do
     ~H"""
@@ -428,6 +485,16 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
             id="registration-change"
           >
             Change email
+          </.button>
+          <.button
+            :if={@key_holder}
+            size="sm"
+            icon="hero-key"
+            phx-click="reg_ask_new_key"
+            id="registration-new-key"
+            title="For when the key's email never came or was lost"
+          >
+            Send a new recovery key
           </.button>
           <.button
             size="sm"

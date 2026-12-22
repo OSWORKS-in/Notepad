@@ -332,7 +332,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
       action in ~w(access_denied sign_in_failed note_delete user_deactivate recovery_key_failed) ->
         "red"
 
-      action in ~w(restore password_reset admin_recovery recovery_key_used) ->
+      action in ~w(restore password_reset admin_recovery recovery_key_used recovery_key_sent) ->
         "yellow"
 
       action in ~w(note_create user_create user_activate setup registration_completed) ->
