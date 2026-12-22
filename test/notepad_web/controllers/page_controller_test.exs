@@ -16,6 +16,18 @@ defmodule NotepadWeb.PageControllerTest do
       end
     end
 
+    test "describe every export format and give no support recovery command", %{conn: conn} do
+      terms = conn |> get(~p"/terms") |> html_response(200)
+      assert terms =~ "PDF, Word, Excel or CSV"
+      assert terms =~ "terms-files"
+
+      for path <- [~p"/terms", ~p"/privacy"] do
+        body = conn |> get(path) |> html_response(200)
+        refute body =~ "recover-admin"
+        refute body =~ "sudo"
+      end
+    end
+
     test "are a plain document with numbered sections, the brand at the top and a footer", %{
       conn: conn
     } do

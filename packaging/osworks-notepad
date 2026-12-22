@@ -1,10 +1,10 @@
 #!/bin/sh
 # OSWORKS Notepad from a terminal.
 #
-#   osworks-notepad                     opens the app
-#   sudo osworks-notepad recover-admin  the support recovery tool: gives an
-#                                       Admin a temporary password when no Admin
-#                                       can sign in (OSWORKS support only)
+#   osworks-notepad   opens the app
+#
+# It also holds the support recovery tool, for OSWORKS technical support only
+# (see OSWORKS's internal support guide).
 #
 # Installed as /usr/bin/osworks-notepad by the Linux package, and as
 # /usr/local/bin/osworks-notepad by the macOS installer.
@@ -14,7 +14,7 @@ if [ "$1" = "recover-admin" ]; then
 
   # Only someone with the computer's administrator rights may use it (CR-D1).
   if [ "$(id -u)" != 0 ]; then
-    echo "Run it with administrator rights: sudo osworks-notepad recover-admin" >&2
+    echo "Run it with administrator rights." >&2
     exit 1
   fi
 

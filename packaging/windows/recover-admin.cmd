@@ -3,8 +3,8 @@ rem OSWORKS Notepad Recovery: the support recovery tool for Windows.
 rem Gives an Admin a temporary password when no Admin can sign in, and signs
 rem everyone out. For OSWORKS technical support only.
 rem
-rem Opened from the Start menu (OSWORKS Notepad Recovery). From an
-rem administrator Command Prompt it also takes --user NAME or --new NAME.
+rem Opened from the Start menu (OSWORKS Notepad Recovery). See OSWORKS's
+rem internal support guide.
 setlocal
 
 rem Only someone with this PC's administrator rights may use it (CR-D1).

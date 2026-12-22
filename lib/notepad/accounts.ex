@@ -542,8 +542,7 @@ defmodule Notepad.Accounts do
 
   @doc """
   The support recovery tool's way back in (CR-D2, CR-D3). Run on the computer
-  with its administrator rights (`osworks-notepad recover-admin`), never from a
-  screen of the app.
+  with its administrator rights, never from a screen of the app.
 
     * `{:existing, username}` gives that Admin a temporary password and
       reactivates the account if it was switched off.

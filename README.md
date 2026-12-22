@@ -75,8 +75,9 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Automatic daily backups (the newest 7 are kept) and one-click backup to a USB drive
 - Three-step verified restore: type `RESTORE` to confirm, and a backup is made automatically first
 - Export to PDF, Word (.docx), Excel (.xlsx) or UTF-8 CSV: the open note on its own, the notes ticked in the list, or every note you can see
-  - One note gives one file named after it, such as `12 - Rent receipt.pdf`
-  - Several notes give one Excel or CSV file with a row per note, or a `.zip` holding one PDF or Word file per note
+  - With a note open, **Export** saves that note as one file named after it, such as `12 - Rent receipt.pdf`; never a `.zip`
+  - With no note open, **Export** saves every note (or the ticked ones) as one `.zip` holding a file per note, in the chosen format
+  - One note always gives a plain file; several notes always give a `.zip`
   - PDF and Word keep the note's formatting: headings, alignment, lists, task lists, tables, quotes, code and pictures, with Tamil and Hindi text and ₹ amounts shown correctly
 
 ### Desktop app
@@ -99,7 +100,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 | Mac with Apple Silicon (M1 or later) | `OSWORKS-Notepad_<version>_aarch64.pkg` |
 | Mac with an Intel chip | `OSWORKS-Notepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.4.0_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.5.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -108,7 +109,7 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.4.0_amd64.deb
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.5.0_amd64.deb
 ```
 
 **Open.** Use **OSWORKS Notepad** in the applications menu (Office), or a terminal:
@@ -120,11 +121,11 @@ osworks-notepad
 **Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.4.1 over 0.4.0)
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.4.1_amd64.deb
+# A newer version (for example 0.5.1 over 0.5.0)
+sudo apt install ~/Downloads/OSWORKS-Notepad_0.5.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.4.0_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.5.0_amd64.deb
 
 # Check the installed version
 dpkg -s osworks-notepad | grep '^Version'
@@ -152,20 +153,20 @@ sudo apt purge osworks-notepad    # also deletes all app data and secrets
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.4.0_amd64.deb
+scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.5.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSWORKS-Notepad_0.4.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSWORKS-Notepad_0.5.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.4.0_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.5.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.4.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.5.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. See [docs/windows-build.md](docs/windows-build.md).
@@ -174,13 +175,13 @@ Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.4.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSWORKS Notepad_0.5.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.4.0_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.5.0_aarch64.pkg
   ```
 
 The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSWORKS Notepad`, shared by every user of the Mac. See [docs/macos-build.md](docs/macos-build.md).

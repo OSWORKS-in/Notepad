@@ -241,14 +241,22 @@ defmodule Notepad.BackupTest do
       assert {:ok, %{path: path, count: 2}} =
                Export.export(admin, %{format: :csv, scope: :all, folder: dir})
 
-      csv = File.read!(path)
-      assert "﻿" <> _ = csv
+      # Several notes: a .zip holding one CSV file per note.
+      {:ok, entries} = :zip.unzip(String.to_charlist(path), [:memory])
+      assert length(entries) == 2
 
-      [header | rows] =
-        csv |> String.trim_leading("﻿") |> Notepad.Export.CSV.parse_string(skip_headers: false)
+      rows =
+        for {_name, csv} <- entries do
+          assert "﻿" <> _ = csv
 
-      assert hd(header) == "Note ID"
-      assert length(rows) == 2
+          [header, row] =
+            csv
+            |> String.trim_leading("﻿")
+            |> Notepad.Export.CSV.parse_string(skip_headers: false)
+
+          assert hd(header) == "Note ID"
+          row
+        end
 
       assert Enum.any?(
                rows,

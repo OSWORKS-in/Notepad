@@ -273,8 +273,11 @@ defmodule NotepadWeb.NotesLive do
           <fieldset class="export-formats">
             <legend class="field-label">Format</legend>
             <label
-              :for={{format, name, hint, icon} <- export_formats()}
+              :for={{format, name, icon} <- export_formats()}
               for={"export-format-#{format}"}
+              title={
+                if format == :pdf && !@pdf_available, do: "Not in this copy of Notepad", else: name
+              }
               class={[
                 "export-format",
                 format == :pdf && !@pdf_available && "is-off"
@@ -288,15 +291,16 @@ defmodule NotepadWeb.NotesLive do
                 checked={to_string(@export_form[:format].value) == to_string(format)}
                 disabled={format == :pdf && !@pdf_available}
               />
+              <.icon name="hero-check-circle-solid" class="export-format-check" />
               <span class="export-format-icon"><.icon name={icon} /></span>
               <span class="export-format-name">{name}</span>
-              <span class="export-format-hint">
-                {if format == :pdf && !@pdf_available, do: "Not in this copy", else: hint}
-              </span>
             </label>
           </fieldset>
+          <p :if={!@pdf_available} id="export-pdf-off" class="export-off">
+            PDF is not available in this copy of Notepad.
+          </p>
           <p id="export-result" class="export-result">
-            {result_text(@export_form[:format].value, @export_scope)}
+            {result_text(@export_form[:format].value, @export_scope, @note_total)}
           </p>
           <.path_picker field={@export_form[:folder]} label="Save in folder" drives={@drives} />
         </.form>
@@ -793,13 +797,14 @@ defmodule NotepadWeb.NotesLive do
      )}
   end
 
-  # The topbar button exports the selected notes, or every note when none is
-  # selected; the open note's button exports that note.
+  # The topbar button exports the open note; with no note open, the ticked
+  # notes, or every note when none is ticked. The selection bar exports the
+  # ticked notes, and the open note's button that note.
   def handle_event("toggle_export", _params, socket) do
     if socket.assigns.export_form do
       {:noreply, assign(socket, :export_form, nil)}
     else
-      {:noreply, open_export(socket, selection_scope(socket))}
+      {:noreply, open_export(socket, topbar_scope(socket))}
     end
   end
 
@@ -1173,6 +1178,13 @@ defmodule NotepadWeb.NotesLive do
     |> assign(:drives, Drives.list())
   end
 
+  defp topbar_scope(socket) do
+    case socket.assigns.note do
+      %{id: id} when is_integer(id) -> {:note, id}
+      _ -> selection_scope(socket)
+    end
+  end
+
   defp selection_scope(socket) do
     case MapSet.to_list(socket.assigns.selection) do
       [] -> :all
@@ -1182,10 +1194,10 @@ defmodule NotepadWeb.NotesLive do
 
   defp export_formats do
     [
-      {:pdf, "PDF", "To read or print", "hero-document-text"},
-      {:docx, "Word", "To edit (.docx)", "hero-pencil-square"},
-      {:xlsx, "Excel", "A row per note", "hero-table-cells"},
-      {:csv, "CSV", "Plain table", "hero-list-bullet"}
+      {:pdf, "PDF", "hero-document-text"},
+      {:docx, "Word", "hero-pencil-square"},
+      {:xlsx, "Excel", "hero-table-cells"},
+      {:csv, "CSV", "hero-list-bullet"}
     ]
   end
 
@@ -1207,16 +1219,20 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  defp result_text(format, scope) do
-    single? = match?({:note, _}, scope) or match?({:ids, [_]}, scope)
+  # One note is saved as one file, several as a .zip with a file per note.
+  defp result_text(format, scope, total) do
+    single? =
+      match?({:note, _}, scope) or match?({:ids, [_]}, scope) or (scope == :all and total == 1)
 
     case {to_string(format), single?} do
       {"pdf", true} -> "One PDF file, named after the note."
       {"docx", true} -> "One Word file, named after the note."
+      {"xlsx", true} -> "One Excel workbook, named after the note."
+      {"csv", true} -> "One CSV file, named after the note."
       {"pdf", false} -> "A .zip file holding one PDF per note."
       {"docx", false} -> "A .zip file holding one Word file per note."
-      {"xlsx", _} -> "An Excel workbook, one row per note."
-      {"csv", _} -> "A CSV file, one row per note."
+      {"xlsx", false} -> "A .zip file holding one Excel workbook per note."
+      {"csv", false} -> "A .zip file holding one CSV file per note."
       _ -> ""
     end
   end
