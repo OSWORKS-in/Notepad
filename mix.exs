@@ -33,7 +33,7 @@ defmodule Notepad.MixProject do
   def application do
     [
       mod: {Notepad.Application, []},
-      extra_applications: [:logger, :runtime_tools] ++ test_applications(Mix.env())
+      extra_applications: [:logger, :runtime_tools, :xmerl]
     ]
   end
 
@@ -42,11 +42,6 @@ defmodule Notepad.MixProject do
       preferred_envs: [precommit: :test]
     ]
   end
-
-  # The export tests read the Word and Excel files' XML with :xmerl; the app
-  # itself never needs it.
-  defp test_applications(:test), do: [:xmerl]
-  defp test_applications(_), do: []
 
   # Specifies which paths to compile per environment.
   defp elixirc_paths(:test), do: ["lib", "test/support"]

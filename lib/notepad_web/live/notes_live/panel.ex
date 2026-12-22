@@ -320,8 +320,6 @@ defmodule NotepadWeb.NotesLive.Panel do
   defp diff_sign(:del), do: "−"
   defp diff_sign(_), do: ""
 
-  # ── Building the rows ─────────────────────────────────────────────────
-
   @doc "Turns versions (newest first) into history rows."
   def version_rows(versions) do
     versions

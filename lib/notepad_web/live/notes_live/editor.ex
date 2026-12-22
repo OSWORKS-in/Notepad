@@ -259,8 +259,6 @@ defmodule NotepadWeb.NotesLive.Editor do
   defp editor_name(%{owner: %{username: name}}), do: name
   defp editor_name(_), do: ""
 
-  # ── Toolbar ─────────────────────────────────────────────────────────────
-
   attr :editor_key, :string, required: true
 
   defp toolbar(assigns) do
@@ -619,8 +617,6 @@ defmodule NotepadWeb.NotesLive.Editor do
     </button>
     """
   end
-
-  # ── Other parts ───────────────────────────────────────────────────────
 
   @doc "The empty editor pane, shown on wide windows when no note is open."
   attr :new_path, :string, required: true

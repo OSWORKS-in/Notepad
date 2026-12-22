@@ -202,6 +202,104 @@ defmodule Notepad.Notes do
     end
   end
 
+  @doc """
+  Creates a note from an imported file, with its pictures, as one change.
+  `attrs` holds the note's `"title"`, `"amount"` and `"content"`, whose
+  pictures point at `import:<key>`; `images` are `%{key, filename, data}`.
+  A picture that is not a PNG, JPEG, GIF or WebP image up to 5 MB is left
+  out. `file` is the imported file's name and `format` its kind, for the log.
+  """
+  @spec import_note(Notepad.Accounts.User.t(), map(), [map()], %{
+          file: String.t(),
+          format: String.t()
+        }) ::
+          {:ok, Note.t()}
+          | {:error, :forbidden | {:not_saved, atom()}}
+          | {:error, Ecto.Changeset.t()}
+  def import_note(actor, attrs, images, %{file: file, format: format}) do
+    with :ok <- Authz.authorize(actor, :create_note) do
+      changeset = %Note{owner_id: actor.id, updated_by_id: actor.id} |> Note.changeset(attrs)
+
+      Multi.new()
+      |> Multi.insert(:note, changeset)
+      |> Multi.run(:assets, fn repo, %{note: note} -> import_assets(repo, actor, note, images) end)
+      |> Multi.run(:linked, fn repo, %{note: note, assets: assets} ->
+        link_pictures(repo, note, attrs["content"], assets)
+      end)
+      |> Multi.insert(:version, fn %{linked: note} ->
+        closed_version(actor, note, "create", nil)
+      end)
+      |> Audit.log_multi(:log, actor, "note_import", fn %{linked: note} ->
+        details = %{
+          "new" => snapshot(note),
+          "file" => file |> Path.basename() |> String.slice(0, 255),
+          "format" => format
+        }
+
+        [note_id: note.id, details: details]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{linked: note}} ->
+          {:ok, note}
+
+        {:error, step, %Ecto.Changeset{} = changeset, _} when step in [:note, :linked] ->
+          {:error, changeset}
+
+        {:error, step, reason, _} ->
+          not_saved("import", nil, step, reason)
+      end
+    end
+  end
+
+  defp import_assets(repo, actor, note, images) do
+    Enum.reduce_while(images, {:ok, %{}}, fn %{key: key, filename: filename, data: data},
+                                             {:ok, acc} ->
+      with :ok <- check_size(data),
+           {:ok, type} <- image_type(data) do
+        asset = %Asset{
+          note_id: note.id,
+          user_id: actor.id,
+          filename: filename |> Path.basename() |> String.slice(0, 255),
+          content_type: type,
+          byte_size: byte_size(data),
+          data: data
+        }
+
+        case repo.insert(asset) do
+          {:ok, asset} -> {:cont, {:ok, Map.put(acc, key, asset.id)}}
+          {:error, reason} -> {:halt, {:error, reason}}
+        end
+      else
+        {:error, _message} -> {:cont, {:ok, acc}}
+      end
+    end)
+  end
+
+  # The pictures can only be linked once they are saved and have IDs.
+  defp link_pictures(_repo, note, _content, assets) when assets == %{}, do: {:ok, note}
+
+  defp link_pictures(repo, note, content, assets) do
+    content = relink(content, note.id, assets)
+    note |> Note.changeset(%{"content" => content}) |> repo.update()
+  end
+
+  defp relink(
+         %{"type" => "image", "attrs" => %{"src" => "import:" <> key} = attrs} = node,
+         note_id,
+         assets
+       ) do
+    case assets do
+      %{^key => id} -> %{node | "attrs" => %{attrs | "src" => "/notes/#{note_id}/assets/#{id}"}}
+      _ -> node
+    end
+  end
+
+  defp relink(%{"content" => children} = node, note_id, assets) when is_list(children),
+    do: %{node | "content" => Enum.map(children, &relink(&1, note_id, assets))}
+
+  defp relink(node, _note_id, _assets), do: node
+
   # A step after the note itself failed (its history or its log entry): the
   # transaction rolled back, so nothing was saved. The reason is logged (no
   # note text) and the caller gets {:error, {:not_saved, step}} to retry.

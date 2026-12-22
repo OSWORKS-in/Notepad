@@ -146,39 +146,20 @@ defmodule Notepad.Export do
   defp ext(:xlsx), do: "xlsx"
   defp ext(:csv), do: "csv"
 
-  # ── Writing ───────────────────────────────────────────────────────────
-
-  defp write(:csv, id, ids, part, _work) when is_integer(id),
-    do: {:ok, CsvFile.write(part, items(ids, false))}
-
-  defp write(:xlsx, id, ids, part, _work) when is_integer(id),
-    do: {:ok, Excel.write(part, items(ids, false))}
-
-  # Several notes as Excel or CSV: one file per note, with the same columns
-  # and one row, in a .zip.
-  defp write(format, nil, ids, part, work) when format in [:csv, :xlsx] do
-    names =
-      for item <- items(ids, false) do
-        name = Files.note_name(item.id, item.title, ext(format))
-        path = Path.join(work, name)
-        if format == :csv, do: CsvFile.write(path, [item]), else: Excel.write(path, [item])
-        name
-      end
-
-    zip(part, work, names)
-  end
-
-  defp write(:docx, id, ids, part, _work) when is_integer(id) do
-    [item] = Enum.to_list(items(ids, true))
-    File.write!(part, Word.render(item))
+  # Word, Excel and CSV: one note, one file; several notes, a file each in a
+  # .zip. Word and Excel files carry the note's pictures for importing back.
+  defp write(format, id, ids, part, _work)
+       when format in [:csv, :xlsx, :docx] and is_integer(id) do
+    [item] = Enum.to_list(items(ids, format != :csv))
+    File.write!(part, render(format, item))
     {:ok, 1}
   end
 
-  defp write(:docx, nil, ids, part, work) do
+  defp write(format, nil, ids, part, work) when format in [:csv, :xlsx, :docx] do
     names =
-      for item <- items(ids, true) do
-        name = Files.note_name(item.id, item.title, "docx")
-        File.write!(Path.join(work, name), Word.render(item))
+      for item <- items(ids, format != :csv) do
+        name = Files.note_name(item.id, item.title, ext(format))
+        File.write!(Path.join(work, name), render(format, item))
         name
       end
 
@@ -211,6 +192,10 @@ defmodule Notepad.Export do
       error -> error
     end
   end
+
+  defp render(:csv, item), do: CsvFile.render(item)
+  defp render(:xlsx, item), do: Excel.render(item)
+  defp render(:docx, item), do: Word.render(item)
 
   defp zip(part, dir, names) do
     case Files.zip(part, dir, names) do

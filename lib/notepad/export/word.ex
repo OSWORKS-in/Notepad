@@ -7,7 +7,7 @@ defmodule Notepad.Export.Word do
   # numbering, tables to Word tables, pictures to inline pictures, so the
   # file can be edited in Word or LibreOffice Writer like any other document.
 
-  alias Notepad.Export.{Image, Item, Xml}
+  alias Notepad.Export.{Image, Item, Restore, Xml}
 
   # A4 with 2 cm margins, in twentieths of a point.
   @page_w 11_906
@@ -67,18 +67,19 @@ defmodule Notepad.Export.Word do
 
     media = Enum.reverse(state.media)
 
-    Xml.package(
-      [
-        {"[Content_Types].xml", content_types(media)},
-        {"_rels/.rels", root_rels()},
-        {"docProps/core.xml", core(item)},
-        {"word/document.xml", document},
-        {"word/_rels/document.xml.rels", document_rels(media)},
-        {"word/styles.xml", styles()},
-        {"word/numbering.xml", numbering(Enum.reverse(state.nums))},
-        {"word/footer1.xml", footer(item)}
-      ] ++ for(m <- media, do: {"word/media/" <> m.file, m.data})
-    )
+    [
+      {"[Content_Types].xml", content_types(media)},
+      {"_rels/.rels", root_rels()},
+      {"docProps/core.xml", core(item)},
+      {"word/document.xml", document},
+      {"word/_rels/document.xml.rels", document_rels(media)},
+      {"word/styles.xml", styles()},
+      {"word/numbering.xml", numbering(Enum.reverse(state.nums))},
+      {"word/footer1.xml", footer(item)}
+    ]
+    |> Kernel.++(for m <- media, do: {"word/media/" <> m.file, m.data})
+    |> Restore.attach(:docx, item)
+    |> Xml.package()
   end
 
   # What a block is inside of: list depth, extra indent, quote, table cell.
@@ -88,8 +89,6 @@ defmodule Notepad.Export.Word do
   defp children(_), do: []
 
   defp blocks(nodes, ctx, state), do: Enum.map_reduce(nodes, state, &block(&1, ctx, &2))
-
-  # ── Blocks ────────────────────────────────────────────────────────────
 
   defp block(%{"type" => "paragraph"} = node, ctx, state) do
     {para(ppr(node, ctx, if(ctx.quote, do: "Quote")), inline(node, ctx)), state}
@@ -180,8 +179,6 @@ defmodule Notepad.Export.Word do
     {id, %{state | nums: [{id, kind, start} | state.nums]}}
   end
 
-  # ── Paragraph properties ──────────────────────────────────────────────
-
   defp ppr(node, ctx, style) do
     attrs = node["attrs"] || %{}
     own = attrs["indent"] || 0
@@ -229,8 +226,6 @@ defmodule Notepad.Export.Word do
       []
     )
   end
-
-  # ── Text ──────────────────────────────────────────────────────────────
 
   defp inline(node, ctx) do
     node
@@ -294,8 +289,6 @@ defmodule Notepad.Export.Word do
 
   defp hex("#" <> rgb), do: String.upcase(rgb)
   defp hex(rgb), do: String.upcase(rgb)
-
-  # ── Tables ────────────────────────────────────────────────────────────
 
   defp table(node, ctx, state) do
     rows = children(node)
@@ -367,8 +360,6 @@ defmodule Notepad.Export.Word do
     cells ++ List.duplicate(%{"type" => "tableCell"}, max(columns - length(cells), 0))
   end
 
-  # ── Pictures ──────────────────────────────────────────────────────────
-
   defp image(attrs, ctx, state) do
     with %{} = asset <- Item.asset(state.item, attrs),
          {:ok, {w, h}} <- Image.size(asset.data),
@@ -412,8 +403,6 @@ defmodule Notepad.Export.Word do
       _ -> :error
     end
   end
-
-  # ── The package's parts ───────────────────────────────────────────────
 
   defp section do
     [

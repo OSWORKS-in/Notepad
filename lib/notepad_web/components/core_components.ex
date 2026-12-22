@@ -515,30 +515,6 @@ defmodule NotepadWeb.CoreComponents do
     """
   end
 
-  @doc "A small coloured label. Kept for older call sites; draws a `.tag`."
-  attr :color, :string, default: "stone", values: ~w(stone ink green amber red)
-  attr :class, :any, default: nil
-  slot :inner_block, required: true
-
-  def badge(assigns) do
-    assigns =
-      assign(
-        assigns,
-        :tag_color,
-        %{
-          "stone" => "gray",
-          "ink" => "blue",
-          "green" => "green",
-          "amber" => "yellow",
-          "red" => "red"
-        }[assigns.color]
-      )
-
-    ~H"""
-    <.tag color={@tag_color} class={@class}>{render_slot(@inner_block)}</.tag>
-    """
-  end
-
   @doc """
   A pastel tag, as in Model 2: gray, yellow, blue, green or red.
 
@@ -562,10 +538,11 @@ defmodule NotepadWeb.CoreComponents do
   end
 
   @doc """
-  A round avatar: the user's photo when they have one, otherwise the first
-  letter of their name. The letter's colour is fixed per name, so a person
-  always gets the same one. Pass `user` where the user is at hand; places
-  that only know a username (the Activity log, history) pass `name`.
+  A round avatar: the user's photo when they have one, otherwise a white
+  person on a circle of the user's own colour. The colour is fixed per
+  username, so a person always gets the same one, even after a rename. Pass
+  `user` where the user is at hand; places that only know a username (the
+  Activity log, history) pass `name`.
   """
   attr :name, :string, default: nil
   attr :user, :map, default: nil, doc: "a `Notepad.Accounts.User`, for the photo and the name"
@@ -582,15 +559,13 @@ defmodule NotepadWeb.CoreComponents do
     """
 
   def avatar(assigns) do
-    # The letter is from the name the user chose to be shown by; its colour
-    # stays with the username, so it does not change when they rename.
     user = assigns.user
     key = assigns.name || (user && user.username) || "?"
 
     assigns =
       assigns
       |> assign(:name, assigns.name || (user && display_name(user)) || "?")
-      |> assign(:colour, :erlang.phash2(key, 8))
+      |> assign(:colour, :erlang.phash2(key, 10))
       |> assign(:photo, photo_path(user))
 
     ~H"""
@@ -667,9 +642,10 @@ defmodule NotepadWeb.CoreComponents do
         @size == "lg" && "avatar-lg",
         @class
       ]}
+      title={@name}
       aria-hidden="true"
     >
-      {String.first(@name)}
+      <.icon name="hero-user-solid" class="avatar-person size-[86%] translate-y-[16%]" />
     </span>
     """
   end
@@ -684,6 +660,37 @@ defmodule NotepadWeb.CoreComponents do
     do: "/users/#{id}/photo?v=#{DateTime.to_unix(at, :millisecond)}"
 
   def photo_path(_), do: nil
+
+  @doc """
+  A small file icon for an export or import format: a page with a coloured
+  band naming the format (PDF red, DOC blue, XLS green, CSV teal).
+  """
+  attr :format, :atom, required: true, values: [:pdf, :docx, :xlsx, :csv]
+  attr :class, :any, default: nil
+
+  def file_icon(assigns) do
+    {label, colour} =
+      case assigns.format do
+        :pdf -> {"PDF", "#dc2626"}
+        :docx -> {"DOC", "#2563eb"}
+        :xlsx -> {"XLS", "#15803d"}
+        :csv -> {"CSV", "#0f766e"}
+      end
+
+    assigns = assign(assigns, label: label, colour: colour)
+
+    ~H"""
+    <svg class={["file-icon", @class]} viewBox="0 0 24 28" aria-hidden="true" focusable="false">
+      <path
+        d="M5 1.5h10.5L21 7v18.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-23a1 1 0 0 1 1-1z"
+        class="file-icon-page"
+      />
+      <path d="M15.5 1.5V6a1 1 0 0 0 1 1H21" class="file-icon-fold" />
+      <rect x="1" y="14" width="18" height="9" rx="2" fill={@colour} />
+      <text x="10" y="20.7" text-anchor="middle" class="file-icon-label">{@label}</text>
+    </svg>
+    """
+  end
 
   @doc "A keyboard key, as in Ctrl K."
   slot :inner_block, required: true
@@ -1046,10 +1053,5 @@ defmodule NotepadWeb.CoreComponents do
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
     end)
-  end
-
-  @doc "Translates the errors for a field from a keyword list of errors."
-  def translate_errors(errors, field) when is_list(errors) do
-    for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
 end

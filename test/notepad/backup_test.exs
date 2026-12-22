@@ -245,23 +245,19 @@ defmodule Notepad.BackupTest do
       {:ok, entries} = :zip.unzip(String.to_charlist(path), [:memory])
       assert length(entries) == 2
 
-      rows =
+      files =
         for {_name, csv} <- entries do
           assert "﻿" <> _ = csv
 
-          [header, row] =
-            csv
-            |> String.trim_leading("﻿")
-            |> Notepad.Export.CSV.parse_string(skip_headers: false)
-
-          assert hd(header) == "Note ID"
-          row
+          csv
+          |> String.trim_leading("﻿")
+          |> Notepad.Export.CSV.parse_string(skip_headers: false)
         end
 
-      assert Enum.any?(
-               rows,
-               &("Tea, \"masala\"" in &1 and "1234.50" in &1 and "line one\nline two" in &1)
-             )
+      assert Enum.any?(files, fn rows ->
+               ["Title", "Tea, \"masala\""] in rows and ["Amount (₹)", "1234.50"] in rows and
+                 ["line one"] in rows and ["line two"] in rows
+             end)
 
       assert {:ok, %{count: 1}} =
                Export.export(user, %{

@@ -1,12 +1,12 @@
 defmodule NotepadWeb.AccountLive do
   @moduledoc """
-  The signed-in user's own account: who they are on top, then one tab at a
-  time. Profile comes first: their photo, their names and how the name is
-  shown, contact details and a short bio, with the password change (FR-05)
-  under the photo. Then their recent sign-ins, the colour theme, and the
-  app's version with the Terms and Privacy Policy. Admins also have
-  Registration (`NotepadWeb.AccountLive.RegistrationPanel`). The tab is in
-  the URL (`?tab=sign-ins`); the old `?tab=password` opens Profile.
+  The signed-in user's own account: a menu down the left and one section at
+  a time on the right. Profile comes first: their photo, who they are, and
+  their names, how the name is shown and a short bio. Then the password
+  change (FR-05), their recent sign-ins, the colour theme, and the app's
+  version with the Terms and Privacy Policy. Admins also have Registration
+  (`NotepadWeb.AccountLive.RegistrationPanel`). The section is in the URL
+  (`?tab=sign-ins`).
   """
   use NotepadWeb, :live_view
 
@@ -15,6 +15,7 @@ defmodule NotepadWeb.AccountLive do
 
   @tabs [
     {"profile", "Profile", "hero-user-circle"},
+    {"password", "Change password", "hero-lock-closed"},
     {"sign-ins", "Sign-ins", "hero-finger-print"},
     {"appearance", "Appearance", "hero-swatch"},
     {"registration", "Registration", "hero-key"},
@@ -41,294 +42,196 @@ defmodule NotepadWeb.AccountLive do
       wide
     >
       <div class="acct">
-        <section id="account-header" class="acct-head">
-          <.avatar id="account-avatar" user={@current_user} size="lg" class="acct-avatar" eager />
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h2 id="account-name" class="acct-name">{display_name(@current_user)}</h2>
-              <Layouts.verified_tick :if={@recovery_verified} id="account-verified" class="size-5" />
-              <span
-                :if={display_name(@current_user) != @current_user.username}
-                id="account-username"
-                class="acct-username"
-              >
-                @{@current_user.username}
-              </span>
-              <.tag :if={Authz.admin?(@current_user)} color="blue">
-                <.icon name="hero-shield-check-mini" class="size-3.5" /> Admin
-              </.tag>
-              <.tag :if={not Authz.admin?(@current_user)}>User</.tag>
-              <.tag color="green" dot>Active</.tag>
-            </div>
-            <p class="acct-role-text">
-              {if Authz.admin?(@current_user),
-                do: "You can see every note, manage users, read the activity log and make backups.",
-                else: "You can see and change your own notes."}
-            </p>
-          </div>
-          <dl class="acct-facts">
-            <div id="fact-since">
-              <dt>Member since</dt>
-              <dd>{Calendar.strftime(LocalTime.to_local(@current_user.inserted_at), "%d %b %Y")}</dd>
-            </div>
-            <div id="fact-signed-in">
-              <dt>Signed in</dt>
-              <dd>{if @last_sign_in, do: LocalTime.friendly(@last_sign_in), else: "This session"}</dd>
-            </div>
-            <div id="fact-notes">
-              <dt>Your notes</dt>
-              <dd class="tabular">{@note_count}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <nav class="acct-tabs" role="tablist" aria-label="Account">
+        <nav class="acct-nav" aria-label="Account">
           <.link
             :for={{id, label, icon} <- @tabs}
             patch={tab_path(id)}
             replace
             id={"account-tab-#{id}"}
             class="acct-tab"
-            role="tab"
+            aria-current={@tab == id && "page"}
             aria-selected={to_string(@tab == id)}
-            aria-controls="account-body"
           >
             <.icon name={icon} class="size-4" /> {label}
           </.link>
         </nav>
 
-        <div id="account-body" class="acct-body" role="tabpanel">
+        <div id="account-body" class="acct-body">
           <%= case @tab do %>
             <% "profile" -> %>
-              <div id="profile-panel" class="profile-grid">
-                <section id="photo-card" class="profile-card" aria-labelledby="photo-title">
-                  <header class="acct-section-head">
-                    <h3 id="photo-title">Photo</h3>
-                    <p>PNG, JPEG or WebP, up to 2 MB.</p>
-                  </header>
+              <section id="profile-panel" class="acct-section" aria-labelledby="profile-title">
+                <header class="acct-section-head">
+                  <h3 id="profile-title">Profile</h3>
+                  <p>All optional. Kept on this computer only.</p>
+                </header>
 
-                  <div class="profile-photo">
-                    <img
-                      :if={photo_path(@current_user)}
-                      id="profile-photo-img"
-                      src={photo_path(@current_user)}
-                      alt="Your photo"
-                      class="profile-photo-img"
+                <div id="account-header" class="acct-head">
+                  <div class="acct-photo">
+                    <.avatar
+                      id="account-avatar"
+                      user={@current_user}
+                      size="lg"
+                      class="acct-avatar"
+                      eager
                     />
-                    <span
-                      :if={!photo_path(@current_user)}
-                      id="profile-photo-initial"
-                      class={[
-                        "profile-photo-initial",
-                        "avatar-c#{:erlang.phash2(@current_user.username, 8)}"
-                      ]}
-                      aria-hidden="true"
-                    >
-                      {String.first(display_name(@current_user))}
-                    </span>
                     <button
-                      :if={photo_path(@current_user)}
                       type="button"
-                      id="photo-remove"
-                      class="profile-photo-remove"
-                      phx-click="ask_remove_photo"
-                      aria-label="Remove photo"
-                      title="Remove photo"
+                      id="account-photo-menu-toggle"
+                      class="acct-photo-more"
+                      aria-label="Photo options"
+                      aria-haspopup="menu"
+                      title="Photo options"
+                      phx-click={JS.toggle(to: "#account-photo-menu")}
                     >
-                      <.icon name="hero-x-mark-mini" class="size-4" />
+                      <.icon name="hero-ellipsis-vertical-mini" class="size-4" />
                     </button>
                     <div
+                      id="account-photo-menu"
+                      class="acct-photo-menu hidden"
+                      role="menu"
+                      phx-click-away={JS.hide(to: "#account-photo-menu")}
+                    >
+                      <form id="photo-form" phx-change="photo_change" phx-submit="photo_change">
+                        <label
+                          for={@uploads.photo.ref}
+                          id="photo-upload"
+                          class="acct-photo-item"
+                          role="menuitem"
+                          phx-drop-target={@uploads.photo.ref}
+                          phx-click={JS.hide(to: "#account-photo-menu")}
+                        >
+                          <.icon name="hero-arrow-up-tray-mini" class="size-4" />
+                          {if photo_path(@current_user), do: "Change photo", else: "Upload photo"}
+                        </label>
+                        <.live_file_input upload={@uploads.photo} class="sr-only" />
+                      </form>
+                      <button
+                        :if={photo_path(@current_user)}
+                        type="button"
+                        id="photo-remove"
+                        class="acct-photo-item acct-photo-item-danger"
+                        role="menuitem"
+                        phx-click={JS.hide(to: "#account-photo-menu") |> JS.push("ask_remove_photo")}
+                      >
+                        <.icon name="hero-trash-mini" class="size-4" /> Remove photo
+                      </button>
+                    </div>
+                    <div
                       :for={entry <- @uploads.photo.entries}
-                      class="profile-photo-progress"
+                      class="acct-photo-progress"
                       aria-live="polite"
                     >
                       <span style={"width: #{entry.progress}%"}></span>
                     </div>
                   </div>
 
-                  <form
-                    id="photo-form"
-                    class="mt-3"
-                    phx-change="photo_change"
-                    phx-submit="photo_change"
-                  >
-                    <label
-                      for={@uploads.photo.ref}
-                      id="photo-upload"
-                      class="btn btn-sm profile-upload"
-                      phx-drop-target={@uploads.photo.ref}
-                    >
-                      <.icon name="hero-arrow-up-tray-mini" class="size-4" />
-                      {if photo_path(@current_user), do: "Change photo", else: "Upload photo"}
-                    </label>
-                    <.live_file_input upload={@uploads.photo} class="sr-only" />
-                  </form>
-                  <p :if={@photo_error} id="photo-error" class="field-error mt-2">
-                    <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@photo_error}
-                  </p>
-                </section>
-
-                <section
-                  id="profile-info"
-                  class="profile-card profile-main"
-                  aria-labelledby="profile-title"
-                >
-                  <header class="acct-section-head">
-                    <h3 id="profile-title">Profile information</h3>
-                    <p>All optional. Kept on this computer only.</p>
-                  </header>
-
-                  <.form
-                    for={@profile_form}
-                    id="profile-form"
-                    phx-change="validate_profile"
-                    phx-submit="save_profile"
-                  >
-                    <h4 class="profile-group">Your details</h4>
-                    <div class="profile-fields">
-                      <.input
-                        id="profile-username"
-                        name="username_shown"
-                        label="Username"
-                        value={@current_user.username}
-                        icon="hero-at-symbol"
-                        readonly
-                        disabled
-                        hint="Used to sign in. Only your Admin can change it."
-                      />
-                      <.input
-                        id="profile-role"
-                        name="role_shown"
-                        label="Role"
-                        value={if Authz.admin?(@current_user), do: "Admin", else: "User"}
-                        icon="hero-shield-check"
-                        readonly
-                        disabled
-                      />
-                      <.input
-                        field={@profile_form[:first_name]}
-                        label="First name"
-                        maxlength="60"
-                        autocomplete="given-name"
-                      />
-                      <.input
-                        field={@profile_form[:last_name]}
-                        label="Last name"
-                        maxlength="60"
-                        autocomplete="family-name"
-                      />
-                      <.input
-                        field={@profile_form[:display_as]}
-                        type="select"
-                        label="Show my name as"
-                        options={@name_options}
-                        wrapper_class="profile-span"
-                        hint={"Shown in the menu, on your notes and in history as “#{@name_preview}”."}
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h2 id="account-name" class="acct-name">{display_name(@current_user)}</h2>
+                      <Layouts.verified_tick
+                        :if={@recovery_verified}
+                        id="account-verified"
+                        class="size-5"
                       />
                     </div>
-
-                    <h4 class="profile-group">About you</h4>
-                    <.input
-                      field={@profile_form[:bio]}
-                      type="textarea"
-                      label="Bio"
-                      rows="4"
-                      maxlength="500"
-                      placeholder="A line or two about you and your work."
-                    />
-                    <p id="bio-count" class="profile-count tabular">{@bio_length} / 500</p>
-
-                    <div class="form-actions profile-actions">
-                      <.button
-                        type="submit"
-                        variant="primary"
-                        icon="hero-check"
-                        id="profile-save"
-                        phx-disable-with="Saving…"
-                      >
-                        Save profile
-                      </.button>
-                    </div>
-                  </.form>
-                </section>
-
-                <section id="password-panel" class="profile-card" aria-labelledby="password-title">
-                  <header class="acct-section-head">
-                    <h3 id="password-title">Change password</h3>
-                    <p>You stay signed in after the change.</p>
-                  </header>
-                  <.form for={@form} id="password-form" phx-change="validate" phx-submit="save">
-                    <.input
-                      field={@form[:current_password]}
-                      type="password"
-                      label="Current password"
-                      icon="hero-lock-closed"
-                      value=""
-                      autocomplete="current-password"
-                      required
-                    />
-                    <.input
-                      field={@form[:password]}
-                      type="password"
-                      label="New password"
-                      icon="hero-key"
-                      value=""
-                      autocomplete="new-password"
-                      required
-                    />
-                    <.input
-                      field={@form[:password_confirmation]}
-                      type="password"
-                      label="Type the new password again"
-                      icon="hero-key"
-                      value=""
-                      autocomplete="new-password"
-                      required
-                    />
-
-                    <div id="password-strength" class="pw-meter" data-score={@strength.score}>
-                      <div class="pw-meter-bars" aria-hidden="true">
-                        <span :for={_ <- 1..4} class="pw-meter-bar"></span>
-                      </div>
-                      <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
-                        {@strength.label}
+                    <p class="acct-who">
+                      <span id="account-username">{@current_user.username}</span>
+                      <span class="acct-who-sep" aria-hidden="true"></span>
+                      <span id="account-role">
+                        {if Authz.admin?(@current_user), do: "Admin", else: "User"}
                       </span>
-                    </div>
-
-                    <ul id="password-checks" class="pw-checks">
-                      <li
-                        :for={{id, ok?, text} <- @checks}
-                        id={"check-#{id}"}
-                        class={["pw-check", ok? && "pw-check-ok"]}
-                        data-ok={to_string(ok?)}
-                      >
-                        <.icon
-                          name={if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"}
-                          class="size-4 shrink-0"
-                        />
-                        {text}
-                      </li>
-                    </ul>
-
-                    <div class="form-actions">
-                      <.button type="submit" variant="primary" icon="hero-check" id="password-save">
-                        Change password
-                      </.button>
-                    </div>
-                    <p id="password-forgot-help" class="mt-2 text-[12px] text-ink-3">
-                      <%= cond do %>
-                        <% @key_holder? -> %>
-                          Forgotten it? Use the recovery key emailed to you: sign out, then
-                          Forgot password? → Use recovery key.
-                        <% @current_user.role == :admin -> %>
-                          Forgotten it? Ask another Admin, or contact OSWORKS support.
-                        <% true -> %>
-                          Forgotten it? Your Admin can set a new one.
-                      <% end %>
                     </p>
-                  </.form>
-                </section>
-              </div>
+                    <p class="acct-role-text">
+                      {if Authz.admin?(@current_user),
+                        do:
+                          "You can see every note, manage users, read the activity log and make backups.",
+                        else: "You can see and change your own notes."}
+                    </p>
+                    <p class="acct-facts">
+                      <span id="fact-since">
+                        Member since {Calendar.strftime(
+                          LocalTime.to_local(@current_user.inserted_at),
+                          "%d %b %Y"
+                        )}
+                      </span>
+                      <span id="fact-signed-in">
+                        Signed in {if @last_sign_in,
+                          do: LocalTime.friendly(@last_sign_in),
+                          else: "this session"}
+                      </span>
+                      <span id="fact-notes" class="tabular">
+                        {@note_count} {if @note_count == 1, do: "note", else: "notes"}
+                      </span>
+                    </p>
+                    <p :if={@photo_error} id="photo-error" class="field-error mt-2">
+                      <.icon name="hero-exclamation-circle-mini" class="size-4" /> {@photo_error}
+                    </p>
+                  </div>
+                </div>
+
+                <.form
+                  for={@profile_form}
+                  id="profile-form"
+                  class="acct-form"
+                  phx-change="validate_profile"
+                  phx-submit="save_profile"
+                >
+                  <div class="profile-fields">
+                    <.input
+                      field={@profile_form[:first_name]}
+                      label="First name"
+                      maxlength="60"
+                      autocomplete="given-name"
+                    />
+                    <.input
+                      field={@profile_form[:last_name]}
+                      label="Last name"
+                      maxlength="60"
+                      autocomplete="family-name"
+                    />
+                    <.input
+                      id="profile-username"
+                      name="username_shown"
+                      label="Username"
+                      value={@current_user.username}
+                      icon="hero-at-symbol"
+                      readonly
+                      disabled
+                      hint="Used to sign in. Only your Admin can change it."
+                    />
+                    <.input
+                      field={@profile_form[:display_as]}
+                      type="select"
+                      label="Show my name as"
+                      options={@name_options}
+                      hint={"Shown in the menu, on your notes and in history as “#{@name_preview}”."}
+                    />
+                    <div class="profile-span">
+                      <.input
+                        field={@profile_form[:bio]}
+                        type="textarea"
+                        label="Bio"
+                        rows="3"
+                        maxlength="500"
+                        placeholder="A line or two about you and your work."
+                      />
+                      <p id="bio-count" class="profile-count tabular">{@bio_length} / 500</p>
+                    </div>
+                  </div>
+
+                  <div class="acct-actions">
+                    <.button
+                      type="submit"
+                      variant="primary"
+                      id="profile-save"
+                      disabled={!@profile_dirty}
+                      phx-disable-with="Saving…"
+                    >
+                      Save changes
+                    </.button>
+                  </div>
+                </.form>
+              </section>
 
               <.dialog
                 :if={@confirm_photo_remove}
@@ -337,7 +240,7 @@ defmodule NotepadWeb.AccountLive do
                 on_close="cancel_remove_photo"
                 tone="warn"
               >
-                Your initial will be shown instead. You can add a photo again at any time.
+                Your coloured icon will be shown instead. You can add a photo again at any time.
                 <:actions>
                   <.button phx-click="cancel_remove_photo" id="photo-remove-cancel">Keep it</.button>
                   <.button variant="danger" phx-click="remove_photo" id="photo-remove-confirm">
@@ -345,6 +248,89 @@ defmodule NotepadWeb.AccountLive do
                   </.button>
                 </:actions>
               </.dialog>
+            <% "password" -> %>
+              <section id="password-panel" class="acct-section" aria-labelledby="password-title">
+                <header class="acct-section-head">
+                  <h3 id="password-title">Change password</h3>
+                  <p>You stay signed in after the change.</p>
+                </header>
+                <.form
+                  for={@form}
+                  id="password-form"
+                  class="acct-form acct-form-narrow"
+                  phx-change="validate"
+                  phx-submit="save"
+                >
+                  <.input
+                    field={@form[:current_password]}
+                    type="password"
+                    label="Current password"
+                    icon="hero-lock-closed"
+                    value=""
+                    autocomplete="current-password"
+                    required
+                  />
+                  <.input
+                    field={@form[:password]}
+                    type="password"
+                    label="New password"
+                    icon="hero-key"
+                    value=""
+                    autocomplete="new-password"
+                    required
+                  />
+                  <.input
+                    field={@form[:password_confirmation]}
+                    type="password"
+                    label="Type the new password again"
+                    icon="hero-key"
+                    value=""
+                    autocomplete="new-password"
+                    required
+                  />
+
+                  <div id="password-strength" class="pw-meter" data-score={@strength.score}>
+                    <div class="pw-meter-bars" aria-hidden="true">
+                      <span :for={_ <- 1..4} class="pw-meter-bar"></span>
+                    </div>
+                    <span id="password-strength-label" class="pw-meter-label" aria-live="polite">
+                      {@strength.label}
+                    </span>
+                  </div>
+
+                  <ul id="password-checks" class="pw-checks">
+                    <li
+                      :for={{id, ok?, text} <- @checks}
+                      id={"check-#{id}"}
+                      class={["pw-check", ok? && "pw-check-ok"]}
+                      data-ok={to_string(ok?)}
+                    >
+                      <.icon
+                        name={if ok?, do: "hero-check-circle-mini", else: "hero-minus-circle-mini"}
+                        class="size-4 shrink-0"
+                      />
+                      {text}
+                    </li>
+                  </ul>
+
+                  <div class="form-actions">
+                    <.button type="submit" variant="primary" icon="hero-check" id="password-save">
+                      Change password
+                    </.button>
+                  </div>
+                  <p id="password-forgot-help" class="mt-2 text-[12px] text-ink-3">
+                    <%= cond do %>
+                      <% @key_holder? -> %>
+                        Forgotten it? Use the recovery key emailed to you: sign out, then
+                        Forgot password? → Use recovery key.
+                      <% @current_user.role == :admin -> %>
+                        Forgotten it? Ask another Admin, or contact OSWORKS support.
+                      <% true -> %>
+                        Forgotten it? Your Admin can set a new one.
+                    <% end %>
+                  </p>
+                </.form>
+              </section>
             <% "sign-ins" -> %>
               <section id="sign-ins" class="acct-section">
                 <header class="acct-section-head">
@@ -674,6 +660,7 @@ defmodule NotepadWeb.AccountLive do
 
     socket
     |> assign(:profile_form, to_form(changeset))
+    |> assign(:profile_dirty, changeset.changes != %{})
     |> assign(:bio_length, String.length(Ecto.Changeset.get_field(changeset, :bio) || ""))
     |> assign(:name_preview, preview)
     |> assign(:name_options, [

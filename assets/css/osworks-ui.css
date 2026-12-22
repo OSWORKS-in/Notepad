@@ -44,7 +44,7 @@
 }
 
 @layer components {
-  /* ── Numbers ─────────────────────────────────────────────────────────── */
+  /* Numbers */
 
   .tabular,
   .num {
@@ -58,10 +58,6 @@
 
   .pos {
     color: var(--color-pos);
-  }
-
-  .neg {
-    color: var(--color-neg);
   }
 
   .kbd {
@@ -80,7 +76,7 @@
     font-family: var(--font-sans);
   }
 
-  /* ── Shell ───────────────────────────────────────────────────────────── */
+  /* Shell */
 
   .app-shell {
     display: grid;
@@ -309,7 +305,6 @@
     padding: 10px 12px 18px;
   }
 
-
   .page-intro {
     margin-bottom: 8px;
     color: var(--color-ink-3);
@@ -376,13 +371,9 @@
     .page {
       padding: 8px 8px 16px;
     }
-
-    .topbar-actions .btn-label {
-      display: none;
-    }
   }
 
-  /* ── Buttons ─────────────────────────────────────────────────────────── */
+  /* Buttons */
 
   .btn {
     display: inline-flex;
@@ -559,7 +550,7 @@
     cursor: progress;
   }
 
-  /* ── Forms ───────────────────────────────────────────────────────────── */
+  /* Forms */
 
   .field {
     display: flex;
@@ -761,7 +752,7 @@
     border-top: 1px solid var(--color-line-soft);
   }
 
-  /* ── Tags, avatars, callouts ─────────────────────────────────────────── */
+  /* Tags, avatars, callouts */
 
   .tag {
     display: inline-flex;
@@ -812,52 +803,35 @@
     height: 24px;
     flex-shrink: 0;
     border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    line-height: 1;
+    overflow: hidden;
+    color: #fff;
   }
 
   .avatar-sm {
     width: 18px;
     height: 18px;
-    font-size: 9.5px;
   }
 
   .avatar-lg {
     width: 32px;
     height: 32px;
-    font-size: 13px;
   }
 
-  .avatar-c0 { background: var(--color-tag-blue-bg); color: var(--color-tag-blue); }
-  .avatar-c1 { background: var(--color-tag-green-bg); color: var(--color-tag-green); }
-  .avatar-c2 { background: var(--color-tag-yellow-bg); color: var(--color-tag-yellow); }
-  .avatar-c3 { background: var(--color-tag-red-bg); color: var(--color-tag-red); }
-  .avatar-c4 {
-    background: light-dark(#efe4fb, color-mix(in oklab, #8b5cf6 20%, #17171b));
-    color: light-dark(#6232b0, #c4a7fb);
-  }
-  .avatar-c5 {
-    background: light-dark(#dff3f6, color-mix(in oklab, #14a3b8 20%, #17171b));
-    color: light-dark(#0e6372, #6dd3e2);
-  }
-  .avatar-c6 {
-    background: light-dark(#fde8dc, color-mix(in oklab, #f07a3c 20%, #17171b));
-    color: light-dark(#9a420f, #f6ad80);
-  }
-  .avatar-c7 { background: var(--color-tag-gray-bg); color: var(--color-tag-gray); }
+  .avatar-c0 { background: #2563eb; }
+  .avatar-c1 { background: #15803d; }
+  .avatar-c2 { background: #0f766e; }
+  .avatar-c3 { background: #7c3aed; }
+  .avatar-c4 { background: #c2410c; }
+  .avatar-c5 { background: #db2777; }
+  .avatar-c6 { background: #dc2626; }
+  .avatar-c7 { background: #4f46e5; }
+  .avatar-c8 { background: #0e7490; }
+  .avatar-c9 { background: #b45309; }
 
-  /* A profile photo in the same round shape. */
   .avatar-photo {
     display: inline-block;
     object-fit: cover;
     background: var(--color-hover);
-  }
-
-  .avatar-brand {
-    background: var(--color-brand);
-    color: var(--color-surface);
   }
 
   .callout {
@@ -919,7 +893,7 @@
     color: var(--color-tag-red);
   }
 
-  /* ── Cards and figures ───────────────────────────────────────────────── */
+  /* Cards and figures */
 
   .card {
     background: var(--color-surface);
@@ -1037,7 +1011,7 @@
     color: var(--color-ink);
   }
 
-  /* ── List pages: viewbar, table, pager ───────────────────────────────── */
+  /* List pages: viewbar, table, pager */
 
   .viewbar-row {
     display: flex;
@@ -1124,7 +1098,6 @@
     vertical-align: middle;
   }
 
-
   table.dt tbody tr:hover > td {
     background: var(--color-subtle);
   }
@@ -1134,14 +1107,6 @@
     border-bottom: 0;
     background: var(--color-subtle);
     font-weight: 600;
-  }
-
-  table.dt .cell-id {
-    width: 1%;
-    color: var(--color-ink-4);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   table.dt .cell-actions {
@@ -1266,7 +1231,7 @@
     white-space: nowrap;
   }
 
-  /* ── Empty states ────────────────────────────────────────────────────── */
+  /* Empty states */
 
   .empty-state {
     display: flex;
@@ -1309,7 +1274,7 @@
     margin-top: 12px;
   }
 
-  /* ── Floating: sheets, dialogs, popovers, toasts ─────────────────────── */
+  /* Floating: sheets, dialogs, popovers, toasts */
 
   .sheet {
     position: fixed;
@@ -1433,17 +1398,6 @@
     color: var(--color-warn);
   }
 
-  .popover {
-    position: absolute;
-    z-index: 30;
-    min-width: 240px;
-    padding: 12px 14px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-md);
-    box-shadow: var(--ta-shadow-pop);
-  }
-
   .toasts {
     position: fixed;
     right: 16px;
@@ -1529,7 +1483,7 @@
     }
   }
 
-  /* ── Notes: list pane and editor ─────────────────────────────────────── */
+  /* Notes: list pane and editor */
 
   .notes-layout {
     display: grid;
@@ -1658,11 +1612,37 @@
     font-size: 12px;
   }
 
-  /* Export sheet: the four formats as one row of tiles. */
+  /* A file icon with a coloured band naming the format. */
+  .file-icon {
+    flex-shrink: 0;
+    width: 22px;
+    height: 26px;
+  }
+
+  .file-icon-page {
+    fill: var(--color-surface);
+    stroke: var(--color-ink-4);
+    stroke-width: 1.2;
+  }
+
+  .file-icon-fold {
+    fill: none;
+    stroke: var(--color-ink-4);
+    stroke-width: 1.2;
+  }
+
+  .file-icon-label {
+    fill: #fff;
+    font-size: 6.4px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* Export sheet: the four formats as compact tiles in one row. */
   .export-formats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
     margin: 0 0 6px;
     padding: 0;
     border: 0;
@@ -1675,21 +1655,19 @@
   .export-format {
     position: relative;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 8px;
-    min-height: 84px;
-    padding: 14px 6px 12px;
+    height: 44px;
+    padding: 0 8px 0 10px;
     border: 1px solid var(--color-line);
-    border-radius: 12px;
-    background: var(--color-surface, #fff);
-    text-align: center;
+    border-radius: 10px;
+    background: var(--color-surface);
     cursor: pointer;
   }
 
   .export-format:hover {
     border-color: var(--color-ink-4);
+    background: var(--color-subtle);
   }
 
   .export-format input {
@@ -1698,33 +1676,16 @@
     pointer-events: none;
   }
 
-  .export-format-icon {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
-    background: var(--color-subtle);
-    color: var(--color-ink-3);
-  }
-
-  .export-format-icon [class*="hero-"] {
-    width: 20px;
-    height: 20px;
-  }
-
   .export-format-name {
+    flex: 1;
+    min-width: 0;
     color: var(--color-ink);
     font-size: 13px;
     font-weight: 600;
-    line-height: 1;
+    white-space: nowrap;
   }
 
-  /* The tick in the corner of the chosen tile. */
   .export-format .export-format-check {
-    position: absolute;
-    top: 6px;
-    right: 6px;
     /* visibility, not display: the hero-* class sets display in a later layer. */
     visibility: hidden;
     color: var(--color-brand);
@@ -1739,11 +1700,6 @@
     border-color: var(--color-brand);
     background: var(--color-brand-soft);
     box-shadow: 0 0 0 1px var(--color-brand);
-  }
-
-  .export-format:has(input:checked) .export-format-icon {
-    background: var(--color-brand);
-    color: #fff;
   }
 
   .export-format:has(input:checked) .export-format-name {
@@ -1766,6 +1722,7 @@
 
   .export-format.is-off:hover {
     border-color: var(--color-line);
+    background: var(--color-surface);
   }
 
   .export-off {
@@ -1774,7 +1731,7 @@
     font-size: 11.5px;
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 520px) {
     .export-formats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1784,6 +1741,128 @@
     margin: 4px 0 14px;
     color: var(--color-ink-3);
     font-size: 12.5px;
+  }
+
+  /* Import sheet: a drop area, or the chosen file, then the formats. */
+  .import-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 22px 16px;
+    border: 1.5px dashed var(--color-line-strong);
+    border-radius: 12px;
+    background: var(--color-subtle);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .import-drop:hover,
+  .import-drop.phx-drop-target-active {
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+  }
+
+  .import-drop .import-drop-icon {
+    width: 24px;
+    height: 24px;
+    margin-bottom: 4px;
+    color: var(--color-brand);
+  }
+
+  .import-drop-title {
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .import-drop-hint {
+    color: var(--color-ink-3);
+    font-size: 12px;
+  }
+
+  .import-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 8px 8px 12px;
+    border: 1px solid var(--color-brand-line);
+    border-radius: 12px;
+    background: var(--color-brand-soft);
+  }
+
+  .import-file .import-file-icon {
+    width: 26px;
+    height: 31px;
+  }
+
+  .import-file-name {
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .import-file-size {
+    color: var(--color-ink-3);
+    font-size: 12px;
+  }
+
+  .import-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 10px 0 0;
+    color: var(--color-neg);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .import-kinds {
+    margin-top: 16px;
+  }
+
+  .import-kinds ul {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .import-kind {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    color: var(--color-ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .import-kind .import-kind-icon {
+    width: 18px;
+    height: 22px;
+  }
+
+  .import-hint {
+    margin: 8px 0 0;
+    color: var(--color-ink-3);
+    font-size: 12px;
+  }
+
+  @media (max-width: 520px) {
+    .import-kinds ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .list-foot {
@@ -1803,13 +1882,6 @@
     min-height: 0;
     min-width: 0;
     background: var(--color-surface);
-  }
-
-  .editor-form {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
   }
 
   .editor-scroll {
@@ -1854,61 +1926,6 @@
     font-size: 12.5px;
   }
 
-  .editor-body {
-    display: block;
-    width: 100%;
-    min-height: 320px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--color-ink);
-    font-size: 14px;
-    line-height: 1.7;
-    resize: none;
-    outline: none;
-    overflow: hidden;
-  }
-
-  .editor-body::placeholder {
-    color: var(--color-ink-4);
-  }
-
-  .editor-foot {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 50px;
-    flex-shrink: 0;
-    padding: 8px 12px 8px 16px;
-    border-top: 1px solid var(--color-line);
-    background: var(--color-surface);
-  }
-
-  .save-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--color-ink-3);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  .save-state-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--color-warn);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-warn) 20%, transparent);
-  }
-
-  .save-state-saved {
-    color: var(--color-pos);
-  }
-
-  .editor-head {
-    display: none;
-  }
-
   /* Below 1100px the editor opens as a side sheet over the list. */
   @media (max-width: 1099.98px) {
     .notes-layout {
@@ -1936,18 +1953,6 @@
       display: none;
     }
 
-    .editor-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      height: 48px;
-      flex-shrink: 0;
-      padding: 0 8px 0 16px;
-      border-bottom: 1px solid var(--color-line);
-      color: var(--color-ink-3);
-      font-size: 12.5px;
-    }
-
     .editor-inner {
       padding: 20px 20px 32px;
     }
@@ -1968,31 +1973,6 @@
     .editor-title {
       font-size: 19px;
     }
-  }
-
-  /* ── Auth pages ──────────────────────────────────────────────────────── */
-
-  .auth-page {
-    display: grid;
-    place-items: center;
-    min-height: 100dvh;
-    padding: 40px 16px;
-    background:
-      radial-gradient(
-        1200px 480px at 50% -120px,
-        color-mix(in oklab, var(--color-brand) 9%, transparent),
-        transparent 70%
-      ),
-      var(--color-canvas);
-  }
-
-  .auth-card {
-    width: min(380px, 100%);
-    padding: 24px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--ta-radius-lg);
-    box-shadow: var(--ta-shadow-pop);
   }
 
   /* Small helper for the loading spinner. */
