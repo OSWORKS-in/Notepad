@@ -2,6 +2,8 @@ defmodule Notepad.RegistrationTest do
   @moduledoc "Change request B and C: registration and recovery keys, against a fake service."
   use Notepad.DataCase
 
+  doctest Notepad.Registration, only: [mask: 1]
+
   alias Notepad.{Accounts, Registration, RegistrationStub, Repo}
   alias Notepad.Accounts.{Session, User}
   alias Notepad.Audit.Entry
@@ -48,9 +50,9 @@ defmodule Notepad.RegistrationTest do
       assert record.key_hash == Key.hash(key)
       assert record.outbox_key == nil
       assert record.user_id == admin.id
-      assert Registration.masked_email() == "ow•••@example.com"
+      assert Registration.masked_email() == "ow•••@e•••.com"
 
-      assert [%Entry{details: %{"email" => "ow•••@example.com"}}] = log("registration_completed")
+      assert [%Entry{details: %{"email" => "ow•••@e•••.com"}}] = log("registration_completed")
       assert no_entry_contains?(String.replace(key, "-", ""))
       assert no_entry_contains?(key)
     end
@@ -146,7 +148,7 @@ defmodule Notepad.RegistrationTest do
       assert {:ok, %User{id: id}} = Registration.check_key(new_key)
       assert id == admin.id
 
-      assert [%Entry{details: %{"email" => %{"old" => "ow•••@example.com"}}}] =
+      assert [%Entry{details: %{"email" => %{"old" => "ow•••@e•••.com"}}}] =
                log("registration_email_changed")
     end
 

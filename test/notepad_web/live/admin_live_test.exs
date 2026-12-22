@@ -198,14 +198,24 @@ defmodule NotepadWeb.AdminLiveTest do
              |> Enum.count() == 1
     end
 
-    test "shows old and new values of an edit", %{conn: conn} do
+    test "shows which fields an edit changed, not the old and new text", %{conn: conn} do
       user = user_fixture()
-      note = note_fixture(user, title: "Rent", amount: "100")
-      {:ok, _} = Notepad.Notes.update_note(user, note.id, %{"amount" => "150"})
+      note = note_fixture(user, title: "Rent", amount: "100", body: "old words")
+
+      {:ok, _} =
+        Notepad.Notes.update_note(user, note.id, %{"amount" => "150", "body" => "new words"})
 
       {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
-      assert has_element?(view, "#entries", "₹100.00")
-      assert has_element?(view, "#entries", "₹150.00")
+      assert has_element?(view, "#entries .log-changed .log-field", "Amount")
+      assert has_element?(view, "#entries .log-changed .log-field", "Body")
+      refute has_element?(view, "#entries", "₹100.00")
+      refute has_element?(view, "#entries", "₹150.00")
+      refute has_element?(view, "#entries", "old words")
+      refute has_element?(view, "#entries", "new words")
+
+      # The stored entry still holds both (FR-13).
+      [entry] = Notepad.Repo.all_by(Notepad.Audit.Entry, action: "note_update")
+      assert %{"old" => _, "new" => _} = entry.details["body"]
     end
 
     test "shows profile and photo changes in plain words", %{conn: conn} do

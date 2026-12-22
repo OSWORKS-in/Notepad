@@ -58,7 +58,8 @@ defmodule NotepadWeb.Admin.UsersLive do
         <.icon name="hero-exclamation-triangle" class="callout-icon self-start" />
         <p class="min-w-0 flex-1">
           <span class="callout-title">Only one Admin can sign in.</span>
-          If they forget their password, OSWORKS support has to step in. Add a second Admin.
+          An additional Admin can be added, so access can be restored if a password is forgotten
+          and recovery fails.
         </p>
         <.button
           size="sm"

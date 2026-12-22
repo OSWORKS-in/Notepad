@@ -63,7 +63,7 @@ defmodule NotepadWeb.RecoveryControllerTest do
 
     test "Forgot shows the masked email and the way to the key (CR-C3)", %{conn: conn} do
       conn = get(conn, ~p"/forgot-password")
-      assert text(conn, "#forgot-email") == "ow•••@example.com"
+      assert text(conn, "#forgot-email") == "ow•••@e•••.com"
       assert has?(conn, "#forgot-use-key[href='/recover']")
       refute html_response(conn, 200) =~ "owner@example.com"
     end
@@ -89,7 +89,7 @@ defmodule NotepadWeb.RecoveryControllerTest do
       assert redirected_to(conn) == ~p"/"
       assert get_session(conn, "user_token")
       refute get_session(conn, :recovery)
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "ow•••@example.com"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "ow•••@e•••.com"
 
       # The used key is spent; a new one went out (CR-C4).
       assert [^key, _new] = RegistrationStub.keys(service)

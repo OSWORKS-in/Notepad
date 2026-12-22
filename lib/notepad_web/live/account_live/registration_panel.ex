@@ -284,7 +284,8 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
         tone="warn"
       >
         OSWORKS deletes your email address and business name, and your recovery key stops working
-        at once. If you then forget your password, OSWORKS support has to step in.
+        at once. If you then forget your password, another Admin or OSWORKS support has to restore
+        access.
         <:actions>
           <.button phx-click="reg_cancel_unregister" id="unregister-cancel">Stay registered</.button>
           <.button

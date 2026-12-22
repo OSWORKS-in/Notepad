@@ -194,6 +194,18 @@ build instead, with the real service address (`https://register.osworks.in`), wh
   when Notepad started or an Admin signed in, so an Admin who had forgotten their password could wait for ever. Notepad
   now tries again every 5 minutes while it is open. While no key is held, nothing is sent. See RT-19; RT-11 describes
   the earlier build.
+- **Review of 22 December, later the same day** (screenshots from the client):
+  - The Users page warning now reads "An additional Admin can be added, so access can be restored if a password is
+    forgotten and recovery fails."
+  - The registered email is masked further, domain included: `ar•••@e•••.in` instead of the full domain, on the forgot
+    password page, in messages and in new activity log entries. Older entries keep what they stored (FR-13).
+  - Terms and Privacy have a **Back** button at the top right again ("Back to Notepad", or "Back to sign in" when signed
+    out). It returns to the page that linked there, e.g. Account → About. This reverses the "no Back to Notepad at the
+    top" of the third review of 18 Dec, at the client's request; that row is left as it was.
+  - Activity shows a note edit as "Changed: Title, Body…" only, without the old and new text. The log still stores both
+    (FR-13); only the display changed.
+  - The registration service's emails (verification code, recovery key) are white HTML emails with the OSWORKS logo,
+    and after registration a third email thanks the Admin for registering Notepad. This is a change to the service only.
 - **Sidebar photo.** The photo is loaded at once, not lazily, and is loaded again if it comes up broken after a page
   change.
 - **Terms and Privacy** describe the four formats, the activity log entries for exports, the verified tick and how

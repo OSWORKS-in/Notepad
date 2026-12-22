@@ -393,7 +393,12 @@ defmodule NotepadWeb.Layouts do
   attr :title, :string, required: true
   attr :effective, :string, required: true, doc: "the date the text applies from"
   attr :updated, :string, required: true, doc: "the month it was last changed"
-  attr :back, :string, required: true, doc: "where the footer's way back goes"
+
+  attr :back, :string,
+    required: true,
+    doc: "where the way back goes, at the top and in the footer"
+
+  attr :back_label, :string, required: true, doc: "its words, e.g. Back to Notepad"
 
   slot :inner_block, required: true, doc: "the lead text, shown before the sections"
 
@@ -408,10 +413,6 @@ defmodule NotepadWeb.Layouts do
       |> assign(:numbered, Enum.with_index(assigns.section, 1))
       |> assign(:other, other_doc(assigns.title))
       |> assign(:year, NaiveDateTime.local_now().year)
-      |> assign(
-        :footer_back,
-        if(assigns.back == "/login", do: "Sign in", else: "Back to Notepad")
-      )
 
     ~H"""
     <div class="doc-shell">
@@ -421,6 +422,9 @@ defmodule NotepadWeb.Layouts do
             <.app_logo id="doc-logo" class="app-logo size-6" />
             <.brand_name />
           </span>
+          <.button href={@back} id="doc-top-back" size="sm" icon="hero-arrow-left">
+            {@back_label}
+          </.button>
         </div>
       </header>
 
@@ -449,7 +453,7 @@ defmodule NotepadWeb.Layouts do
           <nav class="doc-footer-links" aria-label="More">
             <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>
             <span aria-hidden="true">·</span>
-            <.link href={@back} id="doc-footer-back">{@footer_back}</.link>
+            <.link href={@back} id="doc-footer-back">{@back_label}</.link>
           </nav>
         </div>
       </footer>
