@@ -5,7 +5,7 @@ defmodule NotepadWeb.PageController do
   """
   use NotepadWeb, :controller
 
-  @effective "18 December 2026"
+  @effective "22 December 2026"
   @updated "December 2026"
 
   def terms(conn, _params), do: render_doc(conn, :terms, "Terms of Service")

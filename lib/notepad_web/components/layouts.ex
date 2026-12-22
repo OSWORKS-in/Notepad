@@ -151,7 +151,7 @@ defmodule NotepadWeb.Layouts do
             aria-current={@active == :account && "page"}
             title="Your account"
           >
-            <.avatar user={@current_user} />
+            <.avatar id="nav-account-avatar" user={@current_user} eager />
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 items-center gap-1">
                 <span id="nav-account-name" class="truncate font-medium text-ink">

@@ -42,7 +42,7 @@ defmodule NotepadWeb.AccountLive do
     >
       <div class="acct">
         <section id="account-header" class="acct-head">
-          <.avatar id="account-avatar" user={@current_user} size="lg" class="acct-avatar" />
+          <.avatar id="account-avatar" user={@current_user} size="lg" class="acct-avatar" eager />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 id="account-name" class="acct-name">{display_name(@current_user)}</h2>

@@ -388,6 +388,53 @@ defmodule NotepadWeb.NotesLiveTest do
       assert File.ls!(dir) == ["#{note.id} - Just this.docx"]
     end
 
+    test "the topbar Export saves the open note as one file", %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Open one")
+      other = note_fixture(user, title: "Ticked one")
+      dir = tmp_folder("live-export-topbar")
+
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+      view |> element("#select-note-#{other.id}") |> render_click()
+      view |> element("#export-toggle") |> render_click()
+      assert has_element?(view, "#export-scope", "open note")
+
+      view |> element("#export-form") |> render_change(%{export: %{format: "xlsx"}})
+      assert has_element?(view, "#export-result", "One Excel workbook")
+
+      view
+      |> form("#export-form", export: %{folder: dir, format: "csv"})
+      |> render_submit()
+
+      assert render_async(view) =~ "Exported 1 note"
+      assert File.ls!(dir) == ["#{note.id} - Open one.csv"]
+    end
+
+    test "with no note open, the topbar Export saves every note as a .zip",
+         %{conn: conn, user: user} do
+      note_fixture(user, title: "Alpha")
+      note_fixture(user, title: "Beta")
+      dir = tmp_folder("live-export-all")
+
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#export-toggle") |> render_click()
+      assert has_element?(view, "#export-scope", "all your notes")
+
+      for format <- ~w(pdf docx xlsx csv) do
+        assert has_element?(view, "#export-format-#{format}")
+      end
+
+      view |> element("#export-form") |> render_change(%{export: %{format: "xlsx"}})
+      assert has_element?(view, "#export-result", ".zip")
+
+      view
+      |> form("#export-form", export: %{folder: dir, format: "xlsx"})
+      |> render_submit()
+
+      assert render_async(view) =~ "Exported 2 notes"
+      assert [file] = File.ls!(dir)
+      assert file =~ ~r/^notepad-notes-.+-xlsx\.zip$/
+    end
+
     test "ticks notes in the list and exports just those", %{conn: conn, user: user} do
       a = note_fixture(user, title: "Alpha")
       b = note_fixture(user, title: "Beta")
@@ -412,9 +459,12 @@ defmodule NotepadWeb.NotesLiveTest do
 
       assert render_async(view) =~ "Exported 2 notes"
       [file] = File.ls!(dir)
-      csv = File.read!(Path.join(dir, file))
-      assert csv =~ "Alpha" and csv =~ "Beta"
-      refute csv =~ "Gamma"
+      assert file =~ ~r/-csv\.zip$/
+      {:ok, entries} = :zip.unzip(String.to_charlist(Path.join(dir, file)), [:memory])
+
+      assert entries |> Enum.map(&List.to_string(elem(&1, 0))) |> Enum.sort() ==
+               ["#{a.id} - Alpha.csv", "#{b.id} - Beta.csv"]
+
       refute has_element?(view, "#selection-bar"), "the selection is cleared after export"
     end
 

@@ -88,6 +88,11 @@ defmodule Notepad.ExportTest do
     Map.new(entries, fn {name, data} -> {List.to_string(name), data} end)
   end
 
+  defp unzip_binary(data) do
+    {:ok, entries} = :zip.unzip(data, [:memory])
+    Map.new(entries, fn {name, data} -> {List.to_string(name), data} end)
+  end
+
   defp xml(data) do
     {doc, _} = data |> :binary.bin_to_list() |> :xmerl_scan.string(quiet: true)
     doc
@@ -191,6 +196,44 @@ defmodule Notepad.ExportTest do
 
       assert %{details: %{"count" => 2} = details} = last_export()
       refute Map.has_key?(details, "note")
+    end
+
+    test "Excel and CSV in a .zip, one file per note with one row", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+      b = note_fixture(user, title: "Beta")
+
+      assert {:ok, %{path: path, count: 2}} = export(user, :xlsx, :all, dir)
+      assert Path.basename(path) =~ ~r/^notepad-notes-.+-xlsx\.zip$/
+      books = unzip(path)
+
+      assert books |> Map.keys() |> Enum.sort() ==
+               Enum.sort(["#{a.id} - Alpha.xlsx", "#{b.id} - Beta.xlsx"])
+
+      for {_name, book} <- books do
+        sheet = book |> unzip_binary() |> Map.fetch!("xl/worksheets/sheet1.xml") |> xml()
+        assert length(xpath(sheet, "//*[local-name()='row']")) == 2
+      end
+
+      assert {:ok, %{path: path, count: 2}} = export(user, :csv, {:ids, [a.id, b.id]}, dir)
+      assert Path.basename(path) =~ ~r/^notepad-notes-.+-csv\.zip$/
+      files = unzip(path)
+      assert map_size(files) == 2
+
+      for {_name, csv} <- files do
+        assert csv |> String.trim_trailing("\r\n") |> String.split("\r\n") |> length() == 2
+      end
+    end
+
+    test "all, with only one note, gives a plain file", %{user: user, dir: dir} do
+      a = note_fixture(user, title: "Alpha")
+
+      for format <- [:docx, :xlsx, :csv] do
+        assert {:ok, %{path: path, count: 1}} = export(user, format, :all, dir)
+        assert Path.basename(path) == "#{a.id} - Alpha.#{format}"
+      end
+
+      assert %{details: %{"note" => id}} = last_export()
+      assert id == a.id
     end
 
     test "one selected note is named after the note", %{user: user, dir: dir} do

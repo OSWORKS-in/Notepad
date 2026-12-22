@@ -142,6 +142,21 @@ defmodule NotepadWeb.AccountLiveTest do
     assert %{photo_updated_at: nil} = Repo.get!(Accounts.User, user.id)
   end
 
+  test "the sidebar photo loads at once and is loaded again if it breaks", %{
+    conn: conn,
+    user: user
+  } do
+    {:ok, _} = Accounts.put_photo(user, png_bytes())
+
+    for path <- [~p"/", ~p"/account"] do
+      {:ok, view, _html} = live(conn, path)
+      assert has_element?(view, ~s(img#nav-account-avatar[loading="eager"][phx-hook]))
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/account")
+    assert has_element?(view, ~s(img#account-avatar[loading="eager"][phx-hook]))
+  end
+
   test "a file that is not a picture is refused in plain words", %{conn: conn, user: user} do
     {:ok, view, _html} = live(conn, ~p"/account")
 

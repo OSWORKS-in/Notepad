@@ -573,6 +573,14 @@ defmodule NotepadWeb.CoreComponents do
   attr :class, :any, default: nil
   attr :id, :string, default: nil
 
+  attr :eager, :boolean,
+    default: false,
+    doc: """
+    load and draw the photo at once, and with an `id`, load it again if it
+    comes up broken after a page change. For the avatars that stay on screen
+    across pages (the sidebar, Account).
+    """
+
   def avatar(assigns) do
     # The letter is from the name the user chose to be shown by; its colour
     # stays with the username, so it does not change when they rename.
@@ -587,7 +595,7 @@ defmodule NotepadWeb.CoreComponents do
 
     ~H"""
     <img
-      :if={@photo}
+      :if={@photo && @eager && @id}
       id={@id}
       src={@photo}
       alt=""
@@ -597,9 +605,58 @@ defmodule NotepadWeb.CoreComponents do
         @size == "lg" && "avatar-lg",
         @class
       ]}
-      loading="lazy"
-      decoding="async"
+      loading="eager"
+      decoding="sync"
+      phx-hook=".SteadyPhoto"
     />
+    <img
+      :if={@photo && !(@eager && @id)}
+      id={@id}
+      src={@photo}
+      alt=""
+      class={[
+        "avatar avatar-photo",
+        @size == "sm" && "avatar-sm",
+        @size == "lg" && "avatar-lg",
+        @class
+      ]}
+      loading={if(@eager, do: "eager", else: "lazy")}
+      decoding={if(@eager, do: "sync", else: "async")}
+    />
+    <%!-- A photo put on the page by a page change can come up as a broken
+         image in the desktop window, until the page is reloaded. This loads
+         that one photo again instead, up to three times in a row. --%>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".SteadyPhoto">
+      export default {
+        mounted() {
+          this.tries = 0
+          this.onError = () => this.retry()
+          this.onLoad = () => { this.tries = 0 }
+          this.el.addEventListener("error", this.onError)
+          this.el.addEventListener("load", this.onLoad)
+          this.check()
+        },
+        updated() { this.check() },
+        destroyed() {
+          clearTimeout(this.timer)
+          this.el.removeEventListener("error", this.onError)
+          this.el.removeEventListener("load", this.onLoad)
+        },
+        check() {
+          if (this.el.complete && this.el.naturalWidth === 0) this.retry()
+        },
+        retry() {
+          if (this.tries >= 3) return
+          this.tries += 1
+          clearTimeout(this.timer)
+          this.timer = setTimeout(() => {
+            const url = new URL(this.el.getAttribute("src"), window.location.href)
+            url.searchParams.set("retry", String(this.tries))
+            this.el.src = url.pathname + url.search
+          }, 200 * this.tries)
+        }
+      }
+    </script>
     <span
       :if={!@photo}
       id={@id}

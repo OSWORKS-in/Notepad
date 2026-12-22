@@ -12,9 +12,9 @@ defmodule Notepad.Export do
   looked up through `Notepad.Notes.visible_to/1`, so an ID the user may not
   see is left out, never exported.
 
-  Several notes go in one file: for Excel and CSV, one row per note; for PDF
-  and Word, a .zip holding one file per note. Each export writes one entry to
-  the activity log.
+  One note is saved as one file, named after it, in the chosen format.
+  Several notes are saved as one .zip holding a file per note, whatever the
+  format. Each export writes one entry to the activity log.
   """
 
   import Ecto.Query
@@ -126,17 +126,15 @@ defmodule Notepad.Export do
 
   defp to_id(_), do: -1
 
-  # One note gets a file named after it; several share one file.
-  defp single({:note, _}, [id]), do: id
-  defp single({:ids, _}, [id]), do: id
+  # One note, however it was chosen (the open note, one ticked note, or
+  # "all" when there is only one), gets a plain file named after it.
+  defp single(_scope, [id]), do: id
   defp single(_scope, _ids), do: nil
 
-  # Several notes as PDF or Word: a .zip whose name says which, so a PDF and
-  # a Word export made together are easy to tell apart.
-  defp file_name(format, nil) when format in [:pdf, :docx],
+  # Several notes: a .zip whose name says which format it holds, so exports
+  # made one after another in different formats are easy to tell apart.
+  defp file_name(format, nil),
     do: Files.bulk_name("#{LocalTime.file_stamp()}-#{ext(format)}", "zip")
-
-  defp file_name(format, nil), do: Files.bulk_name(LocalTime.file_stamp(), ext(format))
 
   defp file_name(format, id) do
     title = Repo.one!(from n in Note, where: n.id == ^id, select: n.title)
@@ -150,8 +148,25 @@ defmodule Notepad.Export do
 
   # ── Writing ───────────────────────────────────────────────────────────
 
-  defp write(:csv, _single, ids, part, _work), do: {:ok, CsvFile.write(part, items(ids, false))}
-  defp write(:xlsx, _single, ids, part, _work), do: {:ok, Excel.write(part, items(ids, false))}
+  defp write(:csv, id, ids, part, _work) when is_integer(id),
+    do: {:ok, CsvFile.write(part, items(ids, false))}
+
+  defp write(:xlsx, id, ids, part, _work) when is_integer(id),
+    do: {:ok, Excel.write(part, items(ids, false))}
+
+  # Several notes as Excel or CSV: one file per note, with the same columns
+  # and one row, in a .zip.
+  defp write(format, nil, ids, part, work) when format in [:csv, :xlsx] do
+    names =
+      for item <- items(ids, false) do
+        name = Files.note_name(item.id, item.title, ext(format))
+        path = Path.join(work, name)
+        if format == :csv, do: CsvFile.write(path, [item]), else: Excel.write(path, [item])
+        name
+      end
+
+    zip(part, work, names)
+  end
 
   defp write(:docx, id, ids, part, _work) when is_integer(id) do
     [item] = Enum.to_list(items(ids, true))

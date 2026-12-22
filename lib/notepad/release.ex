@@ -5,18 +5,10 @@ defmodule Notepad.Release do
 
   ## The support recovery tool (change request D)
 
-  Gives an Admin a temporary password when nobody can sign in as an Admin. It
-  needs the computer's administrator rights, which the wrappers check before
-  they start it:
-
-    * Linux and macOS: `sudo osworks-notepad recover-admin`
-      (`packaging/osworks-notepad`)
-    * Windows: Start menu, OSWORKS Notepad Recovery
-      (`packaging/windows/recover-admin.cmd`)
-
-  Both run
-
-      bin/notepad eval "Notepad.Release.recover_admin(System.argv())" [--user NAME | --new NAME]
+  Gives an Admin a temporary password when nobody can sign in as an Admin.
+  It needs the computer's administrator rights, which the wrappers
+  (`packaging/osworks-notepad`, `packaging/windows/recover-admin.cmd`) check
+  before they start `recover_admin/1`.
 
   With no arguments it asks which Admin to recover. For OSWORKS technical
   support only; how to use it is in the internal support guide, not here.
