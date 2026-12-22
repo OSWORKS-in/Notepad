@@ -41,7 +41,13 @@ defmodule NotepadWeb.PageControllerTest do
         assert [_] = doc |> LazyHTML.query("section##{first}.doc-section") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query("h2##{first}-title") |> Enum.to_list()
         assert [_] = doc |> LazyHTML.query(".doc-top #doc-logo") |> Enum.to_list()
-        assert [] = doc |> LazyHTML.query("#doc-print, #doc-back, [data-print]") |> Enum.to_list()
+        assert [] = doc |> LazyHTML.query("#doc-print, [data-print]") |> Enum.to_list()
+
+        # Back, at the top right: to sign in, for someone signed out.
+        assert [back] =
+                 doc |> LazyHTML.query(".doc-top #doc-top-back[href='/login']") |> Enum.to_list()
+
+        assert LazyHTML.text(back) =~ "Back to sign in"
         assert [] = doc |> LazyHTML.query("#doc-toc, #doc-summary, .doc-point") |> Enum.to_list()
         assert body =~ "OSWORKS"
         assert body =~ "office@osworks.in"
@@ -91,6 +97,28 @@ defmodule NotepadWeb.PageControllerTest do
 
       assert [_] = doc |> LazyHTML.query("#doc") |> Enum.to_list()
       assert [_] = doc |> LazyHTML.query("#doc-footer-back[href='/']") |> Enum.to_list()
+      assert [top] = doc |> LazyHTML.query("#doc-top-back[href='/']") |> Enum.to_list()
+      assert LazyHTML.text(top) =~ "Back to Notepad"
+    end
+
+    test "Back returns to the page that linked here, on this server only", %{conn: conn} do
+      conn = sign_in(conn, user_fixture())
+
+      back = fn referer ->
+        conn
+        |> put_req_header("referer", referer)
+        |> get(~p"/terms")
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#doc-top-back")
+        |> LazyHTML.attribute("href")
+      end
+
+      assert back.("http://www.example.com/account?tab=about") == ["/account?tab=about"]
+      assert back.("https://evil.example.org/account") == ["/"]
+      assert back.("http://www.example.com/privacy") == ["/"]
+      assert back.("http://www.example.com//evil.example.org") == ["/"]
+      assert back.("not a url") == ["/"]
     end
 
     test "are linked from sign in", %{conn: conn} do

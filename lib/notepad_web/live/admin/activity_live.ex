@@ -128,10 +128,14 @@ defmodule NotepadWeb.Admin.ActivityLive do
         format_only: details["format_only"] == true,
         net_unchanged: details["net_unchanged"] == true,
         restored: restored_text(details["restored_from"]),
-        changes:
+        # Only which fields changed: the old and new text stay in the stored
+        # entry (FR-13) but are not shown.
+        changed:
           details
           |> Map.drop(~w(title_now session saves format_only net_unchanged restored_from))
+          |> Map.keys()
           |> Enum.sort()
+          |> Enum.map(&changed_label/1)
       )
 
     ~H"""
@@ -152,16 +156,10 @@ defmodule NotepadWeb.Admin.ActivityLive do
           <.icon name="hero-arrow-uturn-left-micro" class="size-3 text-ink-4" /> {@restored}
         </span>
       </p>
-      <dl class="log-changes">
-        <%= for {field, %{"old" => old, "new" => new}} <- @changes do %>
-          <dt>{field_label(field)}</dt>
-          <dd>
-            <span class="tabular text-neg line-through decoration-neg/40">{value(field, old)}</span>
-            <.icon name="hero-arrow-right-micro" class="mx-1 size-3 align-[-1px] text-ink-4" />
-            <span class="tabular text-pos">{value(field, new)}</span>
-          </dd>
-        <% end %>
-      </dl>
+      <p :if={@changed != []} class="log-changed">
+        <span class="text-ink-3">Changed:</span>
+        <span :for={label <- @changed} class="log-field">{label}</span>
+      </p>
     </div>
     """
   end
@@ -301,6 +299,8 @@ defmodule NotepadWeb.Admin.ActivityLive do
 
   defp field_label("amount_paise"), do: "amount"
   defp field_label(field), do: field
+
+  defp changed_label(field), do: field |> field_label() |> String.capitalize()
 
   defp value("amount_paise", nil), do: "none"
   defp value("amount_paise", paise), do: Money.format(paise)

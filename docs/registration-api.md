@@ -50,7 +50,9 @@ Notepad does exactly that. For an install that is already verified it answers **
 
 `app` may be added; when it is left out the service reads `"notepad"`. Notepad leaves it out.
 
-- **Without** a token, for the first registration: **200** `{"token": "…"}`. The registration is now verified.
+- **Without** a token, for the first registration: **200** `{"token": "…"}`. The registration is now verified, and
+  the service emails a short thank-you ("Thanks for registering Notepad"). That email is a best effort: if it fails,
+  the registration still stands.
 - **With** the bearer token, for an email change: **200** `{"status": "email_changed"}`. The new address replaces
   the old one.
 

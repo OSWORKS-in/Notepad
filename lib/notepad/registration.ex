@@ -56,7 +56,7 @@ defmodule Notepad.Registration do
   def key_holder?(_user), do: false
 
   @doc """
-  The registered email for the sign-in screen, masked: `ra•••@gmail.com`
+  The registered email for the sign-in screen, masked: `ra•••@g•••.com`
   (CR-C3). Nil when the install is not registered.
   """
   @spec masked_email() :: String.t() | nil
@@ -67,12 +67,34 @@ defmodule Notepad.Registration do
     end
   end
 
-  @doc false
+  @doc """
+  Hides most of an email address: the first two letters of the name, the first
+  letter of the domain and its last part.
+
+      iex> Notepad.Registration.mask("arjun.kumar@example.co.in")
+      "ar•••@e•••.in"
+      iex> Notepad.Registration.mask("a@localhost")
+      "a•••@l•••"
+      iex> Notepad.Registration.mask("not an address")
+      "•••"
+  """
   @spec mask(String.t()) :: String.t()
   def mask(email) do
     case String.split(email, "@", parts: 2) do
-      [local, domain] -> String.slice(local, 0, 2) <> "•••@" <> domain
-      _ -> "•••"
+      [local, domain] when local != "" and domain != "" ->
+        String.slice(local, 0, 2) <> "•••@" <> mask_domain(domain)
+
+      _ ->
+        "•••"
+    end
+  end
+
+  defp mask_domain(domain) do
+    first = String.first(domain)
+
+    case domain |> String.split(".") |> Enum.reject(&(&1 == "")) do
+      [_, _ | _] = parts -> first <> "•••." <> List.last(parts)
+      _ -> first <> "•••"
     end
   end
 
