@@ -124,7 +124,7 @@ defmodule NotepadWeb.NotesLiveTest do
       # The note stays open beside the list, which now shows it; the editor
       # keeps its key so the text being typed is not replaced.
       assert_patch(view, ~p"/notes/#{id}")
-      assert has_element?(view, "#notes-#{id} .note-row[aria-current=true]", "Milk")
+      assert has_element?(view, "#notes-#{id}.note-row[aria-current=true]", "Milk")
       assert has_element?(view, "#rt-new")
     end
 
@@ -155,7 +155,7 @@ defmodule NotepadWeb.NotesLiveTest do
       view |> element("#close-editor") |> render_click()
       assert [_] = note_updates(note.id)
 
-      view |> element("#notes-#{note.id} .note-row") |> render_click()
+      view |> element("#notes-#{note.id}.note-row") |> render_click()
       view |> element("#delete-note") |> render_click()
       assert has_element?(view, "#delete-dialog")
       view |> element("#confirm-delete") |> render_click()
@@ -264,9 +264,9 @@ defmodule NotepadWeb.NotesLiveTest do
       assert has_element?(view, "#editor-empty")
       refute has_element?(view, "#note-editor")
 
-      view |> element("#notes-#{a.id} .note-row") |> render_click()
+      view |> element("#notes-#{a.id}.note-row") |> render_click()
       assert_patch(view, ~p"/notes/#{a.id}")
-      assert has_element?(view, "#notes-#{a.id} .note-row[aria-current=true]")
+      assert has_element?(view, "#notes-#{a.id}.note-row[aria-current=true]")
       assert has_element?(view, "#notes-#{b.id}")
       assert has_element?(view, "#note_title[value=Rent]")
       assert has_element?(view, "#rt-content-#{a.id}", "December")
@@ -276,7 +276,7 @@ defmodule NotepadWeb.NotesLiveTest do
       refute has_element?(view, "#notes-#{a.id}")
       assert has_element?(view, "#rt-#{a.id}")
 
-      view |> element("#notes-#{b.id} .note-row") |> render_click()
+      view |> element("#notes-#{b.id}.note-row") |> render_click()
       assert_patch(view, ~p"/notes/#{b.id}?q=groc")
       assert has_element?(view, "#note_title[value=Groceries]")
     end
@@ -308,7 +308,7 @@ defmodule NotepadWeb.NotesLiveTest do
       view |> element("#close-editor") |> render_click()
       assert_patch(view, ~p"/")
       refute has_element?(view, "#note-form")
-      refute has_element?(view, "#notes-#{note.id} .note-row[aria-current=true]")
+      refute has_element?(view, "#notes-#{note.id}.note-row[aria-current=true]")
     end
 
     test "opening someone else's note by URL is refused (FR-08, AT-04)", %{conn: conn} do
@@ -390,11 +390,10 @@ defmodule NotepadWeb.NotesLiveTest do
 
     test "the topbar Export saves the open note as one file", %{conn: conn, user: user} do
       note = note_fixture(user, title: "Open one")
-      other = note_fixture(user, title: "Ticked one")
+      _other = note_fixture(user, title: "Another one")
       dir = tmp_folder("live-export-topbar")
 
       {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
-      view |> element("#select-note-#{other.id}") |> render_click()
       view |> element("#export-toggle") |> render_click()
       assert has_element?(view, "#export-scope", "open note")
 
@@ -435,46 +434,15 @@ defmodule NotepadWeb.NotesLiveTest do
       assert file =~ ~r/^notepad-notes-.+-xlsx\.zip$/
     end
 
-    test "ticks notes in the list and exports just those", %{conn: conn, user: user} do
-      a = note_fixture(user, title: "Alpha")
-      b = note_fixture(user, title: "Beta")
-      c = note_fixture(user, title: "Gamma")
-      dir = tmp_folder("live-export-some")
-
+    test "notes in the list have no tick boxes and there is no selection bar",
+         %{conn: conn, user: user} do
+      note = note_fixture(user, title: "Alpha")
       {:ok, view, _html} = live(conn, ~p"/")
+
+      assert has_element?(view, "#notes-#{note.id}")
+      refute has_element?(view, "#notes input[type=checkbox]")
+      refute has_element?(view, "#select-note-#{note.id}")
       refute has_element?(view, "#selection-bar")
-
-      view |> element("#select-note-#{a.id}") |> render_click()
-      view |> element("#select-note-#{c.id}") |> render_click()
-      assert has_element?(view, "#selection-count", "2 selected")
-
-      view |> element("#select-note-#{c.id}") |> render_click()
-      view |> element("#select-note-#{b.id}") |> render_click()
-      view |> element("#selection-export") |> render_click()
-      assert has_element?(view, "#export-scope", "2 selected")
-
-      view
-      |> form("#export-form", export: %{folder: dir, format: "csv"})
-      |> render_submit()
-
-      assert render_async(view) =~ "Exported 2 notes"
-      [file] = File.ls!(dir)
-      assert file =~ ~r/-csv\.zip$/
-      {:ok, entries} = :zip.unzip(String.to_charlist(Path.join(dir, file)), [:memory])
-
-      assert entries |> Enum.map(&List.to_string(elem(&1, 0))) |> Enum.sort() ==
-               ["#{a.id} - Alpha.csv", "#{b.id} - Beta.csv"]
-
-      refute has_element?(view, "#selection-bar"), "the selection is cleared after export"
-    end
-
-    test "Clear empties the selection", %{conn: conn, user: user} do
-      a = note_fixture(user, title: "Alpha")
-      {:ok, view, _html} = live(conn, ~p"/")
-      view |> element("#select-note-#{a.id}") |> render_click()
-      view |> element("#selection-clear") |> render_click()
-      refute has_element?(view, "#selection-bar")
-      refute has_element?(view, "#select-note-#{a.id}[checked]")
     end
   end
 
@@ -608,7 +576,7 @@ defmodule NotepadWeb.NotesLiveTest do
       assert row_ids(view) == ["notes-#{a.id}", "notes-#{b.id}", "notes-#{c.id}"]
 
       # Opening a note keeps the sort.
-      assert has_element?(view, ~s|#notes-#{c.id} .note-row[href="/notes/#{c.id}?sort=pinned"]|)
+      assert has_element?(view, ~s|#notes-#{c.id}.note-row[href="/notes/#{c.id}?sort=pinned"]|)
 
       view |> element("#sort-toggle") |> render_click()
       assert_patch(view, ~p"/")
@@ -630,7 +598,7 @@ defmodule NotepadWeb.NotesLiveTest do
       for note <- [c, b, a] do
         {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
         assert row_ids(view) == newest_first
-        assert has_element?(view, "#notes-#{note.id} .note-row[aria-current]")
+        assert has_element?(view, "#notes-#{note.id}.note-row[aria-current]")
       end
     end
 
