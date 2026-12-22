@@ -74,9 +74,9 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Portable `.npbak` backups with SHA-256 checksums that move between SQLite and PostgreSQL
 - Automatic daily backups (the newest 7 are kept) and one-click backup to a USB drive
 - Three-step verified restore: type `RESTORE` to confirm, and a backup is made automatically first
-- Export to PDF, Word (.docx), Excel (.xlsx) or UTF-8 CSV: the open note on its own, the notes ticked in the list, or every note you can see
+- Export to PDF, Word (.docx), Excel (.xlsx) or UTF-8 CSV: the open note on its own, or every note you can see
   - With a note open, **Export** saves that note as one file named after it, such as `12 - Rent receipt.pdf`; never a `.zip`
-  - With no note open, **Export** saves every note (or the ticked ones) as one `.zip` holding a file per note, in the chosen format
+  - With no note open, **Export** saves every note you can see as one `.zip` holding a file per note, in the chosen format
   - One note always gives a plain file; several notes always give a `.zip`
   - PDF and Word keep the note's formatting: headings, alignment, lists, task lists, tables, quotes, code and pictures, with Tamil and Hindi text and ₹ amounts shown correctly
 

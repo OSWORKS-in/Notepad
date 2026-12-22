@@ -3,8 +3,8 @@ defmodule NotepadWeb.NotesLive do
   The notes screen: the list of notes (FR-09) beside the open note (FR-06)
   and its side panel.
 
-  The list has search (FR-10), paging and export (FR-18): the open note, the
-  ticked notes or all of them, as PDF, Word, Excel or CSV (`Notepad.Export`). Amounts
+  The list has search (FR-10), paging and export (FR-18): the open note as one
+  file, or all notes as one .zip, as PDF, Word, Excel or CSV (`Notepad.Export`). Amounts
   (FR-11) are still stored and exported but no longer shown or typed here,
   at the client's request. It is newest first; the sort button can put the notes the
   user pinned on top, then the ones they starred. An Admin sees every note;
@@ -56,9 +56,9 @@ defmodule NotepadWeb.NotesLive do
           icon="hero-arrow-down-tray"
           phx-click="toggle_export"
           title={
-            if MapSet.size(@selection) > 0,
-              do: "Export the selected notes",
-              else: "Export notes to PDF, Word, Excel or CSV"
+            if @note && @note.id,
+              do: "Export the open note to PDF, Word, Excel or CSV",
+              else: "Export all notes to PDF, Word, Excel or CSV"
           }
         >
           <span class="hidden sm:inline">Export</span>
@@ -134,74 +134,40 @@ defmodule NotepadWeb.NotesLive do
             </.link>
           </div>
 
-          <div
-            :if={MapSet.size(@selection) > 0}
-            id="selection-bar"
-            class="selection-bar"
-            role="toolbar"
-            aria-label="Selected notes"
-          >
-            <span id="selection-count" class="selection-count">
-              {MapSet.size(@selection)} selected
-            </span>
-            <.button
-              id="selection-export"
-              size="sm"
-              variant="primary"
-              icon="hero-arrow-down-tray"
-              phx-click="export_selected"
-            >
-              Export
-            </.button>
-            <.button id="selection-clear" size="sm" variant="ghost" phx-click="clear_selection">
-              Clear
-            </.button>
-          </div>
-
           <div id="notes" class="note-list" phx-update="stream">
             <div id="notes-empty" class="hidden only:block">
               <.empty_state icon={empty_icon(@q)} title={empty_title(@q)}>
                 {empty_text(@q)}
               </.empty_state>
             </div>
-            <div :for={{dom_id, note} <- @streams.notes} id={dom_id} class="note-item">
-              <label class="note-select" title="Select for export">
-                <input
-                  type="checkbox"
-                  id={"select-note-#{note.id}"}
-                  checked={MapSet.member?(@selection, note.id)}
-                  phx-click="toggle_select"
-                  phx-value-id={note.id}
-                  aria-label={"Select “#{note.title}”"}
-                />
-              </label>
-              <.link
-                patch={note_path(note.id, @q, @sort, @page.page)}
-                class="note-row"
-                aria-current={note.id == @selected_id && "true"}
-              >
-                <span class="note-row-title">
-                  <span :if={note.pinned} class="note-row-mark" title="Pinned">
-                    <.icon name="np-pin-solid" class="note-row-pin size-3" />
-                    <span class="sr-only">Pinned:</span>
-                  </span>
-                  <span class="truncate">{note.title}</span>
-                  <span :if={note.starred} class="note-row-mark" title="Starred">
-                    <.icon name="hero-star-solid" class="note-row-star size-3" />
-                    <span class="sr-only">(starred)</span>
-                  </span>
+            <.link
+              :for={{dom_id, note} <- @streams.notes}
+              id={dom_id}
+              patch={note_path(note.id, @q, @sort, @page.page)}
+              class="note-row"
+              aria-current={note.id == @selected_id && "true"}
+            >
+              <span class="note-row-title">
+                <span :if={note.pinned} class="note-row-mark" title="Pinned">
+                  <.icon name="np-pin-solid" class="note-row-pin size-3" />
+                  <span class="sr-only">Pinned:</span>
                 </span>
-                <span class="note-row-time" title={LocalTime.format(note.updated_at)}>
-                  {LocalTime.short(note.updated_at)}
+                <span class="truncate">{note.title}</span>
+                <span :if={note.starred} class="note-row-mark" title="Starred">
+                  <.icon name="hero-star-solid" class="note-row-star size-3" />
+                  <span class="sr-only">(starred)</span>
                 </span>
-                <span class="note-row-preview">{preview(note.body)}</span>
-                <span :if={@admin?} class="note-row-owner">
-                  <.avatar user={note.owner} size="sm" />
-                  {display_name(note.owner)}
-                  <span :if={note.owner_id == @current_user.id} class="text-ink-4">(you)</span>
-                </span>
-              </.link>
-            </div>
+              </span>
+              <span class="note-row-time" title={LocalTime.format(note.updated_at)}>
+                {LocalTime.short(note.updated_at)}
+              </span>
+              <span class="note-row-preview">{preview(note.body)}</span>
+              <span :if={@admin?} class="note-row-owner">
+                <.avatar user={note.owner} size="sm" />
+                {display_name(note.owner)}
+                <span :if={note.owner_id == @current_user.id} class="text-ink-4">(you)</span>
+              </span>
+            </.link>
           </div>
 
           <footer :if={@page.total_pages > 1} class="list-foot">
@@ -419,7 +385,6 @@ defmodule NotepadWeb.NotesLive do
      |> assign(:export_scope, :all)
      |> assign(:export_format, if(Export.pdf_available?(), do: "pdf", else: "docx"))
      |> assign(:pdf_available, Export.pdf_available?())
-     |> assign(:selection, MapSet.new())
      |> assign(:exporting, false)
      |> assign(:drives, [])
      |> stream(:versions, [])
@@ -797,19 +762,14 @@ defmodule NotepadWeb.NotesLive do
      )}
   end
 
-  # The topbar button exports the open note; with no note open, the ticked
-  # notes, or every note when none is ticked. The selection bar exports the
-  # ticked notes, and the open note's button that note.
+  # The topbar button exports the open note as one file; with no note open,
+  # every note as one .zip. The open note's own button exports that note.
   def handle_event("toggle_export", _params, socket) do
     if socket.assigns.export_form do
       {:noreply, assign(socket, :export_form, nil)}
     else
       {:noreply, open_export(socket, topbar_scope(socket))}
     end
-  end
-
-  def handle_event("export_selected", _params, socket) do
-    {:noreply, open_export(socket, selection_scope(socket))}
   end
 
   def handle_event("export_note", _params, socket) do
@@ -842,29 +802,6 @@ defmodule NotepadWeb.NotesLive do
      |> start_async(:export, fn ->
        Export.export(user, %{format: format, scope: scope, folder: folder})
      end)}
-  end
-
-  # Ticking a row's box: the browser shows the tick, the server keeps the
-  # set, across pages and searches.
-  def handle_event("toggle_select", %{"id" => id}, socket) do
-    case Integer.parse(to_string(id)) do
-      {id, ""} ->
-        selection = socket.assigns.selection
-
-        selection =
-          if MapSet.member?(selection, id),
-            do: MapSet.delete(selection, id),
-            else: MapSet.put(selection, id)
-
-        {:noreply, assign(socket, :selection, selection)}
-
-      _ ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("clear_selection", _params, socket) do
-    {:noreply, socket |> assign(:selection, MapSet.new()) |> reload_list()}
   end
 
   # ── Saving ────────────────────────────────────────────────────────────
@@ -1116,11 +1053,6 @@ defmodule NotepadWeb.NotesLive do
 
   @impl true
   def handle_async(:export, {:ok, {:ok, %{path: path, count: count}}}, socket) do
-    socket =
-      if match?({:ids, _}, socket.assigns.export_scope),
-        do: socket |> assign(:selection, MapSet.new()) |> reload_list(),
-        else: socket
-
     {:noreply,
      socket
      |> assign(exporting: false, export_form: nil)
@@ -1181,14 +1113,7 @@ defmodule NotepadWeb.NotesLive do
   defp topbar_scope(socket) do
     case socket.assigns.note do
       %{id: id} when is_integer(id) -> {:note, id}
-      _ -> selection_scope(socket)
-    end
-  end
-
-  defp selection_scope(socket) do
-    case MapSet.to_list(socket.assigns.selection) do
-      [] -> :all
-      ids -> {:ids, ids}
+      _ -> :all
     end
   end
 
@@ -1203,13 +1128,6 @@ defmodule NotepadWeb.NotesLive do
 
   defp scope_text({:note, _id}, _total, _admin?), do: "Saves the open note as one file."
 
-  defp scope_text({:ids, ids}, _total, _admin?) do
-    case length(ids) do
-      1 -> "Saves the selected note."
-      n -> "Saves the #{n} selected notes."
-    end
-  end
-
   defp scope_text(:all, total, admin?) do
     whose = if admin?, do: "every note", else: "all your notes"
 
@@ -1222,7 +1140,7 @@ defmodule NotepadWeb.NotesLive do
   # One note is saved as one file, several as a .zip with a file per note.
   defp result_text(format, scope, total) do
     single? =
-      match?({:note, _}, scope) or match?({:ids, [_]}, scope) or (scope == :all and total == 1)
+      match?({:note, _}, scope) or (scope == :all and total == 1)
 
     case {to_string(format), single?} do
       {"pdf", true} -> "One PDF file, named after the note."
