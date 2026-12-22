@@ -434,6 +434,61 @@ defmodule NotepadWeb.NotesLiveTest do
       assert file =~ ~r/^notepad-notes-.+-xlsx\.zip$/
     end
 
+    test "imports one CSV file as a new note and opens it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#import-toggle") |> render_click()
+      assert has_element?(view, "#import-panel")
+      assert has_element?(view, "#import-drop")
+      assert has_element?(view, "#import-submit[disabled]")
+
+      file =
+        file_input(view, "#import-form", :import, [
+          %{name: "people.csv", content: "Name,Age\r\nAsha,30\r\n", type: "text/csv"}
+        ])
+
+      render_upload(file, "people.csv")
+      assert has_element?(view, "#import-file", "people.csv")
+      refute has_element?(view, "#import-submit[disabled]")
+
+      view |> form("#import-form") |> render_submit()
+      html = render_async(view)
+      assert html =~ "Imported “people” as a new note."
+
+      note = Repo.one!(from n in Note, where: n.title == "people")
+      assert_patch(view, ~p"/notes/#{note.id}")
+      refute has_element?(view, "#import-panel")
+      assert note.body =~ "Asha"
+    end
+
+    test "a file that cannot be imported shows why, in the sheet", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#import-toggle") |> render_click()
+
+      file =
+        file_input(view, "#import-form", :import, [
+          %{name: "fake.docx", content: "not a zip", type: "application/octet-stream"}
+        ])
+
+      render_upload(file, "fake.docx")
+      view |> form("#import-form") |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#import-panel #import-error", "not a Word file")
+      refute Repo.exists?(from n in Note, where: n.title == "fake")
+    end
+
+    test "only PDF, Word, Excel and CSV files can be chosen", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#import-toggle") |> render_click()
+
+      file =
+        file_input(view, "#import-form", :import, [
+          %{name: "run.exe", content: "MZ", type: "application/octet-stream"}
+        ])
+
+      assert {:error, [[_ref, :not_accepted]]} = render_upload(file, "run.exe")
+    end
+
     test "notes in the list have no tick boxes and there is no selection bar",
          %{conn: conn, user: user} do
       note = note_fixture(user, title: "Alpha")

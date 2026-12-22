@@ -239,6 +239,21 @@ defmodule NotepadWeb.AdminLiveTest do
       assert has_element?(view, "#entries", "Removed the photo")
       refute render(view) =~ "%{"
     end
+
+    test "shows an import with the file it came from", %{conn: conn} do
+      user = user_fixture()
+      dir = tmp_folder("activity-import")
+      path = Path.join(dir, "people.csv")
+      File.write!(path, "Name,Age\r\nAsha,30\r\n")
+      {:ok, note, false} = Notepad.Import.import_file(user, %{path: path, name: "people.csv"})
+
+      {:ok, view, _html} = live(conn, ~p"/admin/activity")
+      assert has_element?(view, "#filter_action option[value='note_import']", "Note import")
+
+      view |> form("#filter-form", filter: %{action: "note_import"}) |> render_change()
+      assert has_element?(view, "#entries", "##{note.id}")
+      assert has_element?(view, "#entries .log-note", "From people.csv")
+    end
   end
 
   describe "backup and restore (FR-15, FR-17)" do

@@ -100,6 +100,8 @@ defmodule Notepad.ExportTest do
 
   defp xpath(doc, path), do: :xmerl_xpath.string(String.to_charlist(path), doc)
 
+  defp text(node), do: node |> elem(4) |> List.to_string()
+
   defp last_export do
     Repo.one!(from e in Entry, where: e.action == "export", order_by: [desc: e.id], limit: 1)
   end
@@ -139,36 +141,78 @@ defmodule Notepad.ExportTest do
       assert id == note.id
     end
 
-    test "Excel: one typed row", %{user: user, dir: dir} do
+    test "Excel: laid out like the note, on a sheet named after it", %{user: user, dir: dir} do
       note = rich_note(user)
       assert {:ok, %{path: path}} = export(user, "xlsx", {:note, note.id}, dir)
       assert Path.extname(path) == ".xlsx"
 
       parts = unzip(path)
-      sheet = xml(parts["xl/worksheets/sheet1.xml"])
-      assert xpath(sheet, "//sheetData/row") |> length() == 2
-      assert xpath(sheet, "//pane[@state='frozen']") != []
-      assert xpath(sheet, "//autoFilter") != []
+      assert [_] = parts["xl/workbook.xml"] |> xml() |> xpath("//sheet[@name='Rent Dec Jan']")
 
-      [amount] = xpath(sheet, "//row[@r='2']/c[@r='D2']/v/text()")
-      assert amount |> elem(4) |> to_string() |> Float.parse() == {1234.5, ""}
-      assert [_] = xpath(sheet, "//row[@r='2']/c[@r='E2'][not(@t)]/v")
-      assert [_] = xpath(sheet, "//row[@r='2']/c[@r='B2'][@t='inlineStr']")
-      assert xml(parts["xl/styles.xml"]) |> xpath("//numFmt") |> length() == 2
+      sheet = xml(parts["xl/worksheets/sheet1.xml"])
+      labels = for t <- xpath(sheet, "//c[starts-with(@r,'A')]/is/t/text()"), do: text(t)
+      assert Enum.take(labels, 5) == ["Title", "Owner", "Amount (₹)", "Created", "Updated"]
+
+      [amount] = xpath(sheet, "//c[@r='B3']/v/text()")
+      assert amount |> text() |> Float.parse() == {1234.5, ""}
+      assert [_] = xpath(sheet, "//c[@r='B4'][not(@t)]/v")
+
+      all = for t <- xpath(sheet, "//is/t/text()"), do: text(t)
+      assert "Heading" in all
+      assert "• one" in all
+      assert "3. three" in all
+      assert "☑ done" in all
+      assert "let x = 1" in all
+      assert "Head" in all and "Cell" in all
+      assert "[Picture]" in all
+      assert Enum.any?(all, &(&1 =~ "வணக்கம் ₹ & <tag>"))
+
+      assert xpath(sheet, "//mergeCell") != []
+      assert [_] = xpath(sheet, "//pageSetup[@fitToWidth='1']")
+      assert Map.has_key?(parts, "customXml/item1.xml")
     end
 
-    test "CSV: one row, formula-safe", %{user: user, dir: dir} do
-      note = note_fixture(user, title: "=SUM(A1)", body: "hi")
+    test "Excel sheet names are ones Excel accepts" do
+      alias Notepad.Export.Excel
+      assert Excel.sheet_name("a[b]:c*d?e/f\\g") == "a b c d e f g"
+      assert Excel.sheet_name("'quoted'") == "quoted"
+      assert Excel.sheet_name("History") == "History note"
+      assert Excel.sheet_name("   ") == "Note"
+      assert String.length(Excel.sheet_name(String.duplicate("x", 40))) == 31
+    end
+
+    test "CSV: details, a blank row, then the content; formula-safe", %{user: user, dir: dir} do
+      note = note_fixture(user, title: "=SUM(A1)", body: "-1 + 2\n@home", amount: "12.5")
       assert {:ok, %{path: path}} = export(user, :csv, {:note, note.id}, dir)
       assert Path.basename(path) == "#{note.id} - =SUM(A1).csv"
 
-      [_header, row] =
-        path
-        |> File.read!()
+      data = File.read!(path)
+      assert "\uFEFF" <> _ = data
+
+      rows =
+        data
         |> String.trim_leading("\uFEFF")
         |> Notepad.Export.CSV.parse_string(skip_headers: false)
 
-      assert Enum.at(row, 1) == "'=SUM(A1)"
+      assert [
+               ["Title", "'=SUM(A1)"],
+               ["Owner", "uma"],
+               ["Amount (₹)", "12.50"],
+               ["Created", _],
+               ["Updated", _],
+               [""] | content
+             ] = rows
+
+      assert content == [["'-1 + 2"], ["'@home"]]
+    end
+
+    test "CSV: a table keeps one cell per column", %{user: user, dir: dir} do
+      note = rich_note(user)
+      assert {:ok, %{path: path}} = export(user, :csv, {:note, note.id}, dir)
+      text = File.read!(path)
+      assert text =~ "\r\nHead\r\nCell\r\n"
+      assert text =~ "• one"
+      assert text =~ "    quoted"
     end
 
     test "a note the actor cannot see is not found", %{user: user, other: other, dir: dir} do
@@ -198,7 +242,7 @@ defmodule Notepad.ExportTest do
       refute Map.has_key?(details, "note")
     end
 
-    test "Excel and CSV in a .zip, one file per note with one row", %{user: user, dir: dir} do
+    test "Excel and CSV in a .zip, one file per note", %{user: user, dir: dir} do
       a = note_fixture(user, title: "Alpha")
       b = note_fixture(user, title: "Beta")
 
@@ -211,7 +255,7 @@ defmodule Notepad.ExportTest do
 
       for {_name, book} <- books do
         sheet = book |> unzip_binary() |> Map.fetch!("xl/worksheets/sheet1.xml") |> xml()
-        assert length(xpath(sheet, "//*[local-name()='row']")) == 2
+        assert length(xpath(sheet, "//*[local-name()='row']")) == 6
       end
 
       assert {:ok, %{path: path, count: 2}} = export(user, :csv, {:ids, [a.id, b.id]}, dir)
@@ -220,7 +264,7 @@ defmodule Notepad.ExportTest do
       assert map_size(files) == 2
 
       for {_name, csv} <- files do
-        assert csv |> String.trim_trailing("\r\n") |> String.split("\r\n") |> length() == 2
+        assert csv |> String.trim_trailing("\r\n") |> String.split("\r\n") |> length() == 7
       end
     end
 

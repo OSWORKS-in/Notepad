@@ -18,10 +18,15 @@
 //!
 //! Exit code 0 when every PDF was written; otherwise 1, with one line per
 //! failed job on stderr.
+//!
+//! For importing, `osworks-notepad-pdf --read <pdf> --out <json>` writes what
+//! Notepad needs from a PDF (see `read.rs`).
 
 // On Windows, run without opening a console window; Notepad reads the
 // output through pipes.
 #![windows_subsystem = "windows"]
+
+mod read;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -43,10 +48,16 @@ struct Job {
     output: PathBuf,
 }
 
-struct Args {
-    template: PathBuf,
-    fonts: Option<PathBuf>,
-    jobs: PathBuf,
+enum Args {
+    Make {
+        template: PathBuf,
+        fonts: Option<PathBuf>,
+        jobs: PathBuf,
+    },
+    Read {
+        input: PathBuf,
+        output: PathBuf,
+    },
 }
 
 /// One compile: the template, a job folder as the root, and the shared fonts.
@@ -109,6 +120,8 @@ fn parse_args() -> Result<Args, String> {
     let mut template = None;
     let mut fonts = None;
     let mut jobs = None;
+    let mut input = None;
+    let mut output = None;
     let mut args = std::env::args_os().skip(1);
     while let Some(flag) = args.next() {
         let value = args
@@ -119,10 +132,18 @@ fn parse_args() -> Result<Args, String> {
             Some("--template") => template = Some(value),
             Some("--fonts") => fonts = Some(value),
             Some("--jobs") => jobs = Some(value),
+            Some("--read") => input = Some(value),
+            Some("--out") => output = Some(value),
             _ => return Err(format!("unknown option {}", flag.to_string_lossy())),
         }
     }
-    Ok(Args {
+    if let Some(input) = input {
+        return Ok(Args::Read {
+            input,
+            output: output.ok_or("--out is required")?,
+        });
+    }
+    Ok(Args::Make {
         template: template.ok_or("--template is required")?,
         fonts,
         jobs: jobs.ok_or("--jobs is required")?,
@@ -166,13 +187,23 @@ fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn run() -> Result<usize, String> {
-    let args = parse_args()?;
-    let text = fs::read_to_string(&args.template)
-        .map_err(|e| format!("cannot read {}: {e}", args.template.display()))?;
-    let jobs: Vec<Job> = fs::read(&args.jobs)
+    match parse_args()? {
+        Args::Read { input, output } => read::run(&input, &output).map(|()| 0),
+        Args::Make {
+            template,
+            fonts,
+            jobs,
+        } => make(&template, fonts.as_deref(), &jobs),
+    }
+}
+
+fn make(template: &Path, fonts: Option<&Path>, jobs: &Path) -> Result<usize, String> {
+    let text = fs::read_to_string(template)
+        .map_err(|e| format!("cannot read {}: {e}", template.display()))?;
+    let jobs: Vec<Job> = fs::read(jobs)
         .map_err(|e| e.to_string())
         .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
-        .map_err(|e| format!("cannot read {}: {e}", args.jobs.display()))?;
+        .map_err(|e| format!("cannot read {}: {e}", jobs.display()))?;
 
     let main = RootedPath::new(
         VirtualRoot::Project,
@@ -181,7 +212,7 @@ fn run() -> Result<usize, String> {
     .intern();
     let template = Source::new(main, text);
     let library = LazyHash::new(Library::default());
-    let fonts = load_fonts(args.fonts.as_deref());
+    let fonts = load_fonts(fonts);
 
     let mut failed = 0;
     for job in &jobs {

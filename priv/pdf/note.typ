@@ -11,6 +11,8 @@
 //   footer    the title, shortened, for the page footer
 //   content   the note's blocks, as Notepad stores them (Notepad.Notes.Content);
 //             a picture's "src" is a file beside note.json, with "width" in points
+//   restore   the name of a file beside note.json to attach to the PDF: the note
+//             as Notepad stores it, so the PDF can be imported back into Notepad
 
 #let note = json("note.json")
 
@@ -46,6 +48,14 @@
 )
 
 #set document(title: note.title)
+#if note.at("restore", default: none) != none {
+  pdf.attach(
+    note.restore,
+    relationship: "source",
+    mime-type: "application/json",
+    description: "This note, for importing into Notepad",
+  )
+}
 #set page(
   paper: "a4",
   margin: (x: 2cm, top: 2cm, bottom: 2.3cm),

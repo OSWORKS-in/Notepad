@@ -363,18 +363,3 @@ function table(el, opts) {
   })
   return [{type: "table", content}]
 }
-
-// The plain text of a document, for the word count shown while typing.
-export function plainText(doc) {
-  const parts = []
-  const walk = (node) => {
-    if (node.type === "text") parts.push(node.text)
-    else if (node.type === "hardBreak") parts.push("\n")
-    if (node.content) {
-      node.content.forEach(walk)
-      if (node.type !== "text" && node.type !== "doc") parts.push("\n")
-    }
-  }
-  walk(doc)
-  return parts.join("")
-}

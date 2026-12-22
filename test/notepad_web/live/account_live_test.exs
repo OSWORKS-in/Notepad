@@ -7,26 +7,44 @@ defmodule NotepadWeb.AccountLiveTest do
 
   setup :signed_in_user
 
-  test "opens on the Profile tab: photo, password and profile form", %{conn: conn} do
+  test "opens on Profile: a menu at the left, the photo, who you are and the form", %{
+    conn: conn,
+    user: user
+  } do
     {:ok, view, _html} = live(conn, ~p"/account")
 
-    assert has_element?(view, "#account-header")
-    assert has_element?(view, "#account-tab-profile[aria-selected='true']")
-    assert has_element?(view, "#profile-panel #photo-card #photo-form")
-    assert has_element?(view, "#profile-panel #password-panel #password-form")
-    assert has_element?(view, "#profile-panel #profile-info #profile-form")
+    assert has_element?(view, ".acct-nav #account-tab-profile[aria-selected='true']")
+    assert has_element?(view, ".acct-nav #account-tab-password")
+    assert has_element?(view, ".acct-nav #account-tab-sign-ins")
+    refute has_element?(view, "#account-tab-registration")
 
-    # Three cards side by side on a wide window: Photo | Profile | Password.
-    assert has_element?(view, "#profile-panel > #photo-card")
-    assert has_element?(view, "#profile-panel > #profile-info")
-    assert has_element?(view, "#profile-panel > #password-panel")
+    assert has_element?(view, "#profile-panel #account-header #account-name")
+    assert has_element?(view, "#account-username", user.username)
+    assert has_element?(view, "#account-role", "User")
+    assert has_element?(view, "#profile-panel #profile-form")
+    refute has_element?(view, "#password-form")
 
-    # No contact details are asked for.
+    # No photo: the person icon on the user's own colour, and a menu to add one.
+    assert has_element?(view, "span#account-avatar[class*='avatar-c'] .hero-user-solid")
+    assert has_element?(view, "#account-photo-menu #photo-form #photo-upload")
+    refute has_element?(view, "#photo-remove")
+
+    # Nothing changed yet, so there is nothing to save.
+    assert has_element?(view, "#profile-save[disabled]")
+    view |> form("#profile-form", user: %{first_name: "Asha"}) |> render_change()
+    refute has_element?(view, "#profile-save[disabled]")
+
     refute has_element?(view, "#user_email")
     refute has_element?(view, "#user_phone")
-    assert has_element?(view, "#profile-photo-initial")
-    refute has_element?(view, "#photo-remove")
     refute has_element?(view, "#sign-ins")
+  end
+
+  test "Change password is its own section", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/account?tab=password")
+
+    assert has_element?(view, "#account-tab-password[aria-selected='true']")
+    assert has_element?(view, "#password-panel #password-form")
+    refute has_element?(view, "#profile-form")
     # All three password boxes can be shown.
     assert view |> render() |> then(&Regex.scan(~r/data-reveal/, &1)) |> length() == 3
   end
@@ -54,7 +72,6 @@ defmodule NotepadWeb.AccountLiveTest do
     {:ok, view, _html} = live(conn, ~p"/account?tab=bogus")
     assert has_element?(view, "#account-tab-profile[aria-selected='true']")
 
-    # Old links to the password tab still find the password form.
     {:ok, view, _html} = live(conn, ~p"/account?tab=password")
     assert has_element?(view, "#password-form")
 
@@ -64,7 +81,7 @@ defmodule NotepadWeb.AccountLiveTest do
 
     view |> element("#account-tab-profile") |> render_click()
     assert_patch(view, ~p"/account")
-    assert has_element?(view, "#password-form")
+    assert has_element?(view, "#profile-form")
   end
 
   test "saves the profile and shows the chosen name", %{conn: conn, user: user} do
@@ -128,7 +145,6 @@ defmodule NotepadWeb.AccountLiveTest do
 
     render_upload(photo, "me.png")
 
-    assert has_element?(view, "#profile-photo-img")
     assert has_element?(view, "img#account-avatar.avatar-photo")
     assert has_element?(view, "#photo-remove")
     assert %{photo_updated_at: %DateTime{}} = Repo.get!(Accounts.User, user.id)
@@ -137,8 +153,8 @@ defmodule NotepadWeb.AccountLiveTest do
     assert has_element?(view, "#photo-remove-dialog")
     view |> element("#photo-remove-confirm") |> render_click()
 
-    refute has_element?(view, "#profile-photo-img")
-    assert has_element?(view, "#profile-photo-initial")
+    refute has_element?(view, "img#account-avatar")
+    assert has_element?(view, "span#account-avatar .hero-user-solid")
     assert %{photo_updated_at: nil} = Repo.get!(Accounts.User, user.id)
   end
 
@@ -189,7 +205,7 @@ defmodule NotepadWeb.AccountLiveTest do
   end
 
   test "changes the password with the current one", %{conn: conn, user: user} do
-    {:ok, view, _html} = live(conn, ~p"/account")
+    {:ok, view, _html} = live(conn, ~p"/account?tab=password")
 
     view
     |> form("#password-form",
@@ -205,7 +221,7 @@ defmodule NotepadWeb.AccountLiveTest do
   end
 
   test "a wrong current password is shown on the form", %{conn: conn, user: user} do
-    {:ok, view, _html} = live(conn, ~p"/account")
+    {:ok, view, _html} = live(conn, ~p"/account?tab=password")
 
     view
     |> form("#password-form",
@@ -222,7 +238,7 @@ defmodule NotepadWeb.AccountLiveTest do
   end
 
   test "an expired session is signed out on the next click (FR-04)", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/account")
+    {:ok, view, _html} = live(conn, ~p"/account?tab=password")
 
     Repo.update_all(Session,
       set: [last_seen_at: DateTime.add(DateTime.utc_now(), -16 * 60, :second)]

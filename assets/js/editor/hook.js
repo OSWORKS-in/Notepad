@@ -56,7 +56,6 @@ const SLASH_ITEMS = [
 ]
 
 export default {
-  // ── Life cycle ─────────────────────────────────────────────────────────
 
   mounted() {
     this.content = this.el.querySelector("[data-rt-content]")
@@ -140,8 +139,6 @@ export default {
     target.addEventListener(type, fn, opts)
     this.listeners.push([target, type, fn, opts])
   },
-
-  // ── Wiring ─────────────────────────────────────────────────────────────
 
   bindToolbar() {
     // Clicking a button must not take the selection out of the text.
@@ -317,8 +314,6 @@ export default {
       }
     })
   },
-
-  // ── Autosave ───────────────────────────────────────────────────────────
 
   payload() {
     return {
@@ -547,8 +542,6 @@ export default {
 
   closeLeaveDialog() {},
 
-  // ── Undo / redo ────────────────────────────────────────────────────────
-
   snapshot() {
     return {html: this.content.innerHTML, sel: this.selectionPath()}
   },
@@ -630,8 +623,6 @@ export default {
     this.select(range)
   },
 
-  // ── Selection helpers ──────────────────────────────────────────────────
-
   currentRange() {
     const sel = window.getSelection()
     if (!sel || sel.rangeCount === 0) return null
@@ -690,8 +681,6 @@ export default {
     const start = this.closestIn("p, h1, h2, h3, h4, h5, h6, div, pre")
     return all.length ? all : (start ? [start] : [])
   },
-
-  // ── Commands ───────────────────────────────────────────────────────────
 
   run(cmd, value) {
     if (cmd === "image") return this.pickImage()
@@ -1075,8 +1064,6 @@ export default {
     this.caretInto(next)
   },
 
-  // ── Removing tables ────────────────────────────────────────────────────
-
   // Backspace and Delete next to or around a table. Returns true when handled.
   tableKey(e) {
     const back = e.key === "Backspace"
@@ -1307,8 +1294,6 @@ export default {
     setTimeout(() => el.classList.remove("rt-flash"), 1200)
   },
 
-  // ── Keys ───────────────────────────────────────────────────────────────
-
   onKeydown(e) {
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
@@ -1476,8 +1461,6 @@ export default {
     this.changed()
   },
 
-  // ── Paste and drop ─────────────────────────────────────────────────────
-
   onPaste(e) {
     const data = e.clipboardData
     if (!data) return
@@ -1524,8 +1507,6 @@ export default {
     this.normalizeLists()
     this.changed()
   },
-
-  // ── The "/" menu ───────────────────────────────────────────────────────
 
   checkSlash() {
     const range = this.currentRange()
@@ -1633,8 +1614,6 @@ export default {
     }
   },
 
-  // ── Toolbar menus and state ────────────────────────────────────────────
-
   toggleMenu(button) {
     const menu = button.parentElement.querySelector("[data-rt-menu]")
     const open = this.menu === menu
@@ -1727,8 +1706,6 @@ export default {
     for (const b of this.toolbar.querySelectorAll("[data-cmd='undo']")) b.disabled = this.undoStack.length === 0
     for (const b of this.toolbar.querySelectorAll("[data-cmd='redo']")) b.disabled = this.redoStack.length === 0
   },
-
-  // ── DOM upkeep ─────────────────────────────────────────────────────────
 
   // The text box always holds at least one paragraph to type in.
   ensureParagraph() {

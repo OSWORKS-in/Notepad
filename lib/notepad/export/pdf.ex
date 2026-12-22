@@ -8,7 +8,7 @@ defmodule Notepad.Export.Pdf do
   # The note's text goes in as JSON data and is never read as Typst markup.
 
   require Logger
-  alias Notepad.Export.{Image, Item}
+  alias Notepad.Export.{Image, Item, Restore}
 
   # A4 less 2 cm margins, in points.
   @text_width 481.89
@@ -39,6 +39,7 @@ defmodule Notepad.Export.Pdf do
       for {{item, output}, i} <- Enum.with_index(jobs) do
         dir = Path.join(work, "pdf-#{i}")
         File.mkdir_p!(Path.join(dir, "img"))
+        File.write!(Path.join(dir, Restore.pdf_name()), Restore.json(item))
         File.write!(Path.join(dir, "note.json"), Jason.encode_to_iodata!(note_json(item, dir)))
         %{"dir" => dir, "output" => output}
       end
@@ -73,7 +74,8 @@ defmodule Notepad.Export.Pdf do
       "title" => Item.title(item),
       "meta" => Item.meta(item),
       "footer" => item |> Item.title() |> String.slice(0, 60),
-      "content" => images(item.doc, item, dir)
+      "content" => images(item.doc, item, dir),
+      "restore" => Restore.pdf_name()
     }
   end
 
@@ -110,8 +112,6 @@ defmodule Notepad.Export.Pdf do
       _ -> :error
     end
   end
-
-  # ── Where things are ──────────────────────────────────────────────────
 
   # In an installed copy the tool sits beside the release's start script;
   # in development it is where cargo builds it (config :notepad, :pdf_tool).

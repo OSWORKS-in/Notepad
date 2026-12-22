@@ -151,11 +151,13 @@ defmodule NotepadWeb.RegistrationLiveTest do
   test "a verified tick beside the registering Admin's name", %{conn: conn, admin: admin} do
     view = open(conn)
     refute has_element?(view, "#nav-account-verified")
-    refute has_element?(view, "#account-verified")
+    {:ok, profile, _} = live(conn, ~p"/account")
+    refute has_element?(profile, "#account-verified")
 
     register(view)
     assert has_element?(view, "#nav-account-verified")
-    assert has_element?(view, "#account-verified")
+    {:ok, profile, _} = live(conn, ~p"/account")
+    assert has_element?(profile, "#account-verified")
 
     {:ok, users, _} = live(conn, ~p"/admin/users")
     assert has_element?(users, "#user-verified-#{admin.id}")
@@ -171,11 +173,11 @@ defmodule NotepadWeb.RegistrationLiveTest do
   end
 
   test "the registering Admin's password help points to the key", %{conn: conn} do
-    {:ok, view, _} = live(conn, ~p"/account")
+    {:ok, view, _} = live(conn, ~p"/account?tab=password")
     assert has_element?(view, "#password-forgot-help", "contact OSWORKS support")
 
     register(open(conn))
-    {:ok, view, _} = live(conn, ~p"/account")
+    {:ok, view, _} = live(conn, ~p"/account?tab=password")
     assert has_element?(view, "#password-forgot-help", "Use recovery key")
   end
 

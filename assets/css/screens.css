@@ -2,7 +2,7 @@
    icons and the password eye. Same tokens as osworks-ui.css; no @apply. */
 
 @layer components {
-  /* ── Inputs with a leading icon and/or the password eye ─────────────── */
+  /* Inputs with a leading icon and/or the password eye */
 
   .input-wrap {
     position: relative;
@@ -62,7 +62,7 @@
     color: var(--color-brand);
   }
 
-  /* ── Sign-in and setup ───────────────────────────────────────────────── */
+  /* Sign-in and setup */
 
   .auth-shell {
     display: flex;
@@ -328,7 +328,7 @@
     }
   }
 
-  /* ── Terms and Privacy ───────────────────────────────────────────────── */
+  /* Terms and Privacy */
   /* A plain document: one centred column of text on the page, no cards. */
 
   html:has(.doc-shell) {
@@ -532,11 +532,10 @@
 }
 
 @layer components {
-  /* ── Account page ────────────────────────────────────────────────────── */
+  /* Account page */
 
-  /* One card: who you are, then tabs. Only one section shows at a time, so
-     the page fits the window without scrolling. */
-  /* The card fills the page, across and down, on every tab. */
+  /* A menu down the left, one section at a time on the right. The card
+     fills the page, so switching sections never moves it. */
   .page:has(> .acct) {
     display: flex;
     flex-direction: column;
@@ -544,8 +543,8 @@
   }
 
   .acct {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
     flex: 1;
     width: 100%;
     border: 1px solid var(--color-line);
@@ -555,133 +554,69 @@
     overflow: hidden;
   }
 
-  .acct-head {
+  .acct-nav {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 16px;
-    padding: 12px 14px;
-    background:
-      radial-gradient(
-        520px 160px at 0% 0%,
-        color-mix(in oklab, var(--color-brand) 8%, transparent),
-        transparent 70%
-      ),
-      var(--color-surface);
-  }
-
-  .acct-avatar.avatar-lg {
-    width: 52px;
-    height: 52px;
-    font-size: 21px;
-    box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4px var(--color-line);
-  }
-
-  .acct-name {
-    font-size: 19px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-    color: var(--color-ink);
-  }
-
-  .acct-username {
-    font-size: 13px;
-    color: var(--color-ink-3);
-  }
-
-  .acct-role-text {
-    margin-top: 4px;
-    max-width: 52ch;
-    font-size: 12.5px;
-    color: var(--color-ink-3);
-  }
-
-  .acct-facts {
-    display: flex;
-    gap: 22px;
-  }
-
-  .acct-facts > div + div {
-    padding-left: 22px;
-    border-left: 1px solid var(--color-line-soft);
-  }
-
-  .acct-facts dt {
-    font-size: 11px;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-ink-3);
-  }
-
-  .acct-facts dd {
-    margin-top: 2px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-ink);
-    white-space: nowrap;
-  }
-
-  .acct-tabs {
-    display: flex;
-    gap: 4px;
-    padding: 0 14px;
-    border-top: 1px solid var(--color-line-soft);
-    border-bottom: 1px solid var(--color-line);
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 10px;
+    border-right: 1px solid var(--color-line-soft);
+    background: var(--color-subtle);
   }
 
   .acct-tab {
     position: relative;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 7px;
-    height: 42px;
-    padding: 0 10px;
-    color: var(--color-ink-3);
-    font-size: 13px;
+    gap: 10px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: var(--ta-radius-sm);
+    color: var(--color-ink-2);
+    font-size: 13.5px;
     font-weight: 500;
+    white-space: nowrap;
   }
 
   .acct-tab:hover {
+    background: var(--color-hover);
     color: var(--color-ink);
   }
 
   .acct-tab:focus-visible {
     outline: none;
-    border-radius: var(--ta-radius-sm);
     box-shadow: var(--ta-ring);
   }
 
-  /* An underline marks the open tab; no box. */
   .acct-tab[aria-selected="true"] {
+    background: color-mix(in oklab, var(--color-brand) 10%, var(--color-surface));
     color: var(--color-brand);
+    font-weight: 600;
   }
 
-  .acct-tab[aria-selected="true"]::after {
+  .acct-tab[aria-selected="true"]::before {
     content: "";
     position: absolute;
-    right: 8px;
-    bottom: -1px;
-    left: 8px;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
+    top: 7px;
+    bottom: 7px;
+    left: -10px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
     background: var(--color-brand);
   }
 
-  /* Fills the rest of the card, so every tab is the same height and switching
-     never moves the page. */
   .acct-body {
-    flex: 1;
-    padding: 12px 14px 14px;
+    min-width: 0;
+    padding: 22px 28px 28px;
   }
 
   .acct-section-head {
-    margin-bottom: 12px;
+    margin-bottom: 18px;
   }
 
   .acct-section-head h3 {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
     color: var(--color-ink);
   }
 
@@ -691,154 +626,157 @@
     color: var(--color-ink-3);
   }
 
-  .acct-pw-pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 10px;
+  /* Profile: the photo and who you are, then the fields. */
+  .acct-head {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding-bottom: 22px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--color-line-soft);
   }
 
-  /* Profile tab. Wide windows: Photo | Profile information | Change password.
-     Medium: photo and password stacked on the left, the form on the right.
-     Narrow: one column. */
-  .profile-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) minmax(0, 360px);
-    grid-template-areas: "photo info password";
-    gap: 8px;
-    align-items: start;
-  }
-
-  #photo-card {
-    grid-area: photo;
-  }
-
-  #profile-info {
-    grid-area: info;
-  }
-
-  #password-panel {
-    grid-area: password;
-  }
-
-  @media (max-width: 1399.98px) {
-    .profile-grid {
-      grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-      grid-template-areas:
-        "photo info"
-        "password info";
-    }
-  }
-
-  .profile-card {
-    padding: 12px 12px 12px;
-    border: 1px solid var(--color-line-soft);
-    border-radius: var(--ta-radius-md);
-    background: var(--color-surface);
-  }
-
-  .profile-card:hover,
-  .profile-card:focus-within {
-    border-color: var(--color-line);
-    box-shadow: var(--ta-shadow-xs);
-  }
-
-  .profile-photo {
+  .acct-photo {
     position: relative;
-    width: 132px;
-    aspect-ratio: 1;
+    flex-shrink: 0;
+    width: 112px;
+    height: 112px;
   }
 
-  .profile-photo-img,
-  .profile-photo-initial {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    border-radius: var(--ta-radius-lg);
-    object-fit: cover;
-    box-shadow: 0 0 0 1px var(--color-line);
+  .acct-avatar.avatar-lg {
+    width: 112px;
+    height: 112px;
+    box-shadow: 0 0 0 4px var(--color-surface), 0 0 0 5px var(--color-line);
   }
 
-  .profile-photo-initial {
-    font-size: 52px;
-    font-weight: 600;
-    text-transform: uppercase;
-    user-select: none;
-  }
-
-  .profile-photo-remove {
+  .acct-photo-more {
     position: absolute;
-    top: -8px;
-    right: -8px;
+    right: 2px;
+    bottom: 4px;
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
+    width: 30px;
+    height: 30px;
     border: 1px solid var(--color-line);
+    border-radius: 999px;
     background: var(--color-surface);
     color: var(--color-ink-2);
     box-shadow: var(--ta-shadow-xs);
     cursor: pointer;
   }
 
-  .profile-photo-remove:hover {
-    color: var(--color-neg);
-    background: color-mix(in oklab, var(--color-neg) 10%, var(--color-surface));
+  .acct-photo-more:hover {
+    color: var(--color-ink);
+    background: var(--color-hover);
   }
 
-  .profile-photo-remove:focus-visible {
+  .acct-photo-more:focus-visible {
     outline: none;
     box-shadow: var(--ta-ring);
   }
 
-  .profile-photo-progress {
+  .acct-photo-menu {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
-    left: 10px;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 20;
+    min-width: 180px;
+    padding: 4px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--ta-shadow-pop);
+  }
+
+  .acct-photo-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: var(--ta-radius-sm);
+    color: var(--color-ink);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .acct-photo-item:hover,
+  .acct-photo-item:focus-within {
+    background: var(--color-hover);
+  }
+
+  .acct-photo-item-danger {
+    color: var(--color-neg);
+  }
+
+  .acct-photo-progress {
+    position: absolute;
+    right: 14px;
+    bottom: -10px;
+    left: 14px;
     height: 4px;
     border-radius: 999px;
-    background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+    background: var(--color-line-soft);
     overflow: hidden;
   }
 
-  .profile-photo-progress span {
+  .acct-photo-progress span {
     display: block;
     height: 100%;
     background: var(--color-brand);
   }
 
-  .profile-upload {
-    cursor: pointer;
+  .acct-name {
+    font-size: 24px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
   }
 
-  .profile-upload:focus-within {
-    box-shadow: var(--ta-ring);
+  .acct-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--color-ink-2);
   }
 
-  .profile-group {
-    margin: 14px 0 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--color-line-soft);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+  .acct-who-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--color-line);
+  }
+
+  .acct-role-text {
+    margin-top: 6px;
+    max-width: 60ch;
+    font-size: 13px;
     color: var(--color-ink-3);
   }
 
-  .profile-main .acct-section-head + form > .profile-group:first-child {
-    margin-top: 0;
+  .acct-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--color-ink-3);
+  }
+
+  .acct-facts > span + span::before {
+    content: "·";
+    margin-right: 10px;
   }
 
   .profile-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 10px;
+    gap: 2px 20px;
   }
 
-  .profile-fields > .profile-span {
+  .profile-span {
     grid-column: 1 / -1;
   }
 
@@ -849,25 +787,16 @@
     color: var(--color-ink-3);
   }
 
-  .profile-actions {
+  .acct-actions {
+    display: flex;
     justify-content: flex-end;
-    margin-top: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-line-soft);
   }
 
-  @media (max-width: 899.98px) {
-    .profile-grid {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "photo"
-        "info"
-        "password";
-    }
-  }
-
-  @media (max-width: 559.98px) {
-    .profile-fields {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .acct-form-narrow {
+    max-width: 440px;
   }
 
   .acct-about > div {
@@ -889,45 +818,47 @@
     font-weight: 500;
   }
 
-  @media (max-width: 899.98px) {
-    .acct-facts {
-      width: 100%;
+  /* Narrow windows: the menu becomes a row of tabs that scrolls sideways. */
+  @media (max-width: 759.98px) {
+    .acct {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
     }
-  }
 
-  /* Short windows (a 768px-high screen with a browser or taskbar): tighter, still no scroll. */
-  @media (max-height: 700px) {
-    .acct-head {
-      padding-block: 14px;
+    .acct-nav {
+      flex-direction: row;
+      overflow-x: auto;
+      padding: 6px 8px;
+      border-right: 0;
+      border-bottom: 1px solid var(--color-line);
     }
 
     .acct-tab {
-      height: 38px;
+      flex-shrink: 0;
+      height: 36px;
+    }
+
+    .acct-tab[aria-selected="true"]::before {
+      top: auto;
+      right: 10px;
+      bottom: -6px;
+      left: 10px;
+      width: auto;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
     }
 
     .acct-body {
-      min-height: 0;
-      padding-block: 16px 18px;
+      padding: 16px;
     }
 
-    .acct-section-head {
-      margin-bottom: 12px;
+    .acct-head {
+      flex-direction: column;
+      align-items: flex-start;
     }
-  }
 
-  @media (max-width: 639.98px) {
-    .acct-pw-pair {
+    .profile-fields {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .acct-head,
-    .acct-body {
-      padding-inline: 16px;
-    }
-
-    .acct-tabs {
-      padding-inline: 8px;
-      overflow-x: auto;
     }
   }
 
@@ -1132,7 +1063,7 @@
     }
   }
 
-  /* ── Account → Registration (change request B and C) ───────────────── */
+  /* Account → Registration (change request B and C) */
   .reg-welcome {
     display: flex;
     align-items: center;

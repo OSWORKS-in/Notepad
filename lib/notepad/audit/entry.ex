@@ -5,7 +5,7 @@ defmodule Notepad.Audit.Entry do
   """
   use Ecto.Schema
 
-  @actions ~w(sign_in sign_in_failed sign_out note_create note_update note_delete
+  @actions ~w(sign_in sign_in_failed sign_out note_create note_import note_update note_delete
               access_denied user_create user_activate user_deactivate password_reset
               password_set password_change profile_update photo_change backup restore
               export setup admin_recovery registration_completed

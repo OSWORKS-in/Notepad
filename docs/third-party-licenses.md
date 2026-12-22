@@ -55,11 +55,13 @@ plainly permissive licence and are discussed in the README.
 
 ## Rust crates (desktop window, helper and PDF tool, Linux x86_64)
 
-469 packages, 5 to check.
+501 packages, 5 to check.
 
 | Package | Version | Licence | |
 |---|---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |  |
+| adobe-cmap-parser | 0.4.1 | MIT |  |
+| aes | 0.8.4 | MIT OR Apache-2.0 |  |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |  |
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause |  |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause |  |
@@ -82,7 +84,9 @@ plainly permissive licence and are discussed in the README.
 | bit-vec | 0.10.2 | Apache-2.0 OR MIT |  |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT |  |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |  |
+| block-buffer | 0.10.4 | MIT OR Apache-2.0 |  |
 | block-buffer | 0.12.2 | MIT OR Apache-2.0 |  |
+| block-padding | 0.3.3 | MIT OR Apache-2.0 |  |
 | brotli | 9.1.6 | BSD-3-Clause AND MIT |  |
 | brotli-decompressor | 6.4.2 | BSD-3-Clause/MIT |  |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 |  |
@@ -98,15 +102,19 @@ plainly permissive licence and are discussed in the README.
 | cargo-platform | 0.3.3 | MIT OR Apache-2.0 |  |
 | cargo_metadata | 0.23.1 | MIT |  |
 | cargo_toml | 1.0.1 | Apache-2.0 OR MIT |  |
+| cbc | 0.1.2 | MIT OR Apache-2.0 |  |
 | cc | 1.14.0 | MIT OR Apache-2.0 |  |
 | cfb | 0.14.0 | MIT |  |
+| cff-parser | 0.2.0 | MIT OR Apache-2.0 |  |
 | cfg-expr | 0.20.11 | MIT OR Apache-2.0 |  |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |  |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 |  |
 | chinese-number | 0.7.8 | MIT |  |
 | chinese-variant | 1.1.6 | MIT |  |
 | ciborium | 0.2.2 | Apache-2.0 |  |
 | ciborium-io | 0.2.2 | Apache-2.0 |  |
 | ciborium-ll | 0.2.2 | Apache-2.0 |  |
+| cipher | 0.4.4 | MIT OR Apache-2.0 |  |
 | citationberg | 0.7.0 | MIT OR Apache-2.0 |  |
 | cobs | 0.3.0 | MIT OR Apache-2.0 |  |
 | codex | 0.3.0 | Apache-2.0 |  |
@@ -117,13 +125,16 @@ plainly permissive licence and are discussed in the README.
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |  |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |  |
 | cookie | 0.18.4 | MIT OR Apache-2.0 |  |
+| core_detect | 1.0.0 | MIT/Apache-2.0 |  |
 | core_maths | 0.1.1 | MIT |  |
+| cpufeatures | 0.2.17 | MIT OR Apache-2.0 |  |
 | cpufeatures | 0.3.2 | MIT OR Apache-2.0 |  |
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 |  |
 | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 |  |
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 |  |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 |  |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |  |
+| crypto-common | 0.1.7 | MIT OR Apache-2.0 |  |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 |  |
 | cssparser | 0.38.0 | MPL-2.0 | **check** |
 | cssparser-macros | 0.7.1 | MPL-2.0 | **check** |
@@ -138,6 +149,7 @@ plainly permissive licence and are discussed in the README.
 | deranged | 0.5.9 | MIT OR Apache-2.0 |  |
 | derive_more | 2.1.1 | MIT |  |
 | derive_more-impl | 2.1.1 | MIT |  |
+| digest | 0.10.7 | MIT OR Apache-2.0 |  |
 | digest | 0.11.3 | MIT OR Apache-2.0 |  |
 | dirs | 6.0.0 | MIT OR Apache-2.0 |  |
 | dirs | 7.0.0 | MIT OR Apache-2.0 |  |
@@ -151,14 +163,17 @@ plainly permissive licence and are discussed in the README.
 | dtoa-short | 0.3.5 | MPL-2.0 | **check** |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |  |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 |  |
+| ecb | 0.1.2 | MIT |  |
 | ecow | 0.2.6 | MIT OR Apache-2.0 |  |
 | either | 1.19.0 | MIT OR Apache-2.0 |  |
 | elixirkit | 0.1.0 | Apache-2.0 (repository LICENSE) |  |
 | embed-resource | 3.0.12 | MIT |  |
+| encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |  |
 | enum-ordinalize | 4.4.2 | MIT |  |
 | enum-ordinalize-derive | 4.4.2 | MIT |  |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |  |
 | erased-serde | 0.4.12 | MIT OR Apache-2.0 |  |
+| euclid | 0.20.14 | MIT / Apache-2.0 |  |
 | euclid | 0.22.14 | MIT OR Apache-2.0 |  |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT |  |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |  |
@@ -192,6 +207,7 @@ plainly permissive licence and are discussed in the README.
 | gdkwayland-sys | 0.19.0 | MIT |  |
 | gdkx11 | 0.19.0 | MIT |  |
 | gdkx11-sys | 0.19.0 | MIT |  |
+| generic-array | 0.14.7 | MIT |  |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |  |
 | getrandom | 0.4.4 | MIT OR Apache-2.0 |  |
 | gif | 0.14.2 | MIT OR Apache-2.0 |  |
@@ -255,6 +271,7 @@ plainly permissive licence and are discussed in the README.
 | indexmap | 2.15.0 | Apache-2.0 OR MIT |  |
 | infer | 0.19.0 | MIT |  |
 | infer | 0.22.0 | MIT |  |
+| inout | 0.1.4 | MIT OR Apache-2.0 |  |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |  |
 | javascriptcore-rs | 2.1.0 | MIT |  |
 | javascriptcore-rs-sys | 2.1.0 | MIT |  |
@@ -277,7 +294,9 @@ plainly permissive licence and are discussed in the README.
 | litemap | 0.8.3 | Unicode-3.0 |  |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |  |
 | log | 0.4.35 | MIT OR Apache-2.0 |  |
+| lopdf | 0.42.0 | MIT |  |
 | markup5ever | 0.40.0 | MIT OR Apache-2.0 |  |
+| md-5 | 0.10.6 | MIT OR Apache-2.0 |  |
 | memchr | 2.8.4 | Unlicense OR MIT |  |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |  |
 | memoffset | 0.9.1 | MIT |  |
@@ -287,8 +306,10 @@ plainly permissive licence and are discussed in the README.
 | mio | 1.2.6 | MIT |  |
 | moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 |  |
 | muda | 0.22.2 | Apache-2.0 OR MIT |  |
+| multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT |  |
 | mutate_once | 0.1.2 | BSD-2-Clause |  |
 | new_debug_unreachable | 1.0.6 | MIT |  |
+| nom | 8.0.0 | MIT |  |
 | num-bigint | 0.4.8 | MIT OR Apache-2.0 |  |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 |  |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 |  |
@@ -305,6 +326,7 @@ plainly permissive licence and are discussed in the README.
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |  |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |  |
 | paste | 1.0.15 | MIT OR Apache-2.0 |  |
+| pdf-extract | 0.12.1 | MIT |  |
 | pdf-writer | 0.15.0 | MIT OR Apache-2.0 |  |
 | peniko | 0.6.1 | Apache-2.0 OR MIT |  |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |  |
@@ -324,8 +346,10 @@ plainly permissive licence and are discussed in the README.
 | plist | 1.10.5 | MIT |  |
 | png | 0.18.1 | MIT OR Apache-2.0 |  |
 | polycool | 0.4.0 | MIT OR Apache-2.0 |  |
+| pom | 1.1.0 | MIT |  |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT |  |
 | postcard | 1.2.0 | MIT OR Apache-2.0 |  |
+| postscript | 0.14.1 | Apache-2.0/MIT |  |
 | potential_utf | 0.1.6 | Unicode-3.0 |  |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 |  |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |  |
@@ -339,9 +363,12 @@ plainly permissive licence and are discussed in the README.
 | quick-xml | 0.38.4 | MIT |  |
 | quick-xml | 0.42.0 | MIT |  |
 | quote | 1.0.47 | MIT OR Apache-2.0 |  |
+| rand | 0.10.5 | MIT OR Apache-2.0 |  |
 | rand | 0.8.8 | MIT OR Apache-2.0 |  |
 | rand_chacha | 0.3.1 | MIT OR Apache-2.0 |  |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 |  |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 |  |
+| rangemap | 1.10.0 | MIT/Apache-2.0 |  |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |  |
 | rayon | 1.12.0 | MIT OR Apache-2.0 |  |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 |  |
@@ -357,6 +384,7 @@ plainly permissive licence and are discussed in the README.
 | rust_decimal | 1.43.0 | MIT |  |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT |  |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |  |
+| rustversion | 1.0.23 | MIT OR Apache-2.0 |  |
 | rustybuzz | 0.20.1 | MIT |  |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |  |
 | same-file | 1.0.6 | Unlicense/MIT |  |
@@ -381,9 +409,11 @@ plainly permissive licence and are discussed in the README.
 | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 |  |
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 |  |
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 |  |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 |  |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 |  |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |  |
 | simd-adler32 | 0.3.10 | MIT |  |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 |  |
 | simplecss | 0.2.2 | Apache-2.0 OR MIT |  |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 |  |
 | skrifa | 0.42.1 | MIT OR Apache-2.0 |  |
@@ -400,6 +430,7 @@ plainly permissive licence and are discussed in the README.
 | strict-num | 0.1.1 | MIT |  |
 | string_cache | 0.11.0 | MIT OR Apache-2.0 |  |
 | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 |  |
+| stringprep | 0.1.5 | MIT/Apache-2.0 |  |
 | strsim | 0.11.1 | MIT |  |
 | strum | 0.27.2 | MIT |  |
 | strum_macros | 0.27.2 | MIT |  |
@@ -448,6 +479,7 @@ plainly permissive licence and are discussed in the README.
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 |  |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 |  |
 | two-face | 0.4.5 | MIT OR Apache-2.0 |  |
+| type1-encoding-parser | 0.1.1 | MIT |  |
 | typed-arena | 2.0.2 | MIT |  |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |  |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |  |

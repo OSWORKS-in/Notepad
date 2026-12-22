@@ -165,8 +165,9 @@ defmodule NotepadWeb.Admin.ActivityLive do
   end
 
   defp details(%{entry: %{action: action, details: %{} = details}} = assigns)
-       when action in ["note_create", "note_delete"] do
+       when action in ["note_create", "note_import", "note_delete"] do
     snapshot = details["new"] || details["old"] || %{}
+    file = details["file"]
 
     preview =
       Enum.reject(
@@ -177,11 +178,16 @@ defmodule NotepadWeb.Admin.ActivityLive do
         &(&1 in [nil, ""])
       )
 
-    assigns = assign(assigns, snapshot: snapshot, preview: preview)
+    assigns = assign(assigns, snapshot: snapshot, preview: preview, file: file)
 
     ~H"""
     <div class="log-details">
       <p class="font-medium text-ink">{@snapshot["title"]}</p>
+      <p :if={@file} class="log-note">
+        <span class="log-session">
+          <.icon name="hero-arrow-up-tray-micro" class="size-3 text-ink-4" /> From {@file}
+        </span>
+      </p>
       <p :if={@preview != []} class="line-clamp-1 text-ink-3">
         <%= for {part, i} <- Enum.with_index(@preview) do %>
           <span :if={i > 0} class="text-ink-4"> · </span>{part}
@@ -335,7 +341,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
       action in ~w(restore password_reset admin_recovery recovery_key_used recovery_key_sent) ->
         "yellow"
 
-      action in ~w(note_create user_create user_activate setup registration_completed) ->
+      action in ~w(note_create note_import user_create user_activate setup registration_completed) ->
         "green"
 
       action in ~w(backup export note_update) ->

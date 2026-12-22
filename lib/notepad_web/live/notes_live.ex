@@ -30,7 +30,7 @@ defmodule NotepadWeb.NotesLive do
   use NotepadWeb, :live_view
   require Logger
 
-  alias Notepad.{Authz, Drives, Export, LocalTime, Notes}
+  alias Notepad.{Authz, Drives, Export, Import, LocalTime, Notes}
   alias Notepad.Notes.Note
   alias NotepadWeb.NotesLive.{Editor, Panel}
 
@@ -50,6 +50,15 @@ defmodule NotepadWeb.NotesLive do
       bare
     >
       <:actions>
+        <.button
+          id="import-toggle"
+          variant="ghost"
+          icon="hero-arrow-up-tray"
+          phx-click="toggle_import"
+          title="Make a new note from a PDF, Word, Excel or CSV file"
+        >
+          <span class="hidden sm:inline">Import</span>
+        </.button>
         <.button
           id="export-toggle"
           variant="ghost"
@@ -239,7 +248,7 @@ defmodule NotepadWeb.NotesLive do
           <fieldset class="export-formats">
             <legend class="field-label">Format</legend>
             <label
-              :for={{format, name, icon} <- export_formats()}
+              :for={{format, name} <- export_formats()}
               for={"export-format-#{format}"}
               title={
                 if format == :pdf && !@pdf_available, do: "Not in this copy of Notepad", else: name
@@ -257,9 +266,9 @@ defmodule NotepadWeb.NotesLive do
                 checked={to_string(@export_form[:format].value) == to_string(format)}
                 disabled={format == :pdf && !@pdf_available}
               />
-              <.icon name="hero-check-circle-solid" class="export-format-check" />
-              <span class="export-format-icon"><.icon name={icon} /></span>
+              <.file_icon format={format} class="export-format-icon" />
               <span class="export-format-name">{name}</span>
+              <.icon name="hero-check-circle-solid" class="export-format-check" />
             </label>
           </fieldset>
           <p :if={!@pdf_available} id="export-pdf-off" class="export-off">
@@ -282,6 +291,81 @@ defmodule NotepadWeb.NotesLive do
           >
             <.icon :if={@exporting} name="hero-arrow-path" class="spin" />
             {if @exporting, do: "Exporting…", else: "Export"}
+          </.button>
+        </:footer>
+      </.sheet>
+
+      <.sheet :if={@import_open} id="import-panel" title="Import a file" on_close="close_import">
+        <:desc>Makes a new note from one PDF, Word, Excel or CSV file.</:desc>
+        <.form
+          for={@import_form}
+          id="import-form"
+          phx-change="import_change"
+          phx-submit="import"
+        >
+          <%= case @uploads.import.entries do %>
+            <% [entry | _] -> %>
+              <div id="import-file" class="import-file">
+                <.file_icon format={import_format(entry.client_name)} class="import-file-icon" />
+                <div class="min-w-0 flex-1">
+                  <p class="import-file-name" title={entry.client_name}>{entry.client_name}</p>
+                  <p class="import-file-size">{file_size(entry.client_size)}</p>
+                </div>
+                <.button
+                  id="import-remove"
+                  variant="ghost"
+                  size="sm"
+                  square
+                  icon="hero-x-mark"
+                  phx-click="import_remove"
+                  phx-value-ref={entry.ref}
+                  disabled={@importing}
+                  title="Choose another file"
+                />
+              </div>
+            <% [] -> %>
+              <label
+                id="import-drop"
+                for={@uploads.import.ref}
+                class="import-drop"
+                phx-drop-target={@uploads.import.ref}
+              >
+                <.icon name="hero-arrow-up-tray" class="import-drop-icon" />
+                <span class="import-drop-title">Choose a file</span>
+                <span class="import-drop-hint">or drop it here · up to 20 MB</span>
+              </label>
+          <% end %>
+          <.live_file_input upload={@uploads.import} class="sr-only" />
+          <p :if={@import_error} id="import-error" class="import-error" role="alert">
+            <.icon name="hero-exclamation-circle-mini" class="size-4 shrink-0" />
+            <span>{@import_error}</span>
+          </p>
+          <div class="import-kinds">
+            <p class="field-label">Files you can import</p>
+            <ul id="import-kinds">
+              <li :for={{format, name} <- export_formats()} class="import-kind">
+                <.file_icon format={format} class="import-kind-icon" />
+                <span>{name}</span>
+              </li>
+            </ul>
+            <p class="import-hint">
+              Word and Excel files are read in the .docx and .xlsx formats. A file exported
+              from Notepad comes back exactly as it was, with its pictures.
+            </p>
+          </div>
+        </.form>
+        <:footer>
+          <.button phx-click="close_import" variant="ghost">Cancel</.button>
+          <.button
+            type="submit"
+            form="import-form"
+            variant="primary"
+            id="import-submit"
+            icon={!@importing && "hero-arrow-up-tray"}
+            disabled={@importing || @uploads.import.entries == []}
+          >
+            <.icon :if={@importing} name="hero-arrow-path" class="spin" />
+            {if @importing, do: "Importing…", else: "Import"}
           </.button>
         </:footer>
       </.sheet>
@@ -387,6 +471,8 @@ defmodule NotepadWeb.NotesLive do
      |> assign(:pdf_available, Export.pdf_available?())
      |> assign(:exporting, false)
      |> assign(:drives, [])
+     |> assign(import_open: false, importing: false, import_error: nil)
+     |> assign(:import_form, to_form(%{}, as: :import))
      |> stream(:versions, [])
      |> allow_upload(:image,
        accept: ~w(.png .jpg .jpeg .gif .webp),
@@ -394,6 +480,11 @@ defmodule NotepadWeb.NotesLive do
        max_file_size: Notes.asset_max_bytes(),
        auto_upload: true,
        progress: &handle_progress/3
+     )
+     |> allow_upload(:import,
+       accept: Import.extensions(),
+       max_entries: 1,
+       max_file_size: Import.max_bytes()
      )}
   end
 
@@ -442,8 +533,6 @@ defmodule NotepadWeb.NotesLive do
     end_session(socket)
     :ok
   end
-
-  # ── The list ──────────────────────────────────────────────────────────
 
   defp maybe_load_list(%{assigns: %{list_key: key}} = socket, key), do: {:ok, socket}
   defp maybe_load_list(socket, {q, sort, page}), do: load_list(socket, q, sort, page)
@@ -511,8 +600,6 @@ defmodule NotepadWeb.NotesLive do
       do: stream_insert(socket, :notes, note),
       else: reload_list(socket)
   end
-
-  # ── The open note ─────────────────────────────────────────────────────
 
   defp open(socket, :index, _params), do: {:ok, close_note(socket)}
 
@@ -600,8 +687,6 @@ defmodule NotepadWeb.NotesLive do
     |> load_tab()
   end
 
-  # ── Autosave ──────────────────────────────────────────────────────────
-
   @impl true
   def handle_event("autosave", %{"key" => key} = params, %{assigns: %{editor_key: key}} = socket)
       when is_binary(key) do
@@ -649,8 +734,6 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  # ── Delete ────────────────────────────────────────────────────────────
-
   def handle_event("ask_delete", _params, socket),
     do: {:noreply, assign(socket, :confirm_delete, true)}
 
@@ -672,8 +755,6 @@ defmodule NotepadWeb.NotesLive do
         {:noreply, refuse(socket, reason)}
     end
   end
-
-  # ── The side panel ────────────────────────────────────────────────────
 
   def handle_event("toggle_panel", _params, socket) do
     {:noreply, socket |> update(:panel_open, &(!&1)) |> load_tab()}
@@ -727,8 +808,6 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  # ── Images ────────────────────────────────────────────────────────────
-
   def handle_event("upload_change", _params, socket) do
     case socket.assigns.uploads.image.entries do
       [entry | _] ->
@@ -749,8 +828,6 @@ defmodule NotepadWeb.NotesLive do
   end
 
   def handle_event("noop", _params, socket), do: {:noreply, socket}
-
-  # ── Search and export ─────────────────────────────────────────────────
 
   def handle_event("search", %{"q" => q}, socket) do
     q = q |> to_string() |> String.slice(0, 200)
@@ -804,7 +881,74 @@ defmodule NotepadWeb.NotesLive do
      end)}
   end
 
-  # ── Saving ────────────────────────────────────────────────────────────
+  def handle_event("toggle_import", _params, socket) do
+    if socket.assigns.import_open,
+      do: {:noreply, close_import(socket)},
+      else: {:noreply, assign(socket, import_open: true, export_form: nil, import_error: nil)}
+  end
+
+  def handle_event("close_import", _params, socket), do: {:noreply, close_import(socket)}
+
+  def handle_event("import_change", _params, socket) do
+    upload = socket.assigns.uploads.import
+
+    error =
+      case {upload_errors(upload), upload.entries} do
+        {[error | _], _} ->
+          import_error_text(error)
+
+        {[], [entry | _]} ->
+          upload |> upload_errors(entry) |> List.first() |> then(&(&1 && import_error_text(&1)))
+
+        _ ->
+          nil
+      end
+
+    socket =
+      case {error, upload.entries} do
+        {nil, _} -> socket
+        {_, [entry | _]} -> cancel_upload(socket, :import, entry.ref)
+        _ -> socket
+      end
+
+    {:noreply, assign(socket, :import_error, error)}
+  end
+
+  def handle_event("import_remove", %{"ref" => ref}, socket) do
+    {:noreply, socket |> cancel_upload(:import, ref) |> assign(:import_error, nil)}
+  end
+
+  # The upload's temporary file is removed when it is consumed, so it is
+  # copied to a private folder first and read there while the screen stays
+  # responsive.
+  def handle_event("import", _params, socket) do
+    user = socket.assigns.current_user
+
+    files =
+      consume_uploaded_entries(socket, :import, fn %{path: path}, entry ->
+        dir = Notepad.Export.Files.temp_dir()
+        copy = Path.join(dir, "upload")
+        File.cp!(path, copy)
+        {:ok, %{dir: dir, path: copy, name: entry.client_name}}
+      end)
+
+    case files do
+      [file | _] ->
+        {:noreply,
+         socket
+         |> assign(importing: true, import_error: nil)
+         |> start_async(:import, fn ->
+           try do
+             Import.import_file(user, %{path: file.path, name: file.name})
+           after
+             File.rm_rf(file.dir)
+           end
+         end)}
+
+      [] ->
+        {:noreply, assign(socket, :import_error, "Choose a file to import first.")}
+    end
+  end
 
   # A new note is saved as soon as it has a title; the address then names it.
   defp create(socket, attrs) do
@@ -951,8 +1095,6 @@ defmodule NotepadWeb.NotesLive do
     |> push_patch(to: current_list_path(socket))
   end
 
-  # ── Panel data ────────────────────────────────────────────────────────
-
   # The history is read only while its tab is showing.
   defp load_tab(
          %{assigns: %{panel_open: true, panel_tab: "history", note: %Note{id: id}}} = socket
@@ -996,8 +1138,6 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp toggle_mark(socket, _field), do: {:noreply, socket}
-
-  # ── Uploads ───────────────────────────────────────────────────────────
 
   defp handle_progress(:image, entry, socket) do
     if entry.done? do
@@ -1049,8 +1189,6 @@ defmodule NotepadWeb.NotesLive do
   defp upload_error_text(:too_many_files), do: "Add one image at a time."
   defp upload_error_text(_), do: "The image could not be added."
 
-  # ── Export results ────────────────────────────────────────────────────
-
   @impl true
   def handle_async(:export, {:ok, {:ok, %{path: path, count: count}}}, socket) do
     {:noreply,
@@ -1073,7 +1211,64 @@ defmodule NotepadWeb.NotesLive do
      |> put_flash(:error, "The export failed. Please try again.")}
   end
 
-  # ── Helpers ───────────────────────────────────────────────────────────
+  def handle_async(:import, {:ok, {:ok, note, cut?}}, socket) do
+    message =
+      "Imported “#{note.title}” as a new note." <>
+        if(cut?,
+          do: " The file was longer than a note can hold, so only its first part was imported.",
+          else: ""
+        )
+
+    {:noreply,
+     socket
+     |> close_import()
+     |> put_flash(:info, message)
+     |> reload_list()
+     |> push_patch(to: note_path(note.id, socket.assigns.q, socket.assigns.sort, 1))}
+  end
+
+  def handle_async(:import, {:ok, {:error, message}}, socket) do
+    {:noreply, assign(socket, importing: false, import_error: message)}
+  end
+
+  def handle_async(:import, {:exit, _reason}, socket) do
+    {:noreply,
+     assign(socket,
+       importing: false,
+       import_error: "The file could not be imported. Please try again."
+     )}
+  end
+
+  defp close_import(socket) do
+    socket =
+      Enum.reduce(
+        socket.assigns.uploads.import.entries,
+        socket,
+        &cancel_upload(&2, :import, &1.ref)
+      )
+
+    assign(socket, import_open: false, importing: false, import_error: nil)
+  end
+
+  defp import_error_text(:too_large), do: "This file is too large to import (the limit is 20 MB)."
+
+  defp import_error_text(:not_accepted),
+    do: "Notepad can import PDF, Word (.docx), Excel (.xlsx) and CSV files."
+
+  defp import_error_text(:too_many_files), do: "Import one file at a time."
+  defp import_error_text(_), do: "The file could not be added. Please choose it again."
+
+  defp import_format(name) do
+    case name |> Path.extname() |> String.downcase() do
+      ".pdf" -> :pdf
+      ".docx" -> :docx
+      ".xlsx" -> :xlsx
+      _ -> :csv
+    end
+  end
+
+  defp file_size(bytes) when bytes >= 1_000_000, do: "#{Float.round(bytes / 1_000_000, 1)} MB"
+  defp file_size(bytes), do: "#{max(div(bytes + 999, 1000), 1)} KB"
 
   defp screen_title(true), do: "All notes"
   defp screen_title(false), do: "My notes"
@@ -1093,8 +1288,6 @@ defmodule NotepadWeb.NotesLive do
   defp error_text(:forbidden), do: "You are not allowed to export notes."
   defp error_text(message) when is_binary(message), do: message
 
-  # ── Export panel ──────────────────────────────────────────────────────
-
   defp open_export(socket, scope) do
     folder =
       case socket.assigns.export_form do
@@ -1105,6 +1298,7 @@ defmodule NotepadWeb.NotesLive do
     form = to_form(%{"folder" => folder, "format" => socket.assigns.export_format}, as: :export)
 
     socket
+    |> close_import()
     |> assign(:export_scope, scope)
     |> assign(:export_form, form)
     |> assign(:drives, Drives.list())
@@ -1119,10 +1313,10 @@ defmodule NotepadWeb.NotesLive do
 
   defp export_formats do
     [
-      {:pdf, "PDF", "hero-document-text"},
-      {:docx, "Word", "hero-pencil-square"},
-      {:xlsx, "Excel", "hero-table-cells"},
-      {:csv, "CSV", "hero-list-bullet"}
+      {:pdf, "PDF"},
+      {:docx, "Word"},
+      {:xlsx, "Excel"},
+      {:csv, "CSV"}
     ]
   end
 
