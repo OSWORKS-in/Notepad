@@ -191,12 +191,12 @@ The package is not yet signed with an Apple Developer ID, so macOS asks once to 
 Click **Forgot password?** on the sign-in page for these steps:
 
 - **A User:** ask your Admin. They click **Password** next to your name under **Users** and give you a temporary password. Sign in with it once, then choose your own.
-- **The Admin who registered Notepad:** click **Use recovery key**, type the key from the email OSWORKS sent when you registered, and choose a new password. A new key is emailed at once and the old one stops working. After 5 wrong keys, recovery waits 15 minutes.
+- **The Admin who registered Notepad:** click **Use recovery key**, type the key from the email OSWORKS sent when you registered, and choose a new password. A new key is emailed at once and the old one stops working. After 5 wrong keys, recovery waits 15 minutes. The key email never came, or is lost? While you can still sign in, open **Account → Registration** and click **Send a new recovery key**; look in Junk or Spam too.
 - **Another Admin:** ask another Admin to reset your password. If no Admin can sign in and there is no key, contact OSWORKS support at office@osworks.in. An OSWORKS technician restores access on the computer itself, and the step is written to the Activity log.
 
 Keep a second Admin, or register, so you never need OSWORKS support for this. The Users page warns while only one Admin can sign in, and a banner invites Admins to register (it can be hidden for 30 days).
 
-Registration needs the internet; nothing else in Notepad does. If the key email cannot be sent, for example offline, Notepad shows the key once and emails it as soon as it can. See [docs/registration-api.md](docs/registration-api.md).
+Registration needs the internet; nothing else in Notepad does. If the key email cannot be sent, for example offline, Notepad shows the key once and emails it by itself as soon as it can: it tries again every 5 minutes while Notepad is open, and when it starts, with no one needing to sign in. See [docs/registration-api.md](docs/registration-api.md).
 
 ---
 

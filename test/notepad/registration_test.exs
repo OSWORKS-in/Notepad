@@ -150,6 +150,50 @@ defmodule Notepad.RegistrationTest do
                log("registration_email_changed")
     end
 
+    test "a new key on request: emailed, the old one stops working, logged", %{
+      service: service,
+      admin: admin
+    } do
+      register(admin)
+      [old_key] = RegistrationStub.keys(service)
+
+      assert {:ok, nil} = Registration.send_new_key(admin)
+
+      assert [^old_key, new_key] = RegistrationStub.keys(service)
+      assert {:error, :invalid} = Registration.check_key(old_key)
+      assert {:ok, %User{id: id}} = Registration.check_key(new_key)
+      assert id == admin.id
+      refute Registration.outbox?()
+      assert [%Entry{user_id: ^id}] = log("recovery_key_sent")
+      assert no_entry_contains?(new_key)
+    end
+
+    test "a new key that cannot be emailed is held and returned once", %{
+      service: service,
+      admin: admin
+    } do
+      register(admin)
+      RegistrationStub.set(service, :key_offline, true)
+
+      assert {:ok, key} = Registration.send_new_key(admin)
+      assert key =~ ~r/^\w{4}(-\w{4}){4}$/
+      assert Registration.outbox?()
+      assert {:ok, %User{}} = Registration.check_key(key)
+    end
+
+    test "only the Admin the key recovers can ask for a new one", %{admin: admin, user: user} do
+      register(admin)
+      other = admin_fixture(%{"username" => "second"})
+
+      assert {:error, :forbidden} = Registration.send_new_key(other)
+      assert {:error, :forbidden} = Registration.send_new_key(user)
+      assert log("recovery_key_sent") == []
+    end
+
+    test "not registered: no new key", %{admin: admin} do
+      assert {:error, :forbidden} = Registration.send_new_key(admin)
+    end
+
     test "cancelling a change keeps the registration", %{admin: admin} do
       register(admin)
       {:ok, _} = Registration.change_email(admin, %{"email" => "new@example.com"})

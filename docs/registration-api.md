@@ -65,10 +65,13 @@ A code lasts **10 minutes** and allows **5 wrong tries** (CR-B3). After that it 
 
 **202**: the key was handed to the mail provider. The service sends the email **synchronously**: no job queue and no
 database row, and it never logs the key (SV-02). Notepad sends a new key after the first verification, after each
-email change, and after each recovery.
+email change, after each recovery, and when the registered Admin asks for one (**Account → Registration → Send a
+new recovery key**, for a key email that never came or was lost).
 
 If this call fails, Notepad holds the key on the computer (the "outbox") and shows it once on screen. It calls
-again at the next start or Admin sign-in, and deletes the held key as soon as the answer is 202 (CR-C4), or
+again by itself every 5 minutes while Notepad is open, at each start, and at each Admin sign-in, so no one has to sign
+in for the email to go out. While no key is held, these tries only look in Notepad's own database and call nothing.
+It deletes the held key as soon as the answer is 202 (CR-C4), or
 `bad_token` / `not_found` (the registration is gone, so the email can never be sent).
 
 ### `POST /api/v1/registrations/email`: change the email (bearer)

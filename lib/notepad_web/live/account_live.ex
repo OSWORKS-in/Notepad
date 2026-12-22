@@ -416,6 +416,8 @@ defmodule NotepadWeb.AccountLive do
                 reg_confirm_unregister={@reg_confirm_unregister}
                 reg_welcome={@reg_welcome}
                 reg_held_key={@reg_held_key}
+                recovery_verified={@recovery_verified}
+                reg_confirm_new_key={@reg_confirm_new_key}
               />
             <% "about" -> %>
               <section id="about" class="acct-section">
