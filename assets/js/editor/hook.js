@@ -131,6 +131,7 @@ export default {
     this.closeSlash()
     this.closeLeaveDialog()
     if (this.tableBar) this.tableBar.remove()
+    if (this.titleSize) this.titleSize.disconnect()
     this.waiters.forEach(w => w(false))
   },
 
@@ -239,23 +240,31 @@ export default {
     const form = this.el.querySelector("#note-form")
     if (form) this.listen(form, "submit", e => e.preventDefault())
 
-    for (const input of [this.title]) {
-      if (!input) continue
-      this.listen(input, "input", () => {
-        if (input === this.title) this.countTitle()
-        this.changed()
-      })
-      this.listen(input, "keydown", e => {
-        if (e.key === "Enter") {
-          e.preventDefault()
-          if (input === this.title) this.focusContent(true)
-          else this.save()
-        } else if (e.key === "ArrowDown" && input === this.title) {
-          e.preventDefault()
-          this.focusContent(true)
-        }
-      })
-    }
+    const title = this.title
+    if (!title) return
+
+    this.listen(title, "input", () => {
+      this.oneLineTitle()
+      this.sizeTitle()
+      this.countTitle()
+      this.changed()
+    })
+    this.listen(title, "keydown", e => {
+      const atEnd = title.selectionStart === title.value.length
+      if (e.key === "Enter" || (e.key === "ArrowDown" && atEnd)) {
+        e.preventDefault()
+        this.focusContent(true)
+      }
+    })
+
+    // The title wraps, so its height follows the width it has.
+    let width = null
+    this.titleSize = new ResizeObserver(() => {
+      if (title.clientWidth === width) return
+      width = title.clientWidth
+      this.sizeTitle()
+    })
+    this.titleSize.observe(title)
   },
 
   bindWindow() {
@@ -1781,6 +1790,21 @@ export default {
       if (!el.getAttribute("class")) el.removeAttribute("class")
     }
     if (want && !want.classList.contains("rt-hint")) want.classList.add("rt-hint")
+  },
+
+  // A title is one line of text: pasted line breaks become spaces.
+  oneLineTitle() {
+    const {value, selectionStart} = this.title
+    if (!/[\r\n]/.test(value)) return
+    const flat = text => text.replace(/\s*[\r\n]+\s*/g, " ")
+    this.title.value = flat(value)
+    const caret = Math.min(flat(value.slice(0, selectionStart)).length, this.title.value.length)
+    this.title.setSelectionRange(caret, caret)
+  },
+
+  sizeTitle() {
+    this.title.style.height = "auto"
+    this.title.style.height = `${this.title.scrollHeight}px`
   },
 
   countTitle() {

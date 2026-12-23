@@ -600,6 +600,7 @@
     line-height: 1.7;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+    tab-size: 16;
     outline: none;
     caret-color: var(--color-brand);
   }

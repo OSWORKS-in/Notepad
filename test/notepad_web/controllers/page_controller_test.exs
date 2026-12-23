@@ -54,16 +54,14 @@ defmodule NotepadWeb.PageControllerTest do
         refute body =~ "OS Works"
         refute body =~ ~r/digister/i
 
-        # The footer: copyright, the other page, and the way back to sign in.
+        # The footer: copyright and the other page. The way back is at the top only.
         assert [_] =
                  doc
                  |> LazyHTML.query("#doc-footer #doc-other[href='#{other}']")
                  |> Enum.to_list()
 
-        assert [_] =
-                 doc
-                 |> LazyHTML.query("#doc-footer #doc-footer-back[href='/login']")
-                 |> Enum.to_list()
+        assert [] = doc |> LazyHTML.query("#doc-footer-back") |> Enum.to_list()
+        refute doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Back to"
 
         assert doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Notepad by OSWORKS"
       end
@@ -96,7 +94,7 @@ defmodule NotepadWeb.PageControllerTest do
       doc = conn |> get(~p"/privacy") |> html_response(200) |> LazyHTML.from_document()
 
       assert [_] = doc |> LazyHTML.query("#doc") |> Enum.to_list()
-      assert [_] = doc |> LazyHTML.query("#doc-footer-back[href='/']") |> Enum.to_list()
+      assert [] = doc |> LazyHTML.query("#doc-footer-back") |> Enum.to_list()
       assert [top] = doc |> LazyHTML.query("#doc-top-back[href='/']") |> Enum.to_list()
       assert LazyHTML.text(top) =~ "Back to Notepad"
     end

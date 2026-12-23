@@ -190,7 +190,7 @@ defmodule NotepadWeb.NotesLiveTest do
 
       view |> element("#load-theirs") |> render_click()
       refute has_element?(view, "#conflict-banner")
-      assert has_element?(view, "#note_title[value='Rent (elsewhere)']")
+      assert has_element?(view, "textarea#note_title", "Rent (elsewhere)")
     end
 
     test "a note with odd structure from the editor is repaired and saved, not refused",
@@ -268,7 +268,7 @@ defmodule NotepadWeb.NotesLiveTest do
       assert_patch(view, ~p"/notes/#{a.id}")
       assert has_element?(view, "#notes-#{a.id}.note-row[aria-current=true]")
       assert has_element?(view, "#notes-#{b.id}")
-      assert has_element?(view, "#note_title[value=Rent]")
+      assert has_element?(view, "textarea#note_title", ~r/^\s*Rent\s*$/)
       assert has_element?(view, "#rt-content-#{a.id}", "December")
 
       view |> element("#search-form") |> render_change(%{"q" => "groc"})
@@ -278,7 +278,7 @@ defmodule NotepadWeb.NotesLiveTest do
 
       view |> element("#notes-#{b.id}.note-row") |> render_click()
       assert_patch(view, ~p"/notes/#{b.id}?q=groc")
-      assert has_element?(view, "#note_title[value=Groceries]")
+      assert has_element?(view, "textarea#note_title", "Groceries")
     end
 
     test "has the formatting toolbar", %{conn: conn, user: user} do
@@ -677,7 +677,7 @@ defmodule NotepadWeb.NotesLiveTest do
 
       view |> element("#restore-version") |> render_click()
       assert Repo.get!(Note, note.id).title == "Rent"
-      assert has_element?(view, "#note_title[value=Rent]")
+      assert has_element?(view, "textarea#note_title", ~r/^\s*Rent\s*$/)
       refute has_element?(view, "#version-panel")
     end
   end
