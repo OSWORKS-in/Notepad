@@ -69,7 +69,7 @@ defmodule NotepadWeb.PageControllerTest do
     end
 
     test "number their sections in order", %{conn: conn} do
-      for {path, count} <- [{~p"/terms", 14}, {~p"/privacy", 14}] do
+      for {path, count} <- [{~p"/terms", 14}, {~p"/privacy", 13}] do
         doc = conn |> get(path) |> html_response(200) |> LazyHTML.from_document()
         titles = doc |> LazyHTML.query(".doc-section h2") |> Enum.map(&LazyHTML.text/1)
 
@@ -88,6 +88,7 @@ defmodule NotepadWeb.PageControllerTest do
       assert text =~ "email address"
       assert text =~ "recovery key"
       assert text =~ "never receives notes"
+      assert text =~ "encrypted connection"
     end
 
     test "say what 0.7.0 stores and shows, and promise nothing the app lacks", %{conn: conn} do
