@@ -26,6 +26,11 @@ defmodule Notepad.Notes.Note do
     # Virtual: the signed-in user's own pin and star (Notepad.Notes.Mark).
     field :pinned, :boolean, virtual: true, default: false
     field :starred, :boolean, virtual: true, default: false
+    # The note this one is a duplicate of. It may be deleted since, so this is
+    # not an association.
+    field :duplicate_of_id, :integer
+    # Virtual: the original's title, when the signed-in user may see it.
+    field :duplicate_of_title, :string, virtual: true
     belongs_to :owner, Notepad.Accounts.User
     belongs_to :updated_by, Notepad.Accounts.User
     timestamps(type: :utc_datetime_usec)

@@ -49,6 +49,23 @@ defmodule NotepadWeb.AccountLiveTest do
     assert view |> render() |> then(&Regex.scan(~r/data-reveal/, &1)) |> length() == 3
   end
 
+  test "each sign-in names the desktop system; older ones show a dash", %{conn: conn, user: user} do
+    ids =
+      for os <- ["windows", "linux", "macos", nil] do
+        Notepad.Repo.insert!(%Notepad.Audit.Entry{
+          action: "sign_in",
+          user_id: user.id,
+          username: user.username,
+          os: os
+        }).id
+      end
+
+    {:ok, view, _html} = live(conn, ~p"/account?tab=sign-ins")
+
+    for {id, name} <- Enum.zip(ids, ["Windows", "Linux", "macOS", "–"]),
+        do: assert(has_element?(view, "#sign-in-#{id} .desktop-os", name))
+  end
+
   test "each tab shows its own section and lives in the URL", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/account?tab=sign-ins")
     assert has_element?(view, "#account-tab-sign-ins[aria-selected='true']")
@@ -60,7 +77,7 @@ defmodule NotepadWeb.AccountLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/account?tab=about")
     assert has_element?(view, "#about-version")
-    assert has_element?(view, "#about-maker", "OSWORKS.in")
+    assert has_element?(view, "#about-maker", "osworks.in")
     assert has_element?(view, "#about-terms[href='/terms']")
     assert has_element?(view, "#about-privacy[href='/privacy']")
 

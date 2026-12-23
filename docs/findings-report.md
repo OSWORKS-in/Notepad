@@ -1,6 +1,6 @@
 # OSNotepad: Findings Report
 
-> **OSNotepad** by OSWORKS.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
+> **OSNotepad** by osworks.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
 
 **OSWORKS** · Draft, 16 Dec 2026 · For the TransAcct Desktop team
 

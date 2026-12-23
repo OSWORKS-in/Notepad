@@ -22,9 +22,10 @@ defmodule NotepadWeb.NotesLive do
     * `/notes/new` – the list and a new note
     * `/notes/:id` – the list and that note
 
-  each with `?q=` (the search), `?sort=pinned` (pinned notes first) and
-  `?page=`. The editor is
-  drawn by `NotepadWeb.NotesLive.Editor`, the side panel by
+  each with `?q=` (the search), `?sort=newest` or `?sort=pinned`, and `?page=`.
+  Without a sort the list is in the user's own order once they have dragged a
+  note (the `.NoteDrag` hook), and newest first until then. The editor is drawn
+  by `NotepadWeb.NotesLive.Editor`, the side panel by
   `NotepadWeb.NotesLive.Panel`.
   """
   use NotepadWeb, :live_view
@@ -90,7 +91,13 @@ defmodule NotepadWeb.NotesLive do
         data-panel={if @panel_open, do: "open", else: "closed"}
         phx-hook=".Shortcuts"
       >
-        <section class="list-pane" aria-label="Notes">
+        <section
+          id="list-pane"
+          class="list-pane"
+          aria-label="Notes"
+          phx-hook=".NoteDrag"
+          data-reorder={@q == "" && "true"}
+        >
           <.form
             for={@search_form}
             id="search-form"
@@ -129,17 +136,13 @@ defmodule NotepadWeb.NotesLive do
             </span>
             <.link
               id="sort-toggle"
-              patch={self_path(@note_key, @q, other_sort(@sort), 1)}
+              patch={self_path(@note_key, @q, next_sort(@order), 1)}
               class="list-sort"
-              data-sort={@sort}
-              title={
-                if @sort == "pinned",
-                  do: "Sort newest first",
-                  else: "Put pinned, then starred notes first"
-              }
+              data-sort={@order}
+              title={sort_title(@order, @own_order)}
             >
               <.icon name="hero-arrows-up-down-micro" class="size-3" />
-              {if @sort == "pinned", do: "Pinned first", else: "Newest first"}
+              {sort_name(@order)}
             </.link>
           </div>
 
@@ -155,6 +158,9 @@ defmodule NotepadWeb.NotesLive do
               patch={note_path(note.id, @q, @sort, @page.page)}
               class="note-row"
               aria-current={note.id == @selected_id && "true"}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              draggable="false"
+              data-note-id={note.id}
             >
               <span class="note-row-title">
                 <span :if={note.pinned} class="note-row-mark" title="Pinned">
@@ -166,6 +172,7 @@ defmodule NotepadWeb.NotesLive do
                   <.icon name="hero-star-solid" class="note-row-star size-3" />
                   <span class="sr-only">(starred)</span>
                 </span>
+                <span :if={note.duplicate_of_id} class="note-row-tag">Duplicate</span>
               </span>
               <span class="note-row-time" title={LocalTime.format(note.updated_at)}>
                 {LocalTime.short(note.updated_at)}
@@ -439,6 +446,459 @@ defmodule NotepadWeb.NotesLive do
           }
         }
       </script>
+
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".NoteDrag">
+        // Dragging a note in the list:
+        //   up or down in the list     puts it there (the user's own order)
+        //   onto an empty new note     makes that page a duplicate of it
+        // Alt-Up and Alt-Down move the focused note from the keyboard.
+        //
+        // The held note follows the pointer as a card, and the others slide
+        // apart to show where it will land. On release the list takes the new
+        // order at once; the server's answer then confirms or corrects it.
+        //
+        // Pointer events, not the browser's drag and drop: the desktop window
+        // can take that for itself, and the web views of Linux, Windows and
+        // macOS do it differently. A finger scrolls the list as usual.
+        //
+        // To stay smooth the rows are measured only when a note is picked up
+        // and when the list changes. After that everything is drawn once per
+        // frame, with transforms, from the numbers in this.drag.
+        const START = 5 // px before a press becomes a drag, so a click opens
+        const EDGE = 40 // px from the list's edge where it starts scrolling
+        const SPEED = 900 // px per second when scrolling fastest
+        const EASE = 45 // ms in which a sliding note covers 2/3 of its way
+        const LIFT = 16 // px of shadow under the held note
+
+        const root = document.documentElement
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)")
+
+        const inside = (rect, x, y) =>
+          x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+
+        const layer = (el, name) => {
+          el.className = name
+          el.setAttribute("aria-hidden", "true")
+          document.body.appendChild(el)
+          return el
+        }
+
+        export default {
+          mounted() {
+            this.list = this.el.querySelector("#notes")
+            this.drag = null // from the press until the last note is at rest
+
+            // The browser would drag the row as a link.
+            this.list.addEventListener("dragstart", (e) => e.preventDefault())
+            this.list.addEventListener("pointerdown", (e) => this.press(e))
+            this.list.addEventListener("keydown", (e) => this.key(e))
+
+            this.onMove = (e) => this.move(e)
+            this.onUp = (e) => this.drop(e)
+            this.onCancel = () => this.cancel()
+            this.onEsc = (e) => {
+              if (e.key !== "Escape" || !this.drag || this.drag.phase !== "hold") return
+              e.preventDefault()
+              e.stopImmediatePropagation()
+              this.ignoreClick(false)
+              this.settle()
+            }
+          },
+
+          // The list changed while a note is held or sliding, for example
+          // because a save finished. Every note slides on from where it is.
+          updated() {
+            const d = this.drag
+            if (!d || d.phase === "press") return
+            const seen = new Map(d.rows.map((row) => [row.id, row.top + row.off]))
+            this.measure()
+            if (d.from === -1) {
+              if (d.phase === "hold") this.ignoreClick(false)
+              return this.finish()
+            }
+            for (const row of d.rows) {
+              if (seen.has(row.id)) row.off = seen.get(row.id) - row.top
+            }
+            if (d.card) d.rows[d.from].off = 0
+            this.paint()
+          },
+
+          disconnected() {
+            this.unlight()
+          },
+
+          reconnected() {
+            this.moving = false
+          },
+
+          destroyed() {
+            this.finish()
+            this.unlight()
+          },
+
+          rows() {
+            return Array.from(this.list.querySelectorAll(".note-row"))
+          },
+
+          canReorder() {
+            return this.el.dataset.reorder === "true"
+          },
+
+          press(e) {
+            if (e.button !== 0 || e.pointerType === "touch") return
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+            const row = e.target.closest(".note-row")
+            if (!row) return
+            this.finish()
+            this.drag = {
+              phase: "press", id: row.dataset.noteId, pointer: e.pointerId,
+              x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY,
+            }
+            window.addEventListener("pointermove", this.onMove)
+            window.addEventListener("pointerup", this.onUp)
+            window.addEventListener("pointercancel", this.onCancel)
+            window.addEventListener("blur", this.onCancel)
+            window.addEventListener("resize", this.onCancel)
+            window.addEventListener("keydown", this.onEsc, true)
+          },
+
+          // Stops following the pointer.
+          release() {
+            root.classList.remove("is-dragging-note")
+            window.removeEventListener("pointermove", this.onMove)
+            window.removeEventListener("pointerup", this.onUp)
+            window.removeEventListener("pointercancel", this.onCancel)
+            window.removeEventListener("blur", this.onCancel)
+            window.removeEventListener("resize", this.onCancel)
+            window.removeEventListener("keydown", this.onEsc, true)
+          },
+
+          move(e) {
+            const d = this.drag
+            if (!d || e.pointerId !== d.pointer) return
+            d.x = e.clientX
+            d.y = e.clientY
+            if (d.phase === "press") {
+              if (Math.hypot(d.x - d.x0, d.y - d.y0) < START) return
+              this.pickUp()
+            }
+            e.preventDefault()
+          },
+
+          pickUp() {
+            const d = this.drag
+            this.begin("hold")
+            if (d.from === -1) return this.finish()
+            // The release is seen even outside the window.
+            try { this.el.setPointerCapture(d.pointer) } catch (_) {}
+            root.classList.add("is-dragging-note")
+
+            const {el, top, height} = d.rows[d.from]
+            const card = el.cloneNode(true)
+            for (const node of [card, ...card.querySelectorAll("[id]")]) node.removeAttribute("id")
+            card.removeAttribute("href")
+            d.card = layer(card, "note-row note-drag-card")
+            d.left = d.list.left
+            d.top = d.list.top + top - this.list.scrollTop
+            d.lift = 0
+            card.style.left = `${d.left}px`
+            card.style.top = `${d.top}px`
+            card.style.width = `${el.offsetWidth}px`
+            card.style.height = `${height}px`
+
+            if (d.pane) {
+              d.zone = layer(document.createElement("div"), "note-drop-zone")
+              d.zone.textContent = "Drop here to duplicate this note"
+            }
+            this.aim()
+            this.paint()
+          },
+
+          begin(phase) {
+            const d = this.drag
+            Object.assign(d, {phase, rows: [], place: null, over: false, carry: 0, last: null})
+            root.classList.add("is-sliding-notes")
+            this.measure()
+            const tick = (now) => {
+              if (this.drag !== d) return
+              this.step(now)
+              if (this.drag === d) d.frame = requestAnimationFrame(tick)
+            }
+            d.frame = requestAnimationFrame(tick)
+          },
+
+          // Where everything is without the sliding: `top` is a note's place
+          // in the list, `off` how far from it the note is drawn.
+          measure() {
+            const d = this.drag
+            const rows = this.rows()
+            for (const el of rows) el.style.transform = ""
+            d.list = this.list.getBoundingClientRect()
+            const scrolled = this.list.scrollTop - d.list.top
+            d.rows = rows.map((el) => {
+              const r = el.getBoundingClientRect()
+              return {el, id: el.dataset.noteId, top: r.top + scrolled, height: r.height, off: 0}
+            })
+            d.from = d.rows.findIndex((row) => row.id === d.id)
+            const pane = this.emptyPage()
+            d.pane = pane && pane.getBoundingClientRect()
+          },
+
+          // One frame.
+          step(now) {
+            const d = this.drag
+            const ms = d.last === null ? 16 : Math.min(Math.max(now - d.last, 0), 50)
+            d.last = now
+            if (d.phase === "hold") {
+              this.scroll(ms)
+              this.aim()
+            }
+
+            const part = calm.matches ? 1 : 1 - Math.exp(-ms / EASE)
+            d.still = true
+            const toward = (at, goal) => {
+              const next = at + (goal - at) * part
+              if (Math.abs(goal - next) < 0.5) return goal
+              d.still = false
+              return next
+            }
+            d.rows.forEach((row, i) => { row.off = toward(row.off, this.goal(i)) })
+
+            if (d.card) {
+              d.lift = toward(d.lift, d.phase === "hold" ? LIFT : 0)
+              if (d.phase === "settle") {
+                const {top, height} = d.rows[d.from]
+                const y = d.list.top + top - this.list.scrollTop
+                if (y + height <= d.list.top || y >= d.list.bottom) {
+                  // Its place is scrolled out of sight.
+                  d.card.remove()
+                  d.card = null
+                } else {
+                  d.x = toward(d.x, d.x0)
+                  d.y = toward(d.y, d.y0 + y - d.top)
+                }
+              }
+            }
+            this.paint()
+            if (d.phase === "settle" && d.still) this.finish()
+          },
+
+          paint() {
+            const d = this.drag
+            const held = d.rows[d.from]
+            for (const row of d.rows) {
+              if (row.drawn === row.off) continue
+              row.drawn = row.off
+              row.el.style.transform = row.off === 0 ? "" : `translate3d(0, ${row.off}px, 0)`
+            }
+            // Its own row is the gap. While a release would not move it, the
+            // row shows faintly where the note stays.
+            const stays = d.phase === "hold" && d.place === null && d.still
+            held.el.classList.toggle("is-held", !!d.card)
+            held.el.classList.toggle("is-staying", !!d.card && !!stays)
+            held.el.classList.toggle("is-moved", !d.card)
+            if (d.card) {
+              d.card.style.transform = `translate3d(${d.x - d.x0}px, ${d.y - d.y0}px, 0)`
+              d.card.style.setProperty("--lift", `${d.lift}px`)
+            }
+            if (d.zone) {
+              d.zone.hidden = !d.pane
+              d.zone.classList.toggle("is-over", d.over)
+              if (d.pane) {
+                for (const side of ["left", "top", "width", "height"]) {
+                  d.zone.style[side] = `${d.pane[side]}px`
+                }
+              }
+            }
+          },
+
+          // How far note number i slides to make room for the held one.
+          goal(i) {
+            const {phase, place, from, rows} = this.drag
+            if (phase !== "hold" || place === null || i === from) return 0
+            if (i < from) return i >= place ? rows[from].height : 0
+            return i <= place ? -rows[from].height : 0
+          },
+
+          // What a release here would do: d.place is the number of notes that
+          // would be above it in the list, d.over the new note's page.
+          aim() {
+            const d = this.drag
+            const {x, y, list, rows, from} = d
+            d.place = null
+            if (this.canReorder() && this.near()) {
+              // A note gives way once the held one covers half of it.
+              const top = d.top + y - d.y0 - list.top + this.list.scrollTop
+              const bottom = top + rows[from].height
+              d.place = rows.filter((row, i) => {
+                const middle = row.top + row.height / 2
+                return i < from ? top > middle : i > from && bottom > middle
+              }).length
+            }
+            d.over = d.place === null && !!d.pane && inside(d.pane, x, y)
+          },
+
+          // Over the list, or just past its top or bottom.
+          near() {
+            const {x, y, list} = this.drag
+            return x >= list.left && x <= list.right &&
+              y >= list.top - EDGE && y <= list.bottom + EDGE
+          },
+
+          // Near the edges the list scrolls, faster the closer to the edge.
+          scroll(ms) {
+            const d = this.drag
+            const {y, list} = d
+            let depth = 0
+            if (this.canReorder() && this.near()) {
+              if (y < list.top + EDGE) depth = Math.max((y - list.top) / EDGE - 1, -1)
+              else if (y > list.bottom - EDGE) depth = Math.min((y - list.bottom) / EDGE + 1, 1)
+            }
+            if (depth === 0) {
+              d.carry = 0
+              return
+            }
+            d.carry += depth * Math.abs(depth) * SPEED * (ms / 1000)
+            const whole = Math.trunc(d.carry)
+            d.carry -= whole
+            if (whole !== 0) this.list.scrollTop += whole
+          },
+
+          // The new note's page, while nothing is typed on it.
+          emptyPage() {
+            const editor = document.querySelector("#note-editor [data-rt-root]")
+            if (!editor || editor.dataset.noteId) return null
+            const title = editor.querySelector("#note_title")
+            const text = editor.querySelector("[data-rt-content]")
+            if (!title || title.value.trim() !== "" || !text || !text.dataset.empty) return null
+            return document.getElementById("note-editor")
+          },
+
+          drop(e) {
+            const d = this.drag
+            if (!d || e.pointerId !== d.pointer) return
+            if (d.phase === "press") return this.finish()
+            d.x = e.clientX
+            d.y = e.clientY
+            this.aim()
+            this.ignoreClick(true)
+            const {id, place, from, over} = d
+            if (over && this.emptyPage()) return this.duplicate(id)
+            this.settle()
+            if (place === null || place === from) return
+            const others = d.rows.filter((row) => row.id !== id)
+            if (place < others.length) this.reorder("above", others[place])
+            else this.reorder("below", others[place - 1])
+          },
+
+          cancel() {
+            if (this.drag && this.drag.phase === "hold") {
+              this.ignoreClick(false)
+              this.settle()
+            } else this.finish()
+          },
+
+          // The release after a drag is also a click on the row under it. After
+          // Esc that release is still to come.
+          ignoreClick(released) {
+            const stop = (e) => {
+              e.preventDefault()
+              e.stopImmediatePropagation()
+            }
+            const done = () => setTimeout(() => window.removeEventListener("click", stop, true), 0)
+            window.addEventListener("click", stop, true)
+            if (released) done()
+            else window.addEventListener("pointerup", done, {once: true})
+          },
+
+          // Let go: the note glides to its place, the others close up.
+          settle() {
+            const d = this.drag
+            this.release()
+            d.phase = "settle"
+            if (d.zone) d.zone.remove()
+            d.zone = null
+          },
+
+          finish() {
+            const d = this.drag
+            if (!d) return
+            this.drag = null
+            this.release()
+            if (d.phase === "press") return
+            cancelAnimationFrame(d.frame)
+            for (const el of [d.zone, d.card]) if (el) el.remove()
+            for (const el of this.rows()) {
+              el.style.transform = ""
+              el.classList.remove("is-held", "is-staying", "is-moved")
+            }
+            root.classList.remove("is-sliding-notes")
+          },
+
+          // Puts the note above or below another one, on the page first and
+          // then on the server. If that cannot be reached the old order returns;
+          // if it refuses, it sends the list again.
+          reorder(side, other) {
+            const d = this.drag
+            const {el} = d.rows[d.from]
+            const before = d.rows.map((row) => row.el)
+            const focused = document.activeElement === el
+            if (side === "above") other.el.before(el)
+            else other.el.after(el)
+            if (focused) el.focus({preventScroll: true})
+            this.updated()
+
+            return this.pushEvent("move_note", {id: d.id, side, other: other.id}).catch(() => {
+              if (before.every((row) => row.isConnected)) this.list.append(...before)
+              this.updated()
+            })
+          },
+
+          // The page stays lit until the duplicate is on it.
+          duplicate(id) {
+            const zone = this.drag.zone
+            this.drag.zone = null
+            this.finish()
+            this.unlight()
+            this.lit = zone
+            const done = () => { if (this.lit === zone) this.unlight() }
+            this.pushEvent("duplicate_note", {id}).then(done, done)
+          },
+
+          unlight() {
+            if (this.lit) this.lit.remove()
+            this.lit = null
+          },
+
+          key(e) {
+            if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return
+            const row = e.target.closest(".note-row")
+            if (!row || !this.canReorder()) return
+            e.preventDefault()
+            if (this.moving || (this.drag && this.drag.phase === "hold")) return
+            const up = e.key === "ArrowUp"
+            const rows = this.rows()
+            const other = rows[rows.indexOf(row) + (up ? -1 : 1)]
+            if (!other) return
+
+            this.finish()
+            this.drag = {id: row.dataset.noteId}
+            this.begin("settle")
+            this.moving = true
+            const id = row.id
+            const beside = this.drag.rows.find((r) => r.el === other)
+            this.reorder(up ? "above" : "below", beside).then(() => {
+              this.moving = false
+              requestAnimationFrame(() => {
+                const moved = document.getElementById(id)
+                if (moved) moved.focus()
+              })
+            })
+            row.scrollIntoView({block: "nearest"})
+          },
+        }
+      </script>
     </Layouts.app>
     """
   end
@@ -505,14 +965,27 @@ defmodule NotepadWeb.NotesLive do
   def handle_params(params, _uri, socket) do
     q = params |> Map.get("q", "") |> to_string() |> String.slice(0, 200)
     page = parse_page(params["page"])
-    sort = if params["sort"] == "pinned", do: "pinned", else: "newest"
-    socket = assign(socket, q: q, sort: sort, search_form: to_form(%{"q" => q}))
+
+    # `sort` is what the address says; without it (nil) the list is in the
+    # user's own order if they made one, or else newest first (FR-09).
+    sort = if params["sort"] in ~w(newest pinned), do: params["sort"]
+    own? = Notes.own_order?(socket.assigns.current_user)
+    order = sort || if(own?, do: "mine", else: "newest")
+
+    socket =
+      assign(socket,
+        q: q,
+        sort: sort,
+        order: order,
+        own_order: own?,
+        search_form: to_form(%{"q" => q})
+      )
 
     # The note is opened first: a row drawn again after the list is loaded
     # in the same update would move to the end of the list, so a note opened
     # by its address would show at the bottom.
     with {:ok, socket} <- open(socket, socket.assigns.live_action, params),
-         {:ok, socket} <- maybe_load_list(socket, {q, sort, page}) do
+         {:ok, socket} <- maybe_load_list(socket, {q, order, page}) do
       {:noreply, socket}
     else
       {:error, :list_forbidden} ->
@@ -535,18 +1008,18 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp maybe_load_list(%{assigns: %{list_key: key}} = socket, key), do: {:ok, socket}
-  defp maybe_load_list(socket, {q, sort, page}), do: load_list(socket, q, sort, page)
+  defp maybe_load_list(socket, {q, order, page}), do: load_list(socket, q, order, page)
 
   # Loads one page of the list. Called when the search, sort or page
   # changes, and after a save that moves the note or changes the totals.
-  defp load_list(socket, q, sort, page) do
+  defp load_list(socket, q, order, page) do
     user = socket.assigns.current_user
 
-    case Notes.list_notes(user, %{"q" => q, "sort" => sort, "page" => page}) do
+    case Notes.list_notes(user, %{"q" => q, "sort" => order, "page" => page}) do
       {:ok, result} ->
         {:ok,
          socket
-         |> assign(:list_key, {q, sort, page})
+         |> assign(:list_key, {q, order, page})
          |> assign(:page, Map.delete(result, :entries))
          |> assign(:rows, Enum.map(result.entries, &{&1.id, &1.pinned, &1.starred}))
          |> assign(:note_total, note_total(socket, q, result))
@@ -558,9 +1031,9 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp reload_list(socket) do
-    {q, sort, page} = socket.assigns.list_key || {socket.assigns.q, socket.assigns.sort, 1}
+    {q, order, page} = socket.assigns.list_key || {socket.assigns.q, socket.assigns.order, 1}
 
-    case load_list(assign(socket, :note_total, nil), q, sort, page) do
+    case load_list(assign(socket, :note_total, nil), q, order, page) do
       {:ok, socket} -> socket
       {:error, _} -> socket
     end
@@ -580,7 +1053,14 @@ defmodule NotepadWeb.NotesLive do
 
   # After a save the note moves to the top of the list, or with pinned notes
   # first to the top of its group: pinned notes, then starred ones, then the
-  # rest. If it is already there, only its row is drawn again.
+  # rest. If it is already there, only its row is drawn again. In the user's
+  # own order it stays where they put it.
+  defp refresh_row(%{assigns: %{order: "mine"}} = socket, note) do
+    if List.keymember?(socket.assigns.rows, note.id, 0),
+      do: stream_insert(socket, :notes, note),
+      else: socket
+  end
+
   defp refresh_row(socket, note) do
     rows = socket.assigns.rows
     pinned = Enum.count(rows, fn {_, pinned?, _} -> pinned? end)
@@ -588,7 +1068,7 @@ defmodule NotepadWeb.NotesLive do
 
     expected =
       cond do
-        socket.assigns.sort != "pinned" -> 0
+        socket.assigns.order != "pinned" -> 0
         note.pinned -> 0
         note.starred -> pinned
         true -> pinned + starred
@@ -768,6 +1248,62 @@ defmodule NotepadWeb.NotesLive do
 
   def handle_event("toggle_pin", _params, socket), do: toggle_mark(socket, :pinned)
   def handle_event("toggle_star", _params, socket), do: toggle_mark(socket, :starred)
+
+  # A note was dragged to another place in the list (or moved with Alt and an
+  # arrow key). The list then shows the user's own order.
+  def handle_event("move_note", %{"id" => id, "side" => side, "other" => other}, socket)
+      when side in ["above", "below"] do
+    %{current_user: user, order: order, q: q} = socket.assigns
+    side = if side == "above", do: :above, else: :below
+
+    # What a search finds is only a part of the list.
+    with "" <- q,
+         {:ok, above} <- Notes.move_note(user, id, {side, other}, order) do
+      page = div(above, socket.assigns.page.per_page) + 1
+
+      {:ok, socket} =
+        socket |> assign(sort: nil, order: "mine", own_order: true) |> load_list("", "mine", page)
+
+      {:reply, %{},
+       push_patch(socket, to: self_path(socket.assigns.note_key, "", nil, page), replace: true)}
+    else
+      {:error, reason} ->
+        {:reply, %{}, socket |> put_flash(:error, refusal(reason)) |> reload_list()}
+
+      _ ->
+        {:reply, %{}, socket}
+    end
+  end
+
+  # A note was dropped on the empty page of a new note: the page becomes a
+  # duplicate of it, saved at once. A note that is saved is never replaced.
+  def handle_event(
+        "duplicate_note",
+        %{"id" => id},
+        %{assigns: %{note: %Note{id: nil}, note_key: "new"}} = socket
+      ) do
+    user = socket.assigns.current_user
+
+    with {:ok, created} <- Notes.duplicate_note(user, id),
+         {:ok, note} <- Notes.get_note(user, created.id) do
+      {:reply, %{},
+       socket
+       |> show_note(note, note.title, to_string(note.id))
+       |> reload_list()
+       |> push_patch(
+         to: note_path(note.id, socket.assigns.q, socket.assigns.sort, 1),
+         replace: true
+       )}
+    else
+      {:error, reason} when reason in [:forbidden, :not_found] ->
+        {:reply, %{}, socket |> put_flash(:error, refusal(reason)) |> reload_list()}
+
+      {:error, _} ->
+        {:reply, %{}, put_flash(socket, :error, "That note could not be duplicated. Try again.")}
+    end
+  end
+
+  def handle_event("duplicate_note", _params, socket), do: {:reply, %{}, socket}
 
   def handle_event("show_version", %{"id" => id}, socket) do
     with %Note{id: note_id} when not is_nil(note_id) <- socket.assigns.note,
@@ -993,7 +1529,8 @@ defmodule NotepadWeb.NotesLive do
           | owner: before.owner,
             updated_by: user,
             pinned: before.pinned,
-            starred: before.starred
+            starred: before.starred,
+            duplicate_of_title: before.duplicate_of_title
         }
 
         socket =
@@ -1367,7 +1904,7 @@ defmodule NotepadWeb.NotesLive do
 
   defp query(q, sort, page) do
     Enum.filter(
-      [q != "" && {"q", q}, sort == "pinned" && {"sort", sort}, page > 1 && {"page", page}],
+      [q != "" && {"q", q}, sort && {"sort", sort}, page > 1 && {"page", page}],
       & &1
     )
   end
@@ -1404,8 +1941,20 @@ defmodule NotepadWeb.NotesLive do
   defp self_path(nil, q, sort, page), do: list_path(q, sort, page)
   defp self_path(id, q, sort, page), do: note_path(id, q, sort, page)
 
-  defp other_sort("pinned"), do: "newest"
-  defp other_sort(_), do: "pinned"
+  # The sort button goes from newest first to pinned first, and back to the
+  # start: the user's own order if they made one, which newest first follows.
+  defp next_sort("mine"), do: "newest"
+  defp next_sort("newest"), do: "pinned"
+  defp next_sort("pinned"), do: nil
+
+  defp sort_name("mine"), do: "My order"
+  defp sort_name("pinned"), do: "Pinned first"
+  defp sort_name(_), do: "Newest first"
+
+  defp sort_title("mine", _own?), do: "Sort newest first"
+  defp sort_title("pinned", true), do: "Show the notes in the order you gave them"
+  defp sort_title("pinned", false), do: "Sort newest first"
+  defp sort_title(_, _own?), do: "Put pinned, then starred notes first"
 
   defp first_row(%{total_count: 0}), do: 0
   defp first_row(page), do: (page.page - 1) * page.per_page + 1

@@ -94,7 +94,7 @@
     background: var(--color-canvas);
   }
 
-  /* "OSNotepad" over "By OSWORKS.in", beside the logo. */
+  /* "OSNotepad" over "By osworks.in", beside the logo. */
   .brand-name {
     display: flex;
     flex-direction: column;
@@ -1470,7 +1470,7 @@
     color: var(--color-ink);
   }
 
-  .list-sort[data-sort="pinned"] {
+  .list-sort:not([data-sort="newest"]) {
     color: var(--color-brand);
   }
 
@@ -1489,6 +1489,8 @@
     padding: 10px 14px 10px 16px;
     border-bottom: 1px solid var(--color-line-soft);
     color: inherit;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .note-row:hover {
@@ -1514,6 +1516,97 @@
     width: 3px;
     border-radius: 0 3px 3px 0;
     background: var(--color-brand);
+  }
+
+  /* Dragging a note (the .NoteDrag hook in notes_live.ex). The held note is a
+     copy of its row on the page's body; the row itself is the gap in the list. */
+
+  .note-row.is-held {
+    opacity: 0;
+  }
+
+  .note-row.is-staying {
+    opacity: 0.45;
+  }
+
+  /* Moved from the keyboard, it passes over the other note. */
+  .note-row.is-moved {
+    z-index: 1;
+  }
+
+  .note-row.is-moved:not([aria-current="true"]) {
+    background: var(--color-surface);
+  }
+
+  /* The hook knows where every note is; the browser must not scroll by itself
+     when they change places. */
+  .is-sliding-notes .note-list {
+    overflow-anchor: none;
+  }
+
+  .is-dragging-note,
+  .is-dragging-note * {
+    cursor: grabbing !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+
+  .note-drag-card,
+  .note-drop-zone {
+    position: fixed;
+    z-index: 80;
+    pointer-events: none;
+  }
+
+  .note-drag-card {
+    border-bottom-color: transparent;
+    background: light-dark(var(--color-surface), var(--color-line-soft));
+    box-shadow:
+      0 0 0 1px light-dark(var(--color-line), var(--color-line-strong)),
+      0 calc(var(--lift) / 3) var(--lift) rgb(0 0 0 / 0.2);
+    will-change: transform;
+  }
+
+  .note-drop-zone {
+    z-index: 70;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--color-line);
+    color: var(--color-ink-3);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .note-drop-zone[hidden] {
+    display: none;
+  }
+
+  .note-drop-zone.is-over {
+    border-color: var(--color-brand);
+    background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+    color: var(--color-brand);
+  }
+
+  /* The desktop system in the sign-ins and the activity log. */
+
+  .desktop-os {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-ink-3);
+    font-size: 12px;
+  }
+
+  .note-row-tag {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--ta-radius-sm);
+    color: var(--color-ink-3);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 16px;
   }
 
   .note-row-title {
@@ -1926,8 +2019,9 @@
 }
 
 /* Nothing in OSNotepad fades, slides or eases: a click shows its result at
-   once. This also covers Tailwind transition-* utilities. Only the loading
-   spinners above turn, and the Verified tooltip fades in, as asked. */
+   once. This also covers Tailwind transition-* utilities. The exceptions, all
+   asked for: the loading spinners above turn, the Verified tooltip fades in,
+   and notes slide while one is dragged (drawn by the .NoteDrag hook). */
 *,
 *::before,
 *::after {

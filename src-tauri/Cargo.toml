@@ -1,7 +1,7 @@
 [package]
 name = "osnotepad"
-version = "0.6.1"
-description = "OSNotepad by OSWORKS.in: desktop window for the Phoenix LiveView backend"
+version = "0.7.0"
+description = "OSNotepad by osworks.in: desktop window for the Phoenix LiveView backend"
 authors = ["OSWORKS"]
 edition = "2021"
 rust-version = "1.80"

@@ -964,8 +964,14 @@
     color: var(--color-tag-red);
   }
 
+  .acct-signin .desktop-os {
+    width: 76px;
+  }
+
   .acct-signin-time {
+    min-width: 128px;
     flex-shrink: 0;
+    text-align: right;
     color: var(--color-ink-3);
     font-size: 12px;
     font-variant-numeric: tabular-nums;

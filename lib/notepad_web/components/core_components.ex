@@ -692,6 +692,30 @@ defmodule NotepadWeb.CoreComponents do
     """
   end
 
+  @doc """
+  The desktop system something was done on: Windows, Linux or macOS. A dash
+  when it is not known (entries from before version 0.7.0).
+  """
+  attr :os, :string, default: nil
+  attr :class, :any, default: nil
+
+  def desktop_os(assigns) do
+    assigns = assign(assigns, :name, os_name(assigns.os))
+
+    ~H"""
+    <span :if={@name} class={["desktop-os", @class]} data-os={@os}>
+      <.icon name="hero-computer-desktop-micro" class="size-3.5" />
+      {@name}
+    </span>
+    <span :if={!@name} class={["desktop-os", @class]} title="The system was not recorded">–</span>
+    """
+  end
+
+  defp os_name("windows"), do: "Windows"
+  defp os_name("linux"), do: "Linux"
+  defp os_name("macos"), do: "macOS"
+  defp os_name(_), do: nil
+
   @doc "A keyboard key, as in Ctrl K."
   slot :inner_block, required: true
   attr :class, :any, default: nil

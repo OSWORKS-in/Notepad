@@ -353,6 +353,7 @@ defmodule NotepadWeb.AccountLive do
                       />
                     </span>
                     <span class="min-w-0 flex-1 font-medium text-ink">{sign_in_text(entry)}</span>
+                    <.desktop_os os={entry.os} />
                     <span class="acct-signin-time" title={LocalTime.format(entry.inserted_at)}>
                       {LocalTime.friendly(entry.inserted_at)}
                     </span>
@@ -418,7 +419,7 @@ defmodule NotepadWeb.AccountLive do
                   </div>
                   <div>
                     <dt>Made by</dt>
-                    <dd id="about-maker">OSWORKS.in</dd>
+                    <dd id="about-maker">osworks.in</dd>
                   </div>
                   <div>
                     <dt>Your data</dt>

@@ -484,7 +484,7 @@ defmodule NotepadWeb.Layouts do
 
       <footer id="doc-footer" class="doc-footer">
         <div class="doc-footer-inner">
-          <p>© {@year} OSNotepad by OSWORKS.in. All rights reserved.</p>
+          <p>© {@year} OSNotepad by osworks.in. All rights reserved.</p>
           <nav class="doc-footer-links" aria-label="More">
             <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>
           </nav>
@@ -513,14 +513,14 @@ defmodule NotepadWeb.Layouts do
   defp hide_sign_out_modal, do: JS.hide(to: "#sign-out-modal")
 
   @doc """
-  The app's name with its maker underneath: "OSNotepad" over "By OSWORKS.in".
+  The app's name with its maker underneath: "OSNotepad" over "By osworks.in".
   Used wherever the brand is shown (the side bar, sign-in, Terms and Privacy).
   """
   def brand_name(assigns) do
     ~H"""
     <span class="brand-name">
       <span class="brand-name-app">OSNotepad</span>
-      <span class="brand-name-by">By OSWORKS.in</span>
+      <span class="brand-name-by">By osworks.in</span>
     </span>
     """
   end

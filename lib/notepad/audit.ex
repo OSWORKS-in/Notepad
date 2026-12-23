@@ -7,13 +7,15 @@ defmodule Notepad.Audit do
   database transaction as the change itself through `log_multi/5`, so a note is
   never saved without its log entry, or the other way round.
 
+  Each entry names the system of the desktop it was written on (`os`).
+
   `details` holds what changed, e.g. for an edit
   `%{"title" => %{"old" => "Rent", "new" => "Rent (Dec)"}}`.
   """
 
   import Ecto.Query
   alias Ecto.Multi
-  alias Notepad.{Authz, LocalTime, Paging, Repo}
+  alias Notepad.{Authz, Desktop, LocalTime, Paging, Repo}
   alias Notepad.Audit.Entry
 
   @typedoc "Who did it: a user, a username that may not exist (failed sign-in), or the system."
@@ -46,6 +48,7 @@ defmodule Notepad.Audit do
       action: action,
       note_id: opts[:note_id],
       session_id: opts[:session_id],
+      os: Desktop.os(),
       details: opts[:details] || %{}
     })
   end

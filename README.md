@@ -8,7 +8,7 @@
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.6.1-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.7.0-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -48,7 +48,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 - If no Admin can sign in and OSNotepad is not registered, OSWORKS support restores Admin access on the computer itself; a warning shows while only one Admin can sign in
 - Optional **registration** with OSWORKS (**Account → Registration**): the registering Admin gets a **recovery key** by email and can reset their own password with it. Only the email, business name, app version and a random install number are sent; never notes, users or passwords
 - **Account** page: photo, name, how your name is shown, a short bio and a password change with a strength meter. No email or phone number is stored
-- Recent sign-ins and a theme switcher (Light, Dark, System)
+- Recent sign-ins, each with the desktop system it was made on (Windows, Linux or macOS), and a theme switcher (Light, Dark, System)
 
 ### Rich-text notes
 
@@ -57,6 +57,8 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Eight bundled, OFL-licensed fonts: Noto Sans, Noto Serif, Noto Sans Mono, Lato, Quicksand, Carlito, Caladea and Liberation Serif
 - Saves automatically about 1.2 s after you stop typing (`Ctrl+S` saves at once), retries when offline, and resolves edit conflicts
 - Search (`Ctrl+K` or `/`), pages of results, personal **Pin** and **Star** marks, and **Newest first** or **Pinned first** order
+- **Your own order:** drag a note up or down in the list and the others make room for it, or press `Alt+↑` / `Alt+↓` on it. The list then opens in **My order**; every Admin and User keeps their own, and new notes go on top
+- **Duplicate by dragging:** open a new note and drag any note from the list onto the empty page. The copy is a note of its own, marked *Duplicate of "…"* at the top; the original stays as it was
 
 ### Details panel and history (`Ctrl+.`)
 
@@ -67,7 +69,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Activity log (`/admin/activity`)
 
 - An append-only record, written in the same transaction as every change, that no one can edit or delete
-- Shows who did what, when and to which note, one row per editing session; filter by user, action and date
+- Shows who did what, when, on which desktop system (Windows, Linux or macOS) and to which note, one row per editing session; filter by user, action and date
 
 ### Backup, restore and export
 
@@ -83,7 +85,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Desktop app
 
 - Opens maximized above the panel or taskbar, and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
-- No animations: screens, menus and dialogs appear at once; only the loading spinners turn
+- No animations: screens, menus and dialogs appear at once; only the loading spinners turn, and notes slide aside while you drag one (not with *reduce motion* on)
 - Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osnotepad`)
 - **Terms of Service** and **Privacy Policy** (`/terms`, `/privacy`) explain what is stored, who can see it, how long it is kept and how to reach the Grievance Officer
 
@@ -100,7 +102,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 | Mac with Apple Silicon (M1 or later) | `OSNotepad_<version>_aarch64.pkg` |
 | Mac with an Intel chip | `OSNotepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNotepad_0.6.1_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNotepad_0.7.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -109,7 +111,7 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSNotepad_0.6.1_amd64.deb
+sudo apt install ~/Downloads/OSNotepad_0.7.0_amd64.deb
 ```
 
 **Open.** Use **OSNotepad** in the applications menu (Office), or a terminal:
@@ -121,11 +123,11 @@ osnotepad
 **Update.** Close OSNotepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.6.2 over 0.6.1)
-sudo apt install ~/Downloads/OSNotepad_0.6.2_amd64.deb
+# A newer version (for example 0.7.1 over 0.7.0)
+sudo apt install ~/Downloads/OSNotepad_0.7.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSNotepad_0.6.1_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSNotepad_0.7.0_amd64.deb
 
 # Check the installed version
 dpkg -s osnotepad | grep '^Version'
@@ -159,20 +161,20 @@ sudo apt remove osnotepad
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSNotepad_0.6.1_amd64.deb
+scripts/build-deb.sh            # → dist/OSNotepad_0.7.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSNotepad_0.6.1_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSNotepad_0.7.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSNotepad_0.6.1_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSNotepad_0.7.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.6.1_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.7.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling deletes them; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
@@ -181,13 +183,13 @@ Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of th
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSNotepad_0.6.1_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSNotepad_0.7.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSNotepad_0.6.1_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSNotepad_0.7.0_aarch64.pkg
   ```
 
 The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, shared by every user of the Mac. Dragging the app to the Bin leaves them; [docs/macos-build.md](docs/macos-build.md#2-install) has the command that removes everything. See [docs/macos-build.md](docs/macos-build.md).
@@ -249,7 +251,7 @@ OSNotepad is licensed under the [Apache License 2.0](LICENSE).
 
 <a href="https://osworks.in"><img src="docs/images/osworks-mark.svg" alt="OSWORKS" width="76" height="76" /></a>
 
-**OSNotepad** is an open source project by **[OSWORKS.in](https://osworks.in)**.
+**OSNotepad** is an open source project by **[osworks.in](https://osworks.in)**.
 
 [osworks.in](https://osworks.in)
 

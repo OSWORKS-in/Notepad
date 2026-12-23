@@ -44,6 +44,18 @@ defmodule Notepad.Desktop do
 
   def handle_info(_other, state), do: {:noreply, state}
 
+  @doc """
+  The desktop's system: `"windows"`, `"macos"` or `"linux"`. The backend always
+  runs on the computer whose window shows it, so its own system is the answer.
+  """
+  @spec os() :: String.t()
+  def os, do: os_name(:os.type())
+
+  @doc false
+  def os_name({:win32, _}), do: "windows"
+  def os_name({:unix, :darwin}), do: "macos"
+  def os_name({:unix, _}), do: "linux"
+
   @doc "Returns the port the web server is listening on."
   @spec port() :: {:ok, :inet.port_number()} | {:error, term()}
   def port do

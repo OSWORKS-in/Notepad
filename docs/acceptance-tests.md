@@ -1,7 +1,7 @@
 # OSNotepad: Acceptance Test Results (AT-01 to AT-15)
 
 > The rows below keep the names in use when each test was run. Since version 0.6.1 the app is **OSNotepad**, by
-> OSWORKS.in.
+> osworks.in.
 
 **OSWORKS** · Draft, 16 Dec 2026
 
@@ -330,3 +330,42 @@ and the Windows and macOS installers.
 | NT-02 | Update from 0.6.0 | Note and secret kept; one menu entry, called OSNotepad | 0.6.0 with a note, then `apt install` of 0.6.1, `--reinstall`, and the same package as 0.6.2 | **Pass.** |
 | NT-03 | Update from 0.5.0 | Note and secret moved; old command and folders gone | `osworks-notepad` 0.5.0 with a note, then `apt install` of 0.6.1, first with the old app open | **Pass.** Refused while it was open, with nothing moved; worked once it was closed. |
 | NT-04 | Uninstall | Program, data, secret and group gone | `apt remove osnotepad`, then `apt purge`, then a new install | **Pass.** The new install started empty. |
+
+## Version 0.7.0: own order, duplicate by dragging, the desktop's system
+
+0.7.0 (23 December 2026) adds three things and changes the maker line to **By osworks.in**.
+
+- **Own order.** Notes in the list are dragged up and down, or moved with `Alt+↑` and `Alt+↓`. The order is saved for
+  that person only, Admin or User, like pins and stars, and the list then opens in it, as **My order**. Without one the list still opens
+  newest first (FR-09). Notes cannot be moved while searching, or to another page of the list.
+  While a note is dragged the others slide aside and leave a gap for it. The rest of the app stays without animations.
+- **Duplicate by dragging.** A note dropped on an empty new note is copied into a new note of the user's own: title, text,
+  amount and pictures. The page says *Duplicate of "…"*, and the original is not changed.
+- **System.** Account → Sign-ins and the Activity page show Windows, Linux or macOS. Entries written before 0.7.0 have
+  none and show "–"; they were not changed (FR-13).
+- **Terms and Privacy Policy.** Both now describe the three points above, and three older statements were corrected. They
+  are still drafts for legal review.
+
+The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
+(`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
+apps. The names "Windows" and "macOS" were checked only with test data.
+
+| # | Test | Pass when | How we ran it | Result |
+| --- | --- | --- | --- | --- |
+| DT-01 | Drag a note in the list | It lands in the gap the other notes leave, and stays there after a reload; other users' lists do not change | `notes_order_test.exs`, `notes_drag_test.exs`; then in the browser: to the top, to the bottom, into the middle, near the edge of a long list | **Pass.** The list scrolled at its edge, faster nearer to it. `Esc`, or a drop outside the list, put the note back. A plain click still opened the note, and the click after a drag did not. |
+| DT-02 | Move a note with the keyboard | `Alt+↑` and `Alt+↓` move the focused note | In the browser | **Pass.** The focus stayed on the note. |
+| DT-03 | Edits and new notes in My order | An edited note stays in its place; a new one goes on top | `notes_order_test.exs`, `notes_drag_test.exs` | **Pass.** |
+| DT-04 | Drop a note on an empty new note | A saved copy with title, text, amount and pictures; the label at the top; the original unchanged | `notes_order_test.exs`, `notes_drag_test.exs`; then in the browser | **Pass.** The label stays after a reload. It says only "Duplicate" when the original is deleted or not the user's to see. |
+| DT-05 | Drop a note where something could be lost | Nothing happens on a saved note, or on a new one with a title or text typed | In the browser; `notes_drag_test.exs` | **Pass.** |
+| DT-06 | Move or duplicate another user's note with a forged request | Refused | `notes_order_test.exs` | **Pass.** |
+| DT-07 | The system in Sign-ins and Activity | The desktop's system on new entries, "–" on old ones | `desktop_test.exs`, `account_live_test.exs`, `admin_live_test.exs`; then in the browser, light, dark and narrow | **Pass.** "Linux" on new entries. |
+| DT-08 | Backups | A 0.6.1 backup restores; a new one keeps the order, the label and the system | `backup_test.exs` | **Pass.** |
+| DT-09 | Update from 0.6.1 | Notes, amounts, pins, log entries and secret kept; dragging and duplicating work on them | 0.6.1 with two notes and a pin, then `apt install` of 0.7.0, `--reinstall`, and the same package as 0.7.1 | **Pass.** |
+| DT-10 | Update from 0.5.0 | As NT-03 | `osworks-notepad` 0.5.0 with a note, then `apt install` of 0.7.0 | **Pass.** |
+| DT-11 | Uninstall | As NT-04 | `apt remove osnotepad`, then `apt purge`, then a new install | **Pass.** The new install started empty. |
+| DT-12 | All automated tests | No failures | `mix precommit` (SQLite); `mix test` on PostgreSQL 17 | **Pass.** 401 tests on each, one of them skipped on PostgreSQL. |
+| DT-13 | Dragging as a User and as an Admin | Both can move and duplicate notes; each order stays with its owner | The whole browser check, signed in as a User and then as an Admin of the same notes; `notes_drag_test.exs` | **Pass.** The Admin's list stayed newest first after the User's moves, and the User's order stayed after the Admin's. |
+| DT-14 | Dragging is smooth | The dragged note follows the pointer, the others slide aside, and nothing jumps at the drop | In the browser, 50 notes on the page: frame times at normal speed and with the processor slowed down 6 times | **Pass.** Half of all frames took 16.7 ms or less, and 95% took 16.8 ms or less, at both speeds (60 a second). The longest took 16.8 ms, and 50 ms when slowed down. |
+| DT-15 | A slow or lost connection, or a save, during a drag | The new order shows at once; the old one returns if it cannot be saved; the drag goes on through a save | In the browser, with the connection delayed and then cut | **Pass.** |
+| DT-16 | "Reduce motion" is on in the system | Dragging works, without sliding | In the browser, with the setting simulated | **Pass.** |
+| DT-17 | Terms and Privacy Policy | They describe own order, duplicates and the system, and nothing the app does not do | `page_controller_test.exs`; then read in the browser, light, dark and narrow | **Pass.** Corrected: the activity log cannot be exported, its page does not show the text of changes, and accounts are switched off, not removed. |
