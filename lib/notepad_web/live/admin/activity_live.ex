@@ -3,7 +3,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
   Admin: the activity log (FR-13, FR-14). Read-only; filters live in the URL so
   the browser's back button and a reload keep them.
 
-  Shows who did what, when, and to which note. What changed inside a note or an
+  Shows who did what, when, on which desktop system and to which note. What changed inside a note or an
   account stays in the stored entry (`Notepad.Audit.Entry`) and is not shown.
 
   Every autosave is its own `note_update` entry (FR-12); the saves of one edit
@@ -89,6 +89,9 @@ defmodule NotepadWeb.Admin.ActivityLive do
           <:col :let={{_id, entry}} label="What" class="w-[150px] whitespace-nowrap">
             <.tag color={action_color(entry.action)} dot>{action_label(entry.action)}</.tag>
           </:col>
+          <:col :let={{_id, entry}} label="Desktop" class="w-[110px] whitespace-nowrap">
+            <.desktop_os os={entry.os} />
+          </:col>
           <:col :let={{_id, entry}} label="Note" class="w-[72px] cell-num text-ink-3">
             <span :if={entry.note_id} class="text-[12px]">#{entry.note_id}</span>
             <span :if={!entry.note_id} class="text-ink-4">–</span>
@@ -125,7 +128,7 @@ defmodule NotepadWeb.Admin.ActivityLive do
       action in ~w(restore password_reset admin_recovery recovery_key_used recovery_key_sent) ->
         "yellow"
 
-      action in ~w(note_create note_import user_create user_activate setup registration_completed) ->
+      action in ~w(note_create note_import note_duplicate user_create user_activate setup registration_completed) ->
         "green"
 
       action in ~w(backup export note_update) ->

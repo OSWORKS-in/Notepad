@@ -44,18 +44,26 @@
       <li>
         <strong>Your notes</strong>
         — the title, text, formatting and pictures, and earlier versions with who made each change
-        and when.
+        and when. For a duplicate, also which note it was made from.
       </li>
       <li>
-        <strong>Pins and stars</strong> — which notes you pinned or starred. Only you see them.
+        <strong>Pins, stars and your own order</strong>
+        — which notes you pinned or starred, and the order you dragged them into. OSNotepad shows
+        them only to you.
       </li>
       <li>
         <strong>The activity log</strong>
         — sign-ins (including failed ones) and sign-outs; account and profile changes; password
         resets; backups and restores; exports (the format, how many notes, and the file's name and
-        folder); imports (the file's name and format, and the note it made); a restore of Admin access by OSWORKS support (with the name of the computer account
-        that ran it); and <strong>every saved change to a note, with its old and new values</strong>,
-        each with the time and the person.
+        folder); imports (the file's name and format, and the note it made); duplicated notes (which note was
+        copied, and the text of the copy); a restore of Admin access by OSWORKS support (with the
+        name of the computer account that ran it); and <strong>every saved change to a note, with its old and new values</strong>,
+        each with the time, the person and the computer's system.
+      </li>
+      <li>
+        <strong>The computer's system</strong>
+        — only whether it is Windows, Linux or macOS, stored with each entry of the activity log.
+        It is not sent to OSWORKS.
       </li>
       <li>
         <strong>An error log</strong>
@@ -120,8 +128,8 @@
   <:section id="privacy-visible" title="Who can see what">
     <ul>
       <li>
-        You can see your own notes, your account and profile, and your recent sign-ins, and you
-        can export your own notes and import a file as a new note of your own.
+        You can see your own notes, your account and profile, and your recent sign-ins with the
+        system each was made on, and you can export your own notes and import a file as a new note of your own.
       </li>
       <li>
         A blue tick beside an Admin's name shows that the Admin registered OSNotepad with OSWORKS.
@@ -132,8 +140,17 @@
         shown.
       </li>
       <li>
-        The Admin can see every note, every account and profile, and the whole activity log,
-        including the text of each change, and can export any note.
+        The Admin can see every note and its earlier versions, every account and profile, and can
+        export any note.
+      </li>
+      <li>
+        The Admin can also see the activity log: who did what, when, on which system and to which
+        note. The Activity page does not show the text of each change, but that text is stored in
+        the log and in backups.
+      </li>
+      <li>
+        The Admin can duplicate any note, including yours. The duplicate then belongs to that Admin,
+        and <strong>you cannot see it</strong>.
       </li>
     </ul>
   </:section>
@@ -157,9 +174,13 @@
     <ul>
       <li>
         Notes are kept until they are deleted. Deleting a note also deletes its versions and
-        pictures; the activity log keeps a copy of its last values.
+        pictures; the activity log keeps a copy of its last values. Duplicates made from it are
+        notes of their own and stay until they are deleted too.
       </li>
-      <li>Your profile is kept until you clear it or the account is removed.</li>
+      <li>
+        Your account is kept for as long as OSNotepad is installed. It can be switched off, but not
+        deleted. Your profile is kept until you clear it.
+      </li>
       <li>
         The activity log is kept for as long as OSNotepad is installed, so it stays complete.
       </li>
@@ -208,8 +229,8 @@
     <ul>
       <li>You can change or clear your profile and photo at any time on the Profile page.</li>
       <li>
-        Ask your Admin if you want to know what is stored about you, or want a note or your account
-        removed.
+        Ask your Admin if you want to know what is stored about you, or want a note or a duplicate
+        of it deleted, or your account switched off.
       </li>
       <li>
         Entries in the activity log cannot be changed or removed from inside OSNotepad, so that the

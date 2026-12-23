@@ -64,7 +64,7 @@ defmodule NotepadWeb.PageControllerTest do
         refute doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Back to"
 
         assert doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~
-                 "OSNotepad by OSWORKS.in"
+                 "OSNotepad by osworks.in"
       end
     end
 
@@ -88,6 +88,39 @@ defmodule NotepadWeb.PageControllerTest do
       assert text =~ "email address"
       assert text =~ "recovery key"
       assert text =~ "never receives notes"
+    end
+
+    test "say what 0.7.0 stores and shows, and promise nothing the app lacks", %{conn: conn} do
+      section = fn path, id ->
+        conn
+        |> get(path)
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("section##{id}")
+        |> LazyHTML.text()
+        |> String.replace(~r/\s+/, " ")
+      end
+
+      assert section.(~p"/terms", "terms-what") =~ "an order of your own"
+      assert section.(~p"/terms", "terms-content") =~ "separate note"
+
+      history = section.(~p"/terms", "terms-history")
+      assert history =~ "Windows, Linux or macOS"
+      assert history =~ "Duplicates made from the note are not deleted with it"
+      # The activity log cannot be exported.
+      refute history =~ "read and export"
+
+      stored = section.(~p"/privacy", "privacy-what")
+      assert stored =~ "your own order"
+      assert stored =~ "Windows, Linux or macOS"
+
+      visible = section.(~p"/privacy", "privacy-visible")
+      assert visible =~ "The Admin can duplicate any note"
+      assert visible =~ "does not show the text of each change"
+
+      # Accounts are switched off, never deleted.
+      assert section.(~p"/privacy", "privacy-retention") =~ "switched off, but not deleted"
+      assert section.(~p"/privacy", "privacy-rights") =~ "account switched off"
     end
 
     test "can be read signed in", %{conn: conn} do

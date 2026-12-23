@@ -4,7 +4,7 @@ defmodule Notepad.MixProject do
   def project do
     [
       app: :notepad,
-      version: "0.6.1",
+      version: "0.7.0",
       # ElixirKit needs Elixir 1.19 (the SRS minimum is 1.16).
       elixir: "~> 1.19",
       # The Repo adapter is chosen at compile time (NOTEPAD_DB), so each database

@@ -1,6 +1,6 @@
 # OSNotepad: Proposal
 
-> **OSNotepad** by OSWORKS.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
+> **OSNotepad** by osworks.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
 
 **From:** OSWORKS
 **For:** the Notepad SRS of 14 December 2026

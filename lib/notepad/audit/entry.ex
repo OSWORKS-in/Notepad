@@ -5,8 +5,8 @@ defmodule Notepad.Audit.Entry do
   """
   use Ecto.Schema
 
-  @actions ~w(sign_in sign_in_failed sign_out note_create note_import note_update note_delete
-              access_denied user_create user_activate user_deactivate password_reset
+  @actions ~w(sign_in sign_in_failed sign_out note_create note_import note_duplicate note_update
+              note_delete access_denied user_create user_activate user_deactivate password_reset
               password_set password_change profile_update photo_change backup restore
               export setup admin_recovery registration_completed
               registration_email_changed registration_removed recovery_key_used
@@ -19,6 +19,9 @@ defmodule Notepad.Audit.Entry do
     field :note_id, :integer
     # The edit session an autosave belongs to (`Notepad.Notes.Version` id).
     field :session_id, :integer
+    # The desktop's system (`Notepad.Desktop.os/0`); nil in entries from
+    # before 0.7.0.
+    field :os, :string
     field :details, :map, default: %{}
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end

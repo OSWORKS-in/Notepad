@@ -167,6 +167,59 @@ defmodule Notepad.BackupTest do
       assert {:ok, [_, _]} = Notes.list_versions(user, note.id)
     end
 
+    test "keeps the own order, the duplicate's origin and the system", %{
+      admin: admin,
+      user: user,
+      dir: dir
+    } do
+      a = note_fixture(user, title: "A")
+      b = note_fixture(user, title: "B")
+      {:ok, copy} = Notes.duplicate_note(user, a.id)
+      {:ok, _} = Notes.move_note(user, a.id, {:above, copy.id}, "newest")
+
+      in_order = fn ->
+        {:ok, page} = Notes.list_notes(user, %{"sort" => "mine"})
+        Enum.map(page.entries, & &1.id)
+      end
+
+      assert in_order.() == [a.id, copy.id, b.id]
+      {:ok, %{path: path}} = Backup.create(admin, dir)
+      {:ok, _} = Notes.move_note(user, a.id, {:below, b.id}, "mine")
+      assert {:ok, _} = Backup.restore(admin, path)
+
+      assert in_order.() == [a.id, copy.id, b.id]
+      assert {:ok, %{duplicate_of_title: "A"}} = Notes.get_note(user, copy.id)
+      entry = Repo.one!(from e in Entry, where: e.action == "note_duplicate")
+      assert entry.os == Notepad.Desktop.os()
+    end
+
+    test "a backup from release 0.6.1 (no order, duplicates or system) restores", %{
+      admin: admin,
+      user: user,
+      dir: dir
+    } do
+      note = note_fixture(user, title: "from 0.6.1")
+      {:ok, true} = Notes.toggle_pin(user, note.id)
+      {:ok, %{path: path}} = Backup.create(admin, dir)
+      new = %{"note_marks" => "position", "notes" => "duplicate_of_id", "activity_log" => "os"}
+
+      rewrite(path, & &1, fn
+        %{"t" => table, "r" => row} = line when is_map_key(new, table) ->
+          assert is_map_key(row, new[table])
+          %{line | "r" => Map.delete(row, new[table])}
+
+        line ->
+          line
+      end)
+      |> then(&File.write!(path, &1))
+
+      assert {:ok, _} = Backup.restore(admin, path)
+      assert {:ok, %{pinned: true, duplicate_of_id: nil}} = Notes.get_note(user, note.id)
+      refute Notes.own_order?(user)
+      # What was not recorded is not guessed.
+      assert %{os: nil} = Repo.one!(from e in Entry, where: e.action == "note_create")
+    end
+
     test "a backup from release 0.1.0 (no formatting, history or images) restores", %{
       admin: admin,
       user: user,

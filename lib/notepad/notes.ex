@@ -23,8 +23,9 @@ defmodule Notepad.Notes do
   after a crash) the row is closed and becomes part of the note's version
   history.
 
-  Pins and stars (`toggle_pin/2`, `toggle_star/2`) are each user's own and are
-  not logged. Images (`add_asset/3`) are kept in the database.
+  Pins, stars (`toggle_pin/2`, `toggle_star/2`) and the order a user gives the
+  list by hand (`move_note/4`) are each user's own and are not logged. Images
+  (`add_asset/3`) are kept in the database.
   """
 
   import Ecto.Query
@@ -52,8 +53,9 @@ defmodule Notepad.Notes do
   Lists notes, newest first (FR-09). An Admin sees every note; a User sees
   only their own. `params` may hold `"q"` (search text, FR-10), `"page"` and
   `"sort"`: `"pinned"` puts the notes the actor pinned on top, then the ones
-  they starred, then the rest, each group newest first. Any other value, or
-  none, is plain newest first.
+  they starred, then the rest, each group newest first; `"mine"` is the
+  actor's own order (`move_note/4`). Any other value, or none, is plain newest
+  first.
 
   Returns the page of notes, the total of the amounts on this page and the
   total of the amounts of all matching notes.
@@ -100,6 +102,16 @@ defmodule Notepad.Notes do
       desc: dynamic([_n, _o, m], m.pinned_at),
       asc: dynamic([_n, _o, m], is_nil(m.starred_at))
     ] ++ order(nil)
+  end
+
+  # A note the user's order does not hold yet is a new one: it goes on top.
+  defp order("mine") do
+    [
+      desc: dynamic([_n, _o, m], is_nil(m.position)),
+      desc: dynamic([_n, _o, m], m.position),
+      desc: dynamic([n], n.inserted_at),
+      desc: dynamic([n], n.id)
+    ]
   end
 
   defp order(_), do: [desc: dynamic([n], n.updated_at), desc: dynamic([n], n.id)]
@@ -158,8 +170,17 @@ defmodule Notepad.Notes do
   def get_note(actor, id) do
     with {:ok, note} <- fetch(id),
          :ok <- authorize_logged(actor, :view_note, note) do
-      {:ok, note |> Repo.preload([:owner, :updated_by]) |> with_marks(actor)}
+      {:ok,
+       note |> Repo.preload([:owner, :updated_by]) |> with_marks(actor) |> with_original(actor)}
     end
+  end
+
+  # The title of the note a duplicate was made from, if the actor may see it.
+  defp with_original(%{duplicate_of_id: nil} = note, _actor), do: note
+
+  defp with_original(%{duplicate_of_id: id} = note, actor) do
+    title = Repo.one(from n in visible_to(actor), where: n.id == ^id, select: n.title)
+    %{note | duplicate_of_title: title}
   end
 
   defp with_marks(note, actor) do
@@ -218,37 +239,73 @@ defmodule Notepad.Notes do
           | {:error, Ecto.Changeset.t()}
   def import_note(actor, attrs, images, %{file: file, format: format}) do
     with :ok <- Authz.authorize(actor, :create_note) do
-      changeset = %Note{owner_id: actor.id, updated_by_id: actor.id} |> Note.changeset(attrs)
+      insert_with_pictures(actor, %Note{}, attrs, images, "note_import", %{
+        "file" => file |> Path.basename() |> String.slice(0, 255),
+        "format" => format
+      })
+    end
+  end
 
-      Multi.new()
-      |> Multi.insert(:note, changeset)
-      |> Multi.run(:assets, fn repo, %{note: note} -> import_assets(repo, actor, note, images) end)
-      |> Multi.run(:linked, fn repo, %{note: note, assets: assets} ->
-        link_pictures(repo, note, attrs["content"], assets)
-      end)
-      |> Multi.insert(:version, fn %{linked: note} ->
-        closed_version(actor, note, "create", nil)
-      end)
-      |> Audit.log_multi(:log, actor, "note_import", fn %{linked: note} ->
-        details = %{
-          "new" => snapshot(note),
-          "file" => file |> Path.basename() |> String.slice(0, 255),
-          "format" => format
-        }
+  @doc """
+  Makes a new note of the actor's own from one they may view: the same title,
+  text, amount and pictures. The pictures are copied, so neither note depends
+  on the other. The new note remembers what it is a duplicate of.
+  """
+  @spec duplicate_note(Notepad.Accounts.User.t(), term()) ::
+          {:ok, Note.t()}
+          | {:error, :not_found | :forbidden | {:not_saved, atom()}}
+          | {:error, Ecto.Changeset.t()}
+  def duplicate_note(actor, id) do
+    with {:ok, original} <- fetch(id),
+         :ok <- authorize_logged(actor, :view_note, original),
+         :ok <- Authz.authorize(actor, :create_note) do
+      note = %Note{amount_paise: original.amount_paise, duplicate_of_id: original.id}
+      {content, asset_ids} = unlink_pictures(original.content, original.id)
 
-        [note_id: note.id, details: details]
-      end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{linked: note}} ->
-          {:ok, note}
+      text = if content, do: %{"content" => content}, else: %{"body" => original.body}
+      attrs = Map.put(text, "title", original.title)
 
-        {:error, step, %Ecto.Changeset{} = changeset, _} when step in [:note, :linked] ->
-          {:error, changeset}
+      images =
+        Repo.all(
+          from a in Asset,
+            where: a.note_id == ^original.id and a.id in ^asset_ids,
+            order_by: a.id
+        )
+        |> Enum.map(&%{key: to_string(&1.id), filename: &1.filename, data: &1.data})
 
-        {:error, step, reason, _} ->
-          not_saved("import", nil, step, reason)
-      end
+      insert_with_pictures(actor, note, attrs, images, "note_duplicate", %{
+        "duplicate_of" => original.id
+      })
+    end
+  end
+
+  # The note, its pictures, its first version and its log entry, as one change.
+  # The pictures in `attrs["content"]` point at `import:<key>`.
+  defp insert_with_pictures(actor, note, attrs, images, action, details) do
+    changeset = %{note | owner_id: actor.id, updated_by_id: actor.id} |> Note.changeset(attrs)
+
+    Multi.new()
+    |> Multi.insert(:note, changeset)
+    |> Multi.run(:assets, fn repo, %{note: note} -> import_assets(repo, actor, note, images) end)
+    |> Multi.run(:linked, fn repo, %{note: note, assets: assets} ->
+      link_pictures(repo, note, attrs["content"], assets)
+    end)
+    |> Multi.insert(:version, fn %{linked: note} ->
+      closed_version(actor, note, "create", nil)
+    end)
+    |> Audit.log_multi(:log, actor, action, fn %{linked: note} ->
+      [note_id: note.id, details: Map.put(details, "new", snapshot(note))]
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{linked: note}} ->
+        {:ok, note}
+
+      {:error, step, %Ecto.Changeset{} = changeset, _} when step in [:note, :linked] ->
+        {:error, changeset}
+
+      {:error, step, reason, _} ->
+        not_saved(String.replace_prefix(action, "note_", ""), nil, step, reason)
     end
   end
 
@@ -299,6 +356,30 @@ defmodule Notepad.Notes do
     do: %{node | "content" => Enum.map(children, &relink(&1, note_id, assets))}
 
   defp relink(node, _note_id, _assets), do: node
+
+  # The reverse, for a copy: this note's pictures point at `import:<asset id>`
+  # again. Returns the text and the ids of the pictures in it.
+  defp unlink_pictures(
+         %{"type" => "image", "attrs" => %{"src" => src} = attrs} = node,
+         note_id
+       )
+       when is_binary(src) do
+    prefix = "/notes/#{note_id}/assets/"
+
+    with true <- String.starts_with?(src, prefix),
+         {id, ""} <- src |> String.replace_prefix(prefix, "") |> Integer.parse() do
+      {%{node | "attrs" => %{attrs | "src" => "import:#{id}"}}, [id]}
+    else
+      _ -> {node, []}
+    end
+  end
+
+  defp unlink_pictures(%{"content" => children} = node, note_id) when is_list(children) do
+    {children, ids} = children |> Enum.map(&unlink_pictures(&1, note_id)) |> Enum.unzip()
+    {%{node | "content" => children}, Enum.concat(ids)}
+  end
+
+  defp unlink_pictures(node, _note_id), do: {node, []}
 
   # A step after the note itself failed (its history or its log entry): the
   # transaction rolled back, so nothing was saved. The reason is logged (no
@@ -708,6 +789,104 @@ defmodule Notepad.Notes do
 
       {:ok, value != nil}
     end
+  end
+
+  @doc "Whether the actor has put their list in an order of their own (`move_note/4`)."
+  @spec own_order?(Notepad.Accounts.User.t()) :: boolean()
+  def own_order?(%{id: user_id}),
+    do: Repo.exists?(from m in Mark, where: m.user_id == ^user_id and not is_nil(m.position))
+
+  @doc """
+  Moves a note in the actor's own order of the list, to just above
+  (`{:above, other_id}`) or just below (`{:below, other_id}`) another note.
+
+  The first move takes the order the list is in, `sort` (as in `list_notes/3`),
+  as the user's own; later ones change that order, whatever `sort` is. Returns
+  how many notes are above the moved one.
+  """
+  @spec move_note(
+          Notepad.Accounts.User.t(),
+          term(),
+          {:above | :below, term()},
+          String.t() | nil
+        ) :: {:ok, non_neg_integer()} | {:error, :not_found | :forbidden}
+  def move_note(actor, id, {side, other_id}, sort) when side in [:above, :below] do
+    with {:ok, note} <- fetch(id),
+         :ok <- authorize_logged(actor, :view_note, note),
+         {:ok, other} <- fetch(other_id),
+         :ok <- authorize_logged(actor, :view_note, other) do
+      Repo.transaction(fn ->
+        place_new_notes(actor, sort)
+        if note.id != other.id, do: put_beside(actor, note.id, side, other.id)
+
+        position = Repo.one!(from m in own_marks(actor), where: m.note_id == ^note.id).position
+
+        Repo.aggregate(
+          from(n in visible_to(actor),
+            join: m in subquery(own_marks(actor)),
+            on: m.note_id == n.id,
+            where: m.position > ^position
+          ),
+          :count
+        )
+      end)
+    end
+  end
+
+  defp own_marks(actor), do: from(m in Mark, where: m.user_id == ^actor.id)
+
+  # Every note the user sees gets a place: those without one go on top of the
+  # rest, in the order the list shows them.
+  defp place_new_notes(actor, sort) do
+    sort = if own_order?(actor), do: "mine", else: sort
+
+    ids =
+      Repo.all(
+        from n in visible_to(actor),
+          join: o in assoc(n, :owner),
+          left_join: m in Mark,
+          on: m.note_id == n.id and m.user_id == ^actor.id,
+          where: is_nil(m.position),
+          order_by: ^order(sort),
+          select: n.id
+      )
+
+    top = Repo.aggregate(own_marks(actor), :max, :position) || 0
+    now = DateTime.utc_now()
+
+    ids
+    |> Enum.reverse()
+    |> Enum.with_index(top + 1)
+    |> Enum.map(fn {id, position} ->
+      %{
+        user_id: actor.id,
+        note_id: id,
+        position: position,
+        inserted_at: now,
+        updated_at: now
+      }
+    end)
+    |> Enum.chunk_every(500)
+    |> Enum.each(
+      &Repo.insert_all(Mark, &1,
+        on_conflict: {:replace, [:position, :updated_at]},
+        conflict_target: [:user_id, :note_id]
+      )
+    )
+  end
+
+  # The notes above the free place move up by one.
+  defp put_beside(actor, note_id, side, other_id) do
+    other = Repo.one!(from m in own_marks(actor), where: m.note_id == ^other_id).position
+    place = if side == :above, do: other + 1, else: other
+
+    Repo.update_all(from(m in own_marks(actor), where: m.position >= ^place),
+      inc: [position: 1]
+    )
+
+    Repo.update_all(from(m in own_marks(actor), where: m.note_id == ^note_id),
+      set: [position: place, updated_at: DateTime.utc_now()]
+    )
   end
 
   @doc """

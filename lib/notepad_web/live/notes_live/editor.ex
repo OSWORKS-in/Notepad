@@ -155,6 +155,16 @@ defmodule NotepadWeb.NotesLive.Editor do
         <div class="editor-scroll">
           <div class="editor-inner">
             <form id="note-form" class="note-head" autocomplete="off" phx-submit="noop">
+              <p :if={@note.duplicate_of_id} id="duplicate-label" class="duplicate-label">
+                <.icon name="hero-document-duplicate-mini" class="size-3.5 shrink-0" />
+                <span class="truncate">
+                  <%= if @note.duplicate_of_title do %>
+                    Duplicate of “{@note.duplicate_of_title}”
+                  <% else %>
+                    Duplicate
+                  <% end %>
+                </span>
+              </p>
               <div id={"title-wrap-" <> @editor_key} class="title-wrap" phx-update="ignore">
                 <textarea
                   id="note_title"
@@ -193,7 +203,7 @@ defmodule NotepadWeb.NotesLive.Editor do
                   </span>
                 </span>
                 <span :if={!@note.id} class="meta-item text-ink-4">
-                  New note · saved as soon as it has a title
+                  New note · saved as soon as it has a title, or drag a note here to duplicate it
                 </span>
               </div>
             </form>

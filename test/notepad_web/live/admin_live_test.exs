@@ -195,6 +195,28 @@ defmodule NotepadWeb.AdminLiveTest do
              |> Enum.count() == 1
     end
 
+    test "names the desktop system of each entry", %{conn: conn} do
+      for {os, name} <- [
+            {"windows", "Windows"},
+            {"linux", "Linux"},
+            {"macos", "macOS"},
+            {nil, "–"}
+          ] do
+        username = "on-#{os || "unknown"}"
+
+        entry =
+          Notepad.Repo.insert!(%Notepad.Audit.Entry{
+            action: "sign_in",
+            username: username,
+            os: os
+          })
+
+        {:ok, view, _html} = live(conn, ~p"/admin/activity")
+        assert has_element?(view, "#activity-view th", "Desktop")
+        assert has_element?(view, "#entries-#{entry.id} .desktop-os", name)
+      end
+    end
+
     test "shows the activity alone, not what changed", %{conn: conn} do
       user = user_fixture()
       note = note_fixture(user, title: "Rent", amount: "100", body: "old words")
