@@ -1,7 +1,7 @@
 # Notepad on macOS
 
 Notepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a macOS
-installer package, `OSWORKS Notepad_<version>_<chip>.pkg`, where `<chip>` is `aarch64` for Apple Silicon Macs (M1
+installer package, `OSNOTEPAD_<version>_<chip>.pkg`, where `<chip>` is `aarch64` for Apple Silicon Macs (M1
 and later) or `x64` for Intel Macs. This page explains how to build it, how to install it, where it keeps its data,
 and how it differs from the Linux package.
 
@@ -39,7 +39,7 @@ Install these once:
 Then, in Terminal, from the project folder:
 
 ```sh
-scripts/build-macos.sh          # → dist/OSWORKS Notepad_0.2.1_aarch64.pkg
+scripts/build-macos.sh          # → dist/OSNOTEPAD_0.6.0_aarch64.pkg
 ```
 
 The script (`scripts/build-macos.sh`):
@@ -49,7 +49,7 @@ The script (`scripts/build-macos.sh`):
 3. runs `cargo tauri build --bundles app`. Tauri first builds the Elixir release (`src-tauri/tauri.macos.conf.json`),
    whose native files (the Erlang VM, the password hashing and SQLite libraries) are signed by the release step in
    `mix.exs`; then it builds the window and signs the app;
-4. wraps `OSWORKS Notepad.app` in an installer package with `pkgbuild`, with the script that creates the data folder
+4. wraps `OSNOTEPAD.app` in an installer package with `pkgbuild`, with the script that creates the data folder
    (`packaging/macos/scripts/postinstall`);
 5. copies the package to `dist/` and prints its path and size.
 
@@ -61,27 +61,38 @@ give to other people, build on GitHub, or install Erlang/OTP from <https://githu
 
 ## 2. Install
 
-1. Double-click `OSWORKS Notepad_<version>_<chip>.pkg`.
+1. Double-click `OSNOTEPAD_<version>_<chip>.pkg`.
 2. macOS refuses to open it the first time, because the package is not signed with an Apple Developer ID (see
    section 5). Open **System Settings → Privacy & Security**, scroll down to the message about the package, and click
    **Open Anyway**. Confirm, then follow the installer. It asks once for an administrator's password, because Notepad
    is installed for every user of the Mac.
-3. Start **OSWORKS Notepad** from Launchpad or the Applications folder. The first person to open it creates the Admin
+3. Start **OSNOTEPAD** from Launchpad or the Applications folder. The first person to open it creates the Admin
    account, exactly as on Linux.
 
-To remove it: drag **OSWORKS Notepad** from Applications to the Bin. The notes, users and backups are kept. To make
-macOS forget the package and its command too: `sudo pkgutil --forget in.osworks.notepad` (for 0.3.0 or earlier:
-`in.osworks.notepad-poc`) and
-`sudo rm /usr/local/bin/osworks-notepad`.
+**Updating.** Close Notepad and open the newer `.pkg`. The notes, users and backups are kept.
+
+**From 0.5.0 or earlier.** Those versions were called "OSWORKS Notepad". The installer moves their data to
+`/Library/Application Support/OSNOTEPAD`, then removes the old app and its `osworks-notepad` command. It stops if the old
+app is open.
+
+**To uninstall it.** macOS has no uninstaller, and dragging the app to the Bin leaves its data on the Mac. To remove the
+app **and every user's notes, accounts, activity log and daily backups**, close Notepad and run this in Terminal. It cannot
+be undone, so first save a backup somewhere else, such as a USB drive:
+
+```sh
+sudo rm -rf "/Applications/OSNOTEPAD.app" "/Library/Application Support/OSNOTEPAD"
+sudo rm -f /usr/local/bin/osnotepad
+sudo pkgutil --forget in.osworks.notepad
+```
 
 ## 3. Where the data is
 
 | What | Where |
 |---|---|
-| Notes database, images, daily backups | `/Library/Application Support/OSWORKS Notepad` (shared by every user of the Mac) |
-| The app's secret (`secret_key_base`) | `/Library/Application Support/OSWORKS Notepad/secret_key_base`, made by the installer |
-| Error log (one per macOS user) | `~/Library/Logs/OSWORKS Notepad/notepad.log` |
-| The program | `/Applications/OSWORKS Notepad.app` |
+| Notes database, images, daily backups | `/Library/Application Support/OSNOTEPAD` (shared by every user of the Mac) |
+| The app's secret (`secret_key_base`) | `/Library/Application Support/OSNOTEPAD/secret_key_base`, made by the installer |
+| Error log (one per macOS user) | `~/Library/Logs/OSNOTEPAD/notepad.log` |
+| The program | `/Applications/OSNOTEPAD.app` |
 
 The installer creates the data folder for the `staff` group, which every person who signs in to a Mac belongs to,
 and makes the secret once (64 random bytes). Every user can read the secret, but only administrators can change it.
@@ -91,20 +102,19 @@ with the `NOTEPAD_DATA_DIR`, `NOTEPAD_SECRET_FILE` and `NOTEPAD_LOG_DIR` environ
 **Backups and CSV export:** drives mounted under `/Volumes` (USB sticks, SD cards, other disks) are offered with one
 click, and the folder field starts in the user's own folder (`/Users/<name>`).
 
-To start again from nothing (for a test), remove the app, delete `/Library/Application Support/OSWORKS Notepad`, and
-install again.
+To start again from nothing (for a test), uninstall it with the commands in section 2, and install again.
 
 ## 4. How macOS differs from the Linux package
 
 | | Linux (`.deb`) | macOS (`.pkg`) |
 |---|---|---|
-| Who can open the database file | Only the backend, through the `osworks-notepad` group (setgid helper `osworks-notepad-backend`) | Every person who signs in to the Mac (group `staff`) |
+| Who can open the database file | Only the backend, through the `osnotepad` group (setgid helper `osnotepad-backend`) | Every person who signs in to the Mac (group `staff`) |
 | Starting the backend | Through the setgid helper | The window starts the bundled release (`Contents/Resources/rel/bin/notepad`) directly |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 
 **Known limit.** The macOS build does not use the setgid helper, so the data folder is shared with every person who
 signs in to the Mac, as on Windows. Notepad's own sign-in, roles and Activity log still apply inside the app, but a
-macOS user who opens `/Library/Application Support/OSWORKS Notepad` in the Finder could copy the database file itself.
+macOS user who opens `/Library/Application Support/OSNOTEPAD` in the Finder could copy the database file itself.
 The Linux package does not have this limit (NFR-06). To close this gap, a later version could run the backend as a
 macOS launch daemon under its own account, and give only that account the data folder.
 

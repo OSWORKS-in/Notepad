@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the Windows installer of Notepad ("OSWORKS Notepad_<version>_x64-setup.exe").
+  Builds the Windows installer of Notepad ("OSNOTEPAD_<version>_x64-setup.exe").
 
 .DESCRIPTION
   Run on Windows 10 or 11 (x64), from any folder, in PowerShell 5.1 or 7:

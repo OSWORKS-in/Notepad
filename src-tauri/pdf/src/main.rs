@@ -1,10 +1,10 @@
-//! `osworks-notepad-pdf`: makes the PDF files for Notepad's export.
+//! `osnotepad-pdf`: makes the PDF files for Notepad's export.
 //!
 //! A small, offline Typst runner. Notepad writes each note as `note.json`
 //! (plus its pictures) into a folder of its own, then runs:
 //!
 //! ```text
-//! osworks-notepad-pdf --template note.typ --fonts <dir> --jobs jobs.json
+//! osnotepad-pdf --template note.typ --fonts <dir> --jobs jobs.json
 //! ```
 //!
 //! `jobs.json` is a list of `{"dir": "...", "output": "..."}`. For each job the
@@ -19,7 +19,7 @@
 //! Exit code 0 when every PDF was written; otherwise 1, with one line per
 //! failed job on stderr.
 //!
-//! For importing, `osworks-notepad-pdf --read <pdf> --out <json>` writes what
+//! For importing, `osnotepad-pdf --read <pdf> --out <json>` writes what
 //! Notepad needs from a PDF (see `read.rs`).
 
 // On Windows, run without opening a console window; Notepad reads the
@@ -238,7 +238,7 @@ fn main() -> ExitCode {
         Ok(0) => ExitCode::SUCCESS,
         Ok(_) => ExitCode::FAILURE,
         Err(message) => {
-            eprintln!("osworks-notepad-pdf: {message}");
+            eprintln!("osnotepad-pdf: {message}");
             ExitCode::from(2)
         }
     }

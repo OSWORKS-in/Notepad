@@ -8,7 +8,7 @@
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.5.0-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.6.0-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -67,7 +67,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Activity log (`/admin/activity`)
 
 - An append-only record, written in the same transaction as every change, that no one can edit or delete
-- Filter by user, action and date; edits are grouped by session with `old → new` differences
+- Shows who did what, when and to which note, one row per editing session; filter by user, action and date
 
 ### Backup, restore and export
 
@@ -84,7 +84,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 - Opens maximized above the panel or taskbar, and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
 - No animations: screens, menus and dialogs appear at once; only the loading spinners turn
-- Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osworks-notepad`)
+- Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osnotepad`)
 - **Terms of Service** and **Privacy Policy** (`/terms`, `/privacy`) explain what is stored, who can see it, how long it is kept and how to reach the Grievance Officer
 
 ---
@@ -95,12 +95,12 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 | Computer | File |
 | --- | --- |
-| Debian 12/13, Ubuntu (64-bit PC) | `OSWORKS-Notepad_<version>_amd64.deb` |
-| Windows 10/11 (64-bit) | `OSWORKS-Notepad_<version>_x64-setup.exe` |
-| Mac with Apple Silicon (M1 or later) | `OSWORKS-Notepad_<version>_aarch64.pkg` |
-| Mac with an Intel chip | `OSWORKS-Notepad_<version>_x64.pkg` |
+| Debian 12/13, Ubuntu (64-bit PC) | `OSNOTEPAD_<version>_amd64.deb` |
+| Windows 10/11 (64-bit) | `OSNOTEPAD_<version>_x64-setup.exe` |
+| Mac with Apple Silicon (M1 or later) | `OSNOTEPAD_<version>_aarch64.pkg` |
+| Mac with an Intel chip | `OSNOTEPAD_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSWORKS-Notepad_0.5.0_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNOTEPAD_0.6.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -109,82 +109,88 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.5.0_amd64.deb
+sudo apt install ~/Downloads/OSNOTEPAD_0.6.0_amd64.deb
 ```
 
-**Open.** Use **OSWORKS Notepad** in the applications menu (Office), or a terminal:
+**Open.** Use **OSNOTEPAD** in the applications menu (Office), or a terminal:
 
 ```sh
-osworks-notepad
+osnotepad
 ```
 
 **Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.5.1 over 0.5.0)
-sudo apt install ~/Downloads/OSWORKS-Notepad_0.5.1_amd64.deb
+# A newer version (for example 0.6.1 over 0.6.0)
+sudo apt install ~/Downloads/OSNOTEPAD_0.6.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSWORKS-Notepad_0.5.0_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSNOTEPAD_0.6.0_amd64.deb
 
 # Check the installed version
-dpkg -s osworks-notepad | grep '^Version'
+dpkg -s osnotepad | grep '^Version'
 ```
 
-**From 0.3.0 or earlier.** Earlier versions were installed as the package `notepad-poc`. Close Notepad on every
-account of the computer, then install the new `.deb` as above: it replaces `notepad-poc` and moves its notes, users, history,
-backups and secret to `/var/lib/osworks-notepad` and `/etc/osworks-notepad`. If Notepad is still open, the install
+**From 0.5.0 or earlier.** Earlier versions were installed as the package `osworks-notepad` (0.4.0 and 0.5.0) or
+`notepad-poc` (0.3.0 and before). Close Notepad on every account of the computer, then install the new `.deb` as above: it
+replaces the old package, whose terminal command goes with it, and moves the notes, users, history, backups and secret to `/var/lib/osnotepad` and `/etc/osnotepad`. If Notepad is still open, the install
 stops with "Notepad is open" before touching any notes; close it and run the same command again. Afterwards, clear what the old package left behind (its empty settings and
-the old `notepad` group); your notes are not touched:
+its old group); your notes are not touched:
 
 ```sh
-sudo apt purge notepad-poc
+sudo apt purge osworks-notepad   # or notepad-poc, from 0.3.0 or earlier
 ```
 
-The first start after the change asks for the username again (the window's remembered sign-in is new).
-
-**Remove:**
+**Uninstall.** This also deletes the data: every user's notes and account, the activity log, the daily backups and the
+secret. **It cannot be undone**, so first save a backup somewhere else, such as a USB drive (Backup page), if you want to keep
+anything:
 
 ```sh
-sudo apt remove osworks-notepad   # keeps notes, users and backups
-sudo apt purge osworks-notepad    # also deletes all app data and secrets
+sudo apt remove osnotepad
 ```
+
+- Updating or reinstalling with a `.deb` never deletes the data.
+- Going back to 0.5.0 or earlier does: apt removes `osnotepad` first. Save a backup, install the old version, then restore it.
+- If Notepad is registered (Account → Registration), unregister first: uninstalling does not remove the registration from the
+  OSWORKS service.
+- Two small folders stay in each user's home, with no notes in them: the error log in `~/.local/state/osnotepad` and the
+  window's cache in `~/.local/share/in.osworks.notepad`.
 
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSWORKS-Notepad_0.5.0_amd64.deb
+scripts/build-deb.sh            # → dist/OSNOTEPAD_0.6.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSWORKS-Notepad_0.5.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSNOTEPAD_0.6.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.5.0_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSNOTEPAD_0.6.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSWORKS Notepad_0.5.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNOTEPAD_0.6.0_x64-setup.exe
   ```
 
-Notes are kept in `C:\ProgramData\OSWORKS Notepad`, shared by every Windows user of the PC. See [docs/windows-build.md](docs/windows-build.md).
+Notes are kept in `C:\ProgramData\OSNOTEPAD`, shared by every Windows user of the PC. Uninstalling deletes them; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
 
 ### macOS (`.pkg`)
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSWORKS Notepad_0.5.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSNOTEPAD_0.6.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSWORKS Notepad_0.5.0_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSNOTEPAD_0.6.0_aarch64.pkg
   ```
 
-The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSWORKS Notepad`, shared by every user of the Mac. See [docs/macos-build.md](docs/macos-build.md).
+The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNOTEPAD`, shared by every user of the Mac. Dragging the app to the Bin leaves them; [docs/macos-build.md](docs/macos-build.md#2-install) has the command that removes everything. See [docs/macos-build.md](docs/macos-build.md).
 
 ## Forgot your password?
 

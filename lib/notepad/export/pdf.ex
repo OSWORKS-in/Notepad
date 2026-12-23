@@ -1,6 +1,6 @@
 defmodule Notepad.Export.Pdf do
   @moduledoc false
-  # PDF: made by `osworks-notepad-pdf`, a small Typst runner built with
+  # PDF: made by `osnotepad-pdf`, a small Typst runner built with
   # Notepad (src-tauri/pdf), from the template priv/pdf/note.typ.
   #
   # Each note gets a folder of its own holding note.json and its pictures; the
@@ -121,10 +121,10 @@ defmodule Notepad.Export.Pdf do
 
     case System.get_env("RELEASE_ROOT") do
       root when is_binary(root) and root != "" ->
-        Path.join([root, "bin", "osworks-notepad-pdf" <> exe])
+        Path.join([root, "bin", "osnotepad-pdf" <> exe])
 
       _ ->
-        (Application.get_env(:notepad, :pdf_tool) || "osworks-notepad-pdf") <> exe
+        (Application.get_env(:notepad, :pdf_tool) || "osnotepad-pdf") <> exe
     end
   end
 

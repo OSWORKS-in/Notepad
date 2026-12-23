@@ -51,8 +51,8 @@ if config_env() == :prod do
   config :notepad, :desktop_guard, true
 
   # On Windows and macOS the installer makes one shared folder for every user of
-  # the computer: %ProgramData%\OSWORKS Notepad on Windows, /Library/Application
-  # Support/OSWORKS Notepad on macOS (see docs/windows-build.md and
+  # the computer: %ProgramData%\OSNOTEPAD on Windows, /Library/Application
+  # Support/OSNOTEPAD on macOS (see docs/windows-build.md and
   # docs/macos-build.md).
   os =
     case :os.type() do
@@ -63,9 +63,9 @@ if config_env() == :prod do
 
   default_data_dir =
     case os do
-      :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSWORKS Notepad")
-      :macos -> "/Library/Application Support/OSWORKS Notepad"
-      :linux -> "/var/lib/osworks-notepad"
+      :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSNOTEPAD")
+      :macos -> "/Library/Application Support/OSNOTEPAD"
+      :linux -> "/var/lib/osnotepad"
     end
 
   data_dir = System.get_env("NOTEPAD_DATA_DIR", default_data_dir)
@@ -89,22 +89,22 @@ if config_env() == :prod do
 
   # Warnings and errors (a save that failed, and why) go to a small log file
   # of the OS user running the app, so there is something to read when a
-  # problem is reported: $XDG_STATE_HOME/osworks-notepad/notepad.log, else
-  # ~/.local/state/osworks-notepad/notepad.log. At most 3 files of 1 MB; it never
-  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSWORKS Notepad\logs;
-  # on macOS: ~/Library/Logs/OSWORKS Notepad.
+  # problem is reported: $XDG_STATE_HOME/osnotepad/notepad.log, else
+  # ~/.local/state/osnotepad/notepad.log. At most 3 files of 1 MB; it never
+  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSNOTEPAD\logs;
+  # on macOS: ~/Library/Logs/OSNOTEPAD.
   log_dir =
     cond do
       dir = System.get_env("NOTEPAD_LOG_DIR") ->
         dir
 
       os == :macos ->
-        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSWORKS Notepad"])
+        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSNOTEPAD"])
 
       os == :windows ->
         Path.join([
           System.get_env("LOCALAPPDATA") || System.tmp_dir!(),
-          "OSWORKS Notepad",
+          "OSNOTEPAD",
           "logs"
         ])
 
@@ -112,7 +112,7 @@ if config_env() == :prod do
         Path.join(
           System.get_env("XDG_STATE_HOME") ||
             Path.join(System.user_home() || "/tmp", ".local/state"),
-          "osworks-notepad"
+          "osnotepad"
         )
     end
 
@@ -137,7 +137,7 @@ if config_env() == :prod do
   # by the installer's postinstall script (packaging/macos/scripts) on macOS.
   default_secret_file =
     if os == :linux,
-      do: "/etc/osworks-notepad/secret_key_base",
+      do: "/etc/osnotepad/secret_key_base",
       else: Path.join(data_dir, "secret_key_base")
 
   secret_file = System.get_env("NOTEPAD_SECRET_FILE", default_secret_file)

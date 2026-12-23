@@ -1,6 +1,6 @@
 defmodule Notepad.Import.Pdf do
   @moduledoc false
-  # PDF: read by the PDF tool (`osworks-notepad-pdf --read`). A PDF Notepad
+  # PDF: read by the PDF tool (`osnotepad-pdf --read`). A PDF Notepad
   # exported carries the note itself as an attachment; any other PDF gives
   # its lines of text with where they sit and their size, from which the
   # note's headings, paragraphs and lists are put back together here.

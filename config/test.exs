@@ -69,4 +69,4 @@ config :phoenix,
 # uses the one in the release's bin folder instead.
 config :notepad,
        :pdf_tool,
-       Path.expand("../src-tauri/target/release/osworks-notepad-pdf", __DIR__)
+       Path.expand("../src-tauri/target/release/osnotepad-pdf", __DIR__)

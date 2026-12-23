@@ -83,7 +83,7 @@ defmodule Notepad.ReleaseTest do
 
   test "explains its options" do
     assert {0, out} = run(["--help"])
-    assert out =~ "Usage: osworks-notepad recover-admin"
+    assert out =~ "Usage: osnotepad recover-admin"
 
     err =
       capture_io(:stderr, fn -> send(self(), {:code, Release.run_recover_admin(["--what"])}) end)
@@ -93,11 +93,11 @@ defmodule Notepad.ReleaseTest do
   end
 
   # CR-D1: the wrapper refuses to run without administrator rights.
-  test "osworks-notepad recover-admin needs administrator rights" do
+  test "osnotepad recover-admin needs administrator rights" do
     {uid, 0} = System.cmd("id", ["-u"])
 
     if String.trim(uid) != "0" do
-      script = Path.expand("../../packaging/osworks-notepad", __DIR__)
+      script = Path.expand("../../packaging/osnotepad", __DIR__)
 
       assert {out, 1} =
                System.cmd("sh", [script, "recover-admin"], stderr_to_stdout: true)

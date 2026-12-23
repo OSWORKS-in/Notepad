@@ -1,4 +1,4 @@
-# The PDF tests need the PDF tool (cargo build --release -p osworks-notepad-pdf
+# The PDF tests need the PDF tool (cargo build --release -p osnotepad-pdf
 # in src-tauri); without it they are left out.
 exclude = if Notepad.Export.pdf_available?(), do: [], else: [:pdf_tool]
 

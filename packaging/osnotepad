@@ -1,13 +1,13 @@
 #!/bin/sh
-# OSWORKS Notepad from a terminal.
+# OSNOTEPAD from a terminal.
 #
-#   osworks-notepad   opens the app
+#   osnotepad   opens the app
 #
 # It also holds the support recovery tool, for OSWORKS technical support only
 # (see OSWORKS's internal support guide).
 #
-# Installed as /usr/bin/osworks-notepad by the Linux package, and as
-# /usr/local/bin/osworks-notepad by the macOS installer.
+# Installed as /usr/bin/osnotepad by the Linux package, and as
+# /usr/local/bin/osnotepad by the macOS installer.
 
 if [ "$1" = "recover-admin" ]; then
   shift
@@ -24,8 +24,8 @@ if [ "$1" = "recover-admin" ]; then
   cd / || exit 1
 
   if [ "$(uname -s)" = Darwin ]; then
-    rel="/Applications/OSWORKS Notepad.app/Contents/Resources/rel/bin/notepad"
-    [ -x "$rel" ] || { echo "OSWORKS Notepad is not installed in /Applications." >&2; exit 1; }
+    rel="/Applications/OSNOTEPAD.app/Contents/Resources/rel/bin/notepad"
+    [ -x "$rel" ] || { echo "OSNOTEPAD is not installed in /Applications." >&2; exit 1; }
 
     # The data folder belongs to the group "staff"; new files take its group,
     # and this mask keeps them usable by the group, as the app does.
@@ -35,22 +35,22 @@ if [ "$1" = "recover-admin" ]; then
       "$rel" eval "$eval_expr" "$@"
   fi
 
-  rel=/usr/lib/osworks-notepad/rel/bin/notepad
+  rel=/usr/lib/osnotepad/rel/bin/notepad
   [ -x "$rel" ] || { echo "Notepad is not installed: $rel is missing." >&2; exit 1; }
-  getent group osworks-notepad >/dev/null || { echo "The osworks-notepad group is missing: reinstall Notepad." >&2; exit 1; }
+  getent group osnotepad >/dev/null || { echo "The osnotepad group is missing: reinstall Notepad." >&2; exit 1; }
 
-  # Run as the person who used sudo, with the osworks-notepad group only, as
-  # the setgid helper runs the app: files it makes in /var/lib/osworks-notepad stay
+  # Run as the person who used sudo, with the osnotepad group only, as
+  # the setgid helper runs the app: files it makes in /var/lib/osnotepad stay
   # usable by the app, never root's alone.
   umask 007
-  exec setpriv --reuid="${SUDO_UID:-nobody}" --regid=osworks-notepad --clear-groups \
-    env -i PATH=/usr/bin:/bin HOME=/usr/lib/osworks-notepad LANG=C.UTF-8 \
+  exec setpriv --reuid="${SUDO_UID:-nobody}" --regid=osnotepad --clear-groups \
+    env -i PATH=/usr/bin:/bin HOME=/usr/lib/osnotepad LANG=C.UTF-8 \
     RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
     "$rel" eval "$eval_expr" "$@"
 fi
 
 if [ "$(uname -s)" = Darwin ]; then
-  exec open -a "OSWORKS Notepad" --args "$@"
+  exec open -a "OSNOTEPAD" --args "$@"
 fi
 
-exec /usr/bin/osworks-notepad-app "$@"
+exec /usr/bin/osnotepad-app "$@"

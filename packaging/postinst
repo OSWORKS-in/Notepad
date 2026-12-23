@@ -1,19 +1,18 @@
 #!/bin/sh
-# osworks-notepad postinst: group, data folder, secret, setgid helper.
+# osnotepad postinst: group, data folder, secret, setgid helper.
 # Safe to run again (upgrades, dpkg-reconfigure).
 set -e
 
-GROUP=osworks-notepad
-HELPER=/usr/lib/osworks-notepad/osworks-notepad-backend
-DATA=/var/lib/osworks-notepad
-ETC=/etc/osworks-notepad
+GROUP=osnotepad
+HELPER=/usr/lib/osnotepad/osnotepad-backend
+DATA=/var/lib/osnotepad
+ETC=/etc/osnotepad
 SECRET=$ETC/secret_key_base
 
-# Earlier versions were the package notepad-poc, with the group "notepad".
-# Installing this package removes it (not purges), leaving these behind.
-OLD_DATA=/var/lib/notepad-poc
-OLD_ETC=/etc/notepad-poc
-OLD_HELPER=/usr/lib/notepad-poc/notepad-poc-backend
+# Earlier versions were the package osworks-notepad (0.4.0 and 0.5.0) and,
+# before that, notepad-poc. Installing this package removes the old one (not
+# purges), which leaves its data folder and secret behind. Newest name first.
+OLD_NAMES="osworks-notepad notepad-poc"
 
 case "$1" in
   configure)
@@ -22,24 +21,27 @@ case "$1" in
       groupadd --system "$GROUP"
     fi
 
-    # Coming from notepad-poc: move its notes, backups and secret here. The
-    # files are given the new group below. The old "notepad" group is left
-    # for `apt purge notepad-poc` to delete; nothing uses it any more.
-    if [ -d "$OLD_DATA" ] && [ ! -e "$DATA" ]; then
-      mv "$OLD_DATA" "$DATA"
-    fi
-    if [ -d "$OLD_ETC" ] && [ ! -e "$ETC" ]; then
-      mv "$OLD_ETC" "$ETC"
-    fi
-    for old in "$OLD_DATA" "$OLD_ETC"; do
-      if [ -d "$old" ]; then
-        echo "osworks-notepad: $old was left as it is, because its new folder already exists." >&2
-        echo "osworks-notepad: copy anything you need from it before running apt purge notepad-poc." >&2
+    # Coming from an old package: move its notes, backups and secret here. The
+    # files are given the new group below. The old group is left for `apt purge`
+    # of the old package to delete; nothing uses it any more.
+    for name in $OLD_NAMES; do
+      if [ -d "/var/lib/$name" ] && [ ! -e "$DATA" ]; then
+        mv "/var/lib/$name" "$DATA"
+      fi
+      if [ -d "/etc/$name" ] && [ ! -e "$ETC" ]; then
+        mv "/etc/$name" "$ETC"
+      fi
+      for old in "/var/lib/$name" "/etc/$name"; do
+        if [ -d "$old" ]; then
+          echo "osnotepad: $old was left as it is, because its new folder already exists." >&2
+          echo "osnotepad: copy anything you need from it before running apt purge $name." >&2
+        fi
+      done
+      helper=/usr/lib/$name/$name-backend
+      if dpkg-statoverride --list "$helper" >/dev/null 2>&1; then
+        dpkg-statoverride --remove "$helper"
       fi
     done
-    if dpkg-statoverride --list "$OLD_HELPER" >/dev/null 2>&1; then
-      dpkg-statoverride --remove "$OLD_HELPER"
-    fi
 
     # The database lives here (NFR-06): readable by the group only.
     # The setgid bit on the folder gives new files the group.

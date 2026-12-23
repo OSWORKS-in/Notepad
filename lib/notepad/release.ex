@@ -7,7 +7,7 @@ defmodule Notepad.Release do
 
   Gives an Admin a temporary password when nobody can sign in as an Admin.
   It needs the computer's administrator rights, which the wrappers
-  (`packaging/osworks-notepad`, `packaging/windows/recover-admin.cmd`) check
+  (`packaging/osnotepad`, `packaging/windows/recover-admin.cmd`) check
   before they start `recover_admin/1`.
 
   With no arguments it asks which Admin to recover. For OSWORKS technical
@@ -50,7 +50,7 @@ defmodule Notepad.Release do
         if database_missing?() do
           not_set_up()
         else
-          # As at app start: keep the database files writable by the osworks-notepad group.
+          # As at app start: keep the database files writable by the osnotepad group.
           Notepad.DataFiles.prepare_installed()
 
           {:ok, code, _apps} =
@@ -77,7 +77,7 @@ defmodule Notepad.Release do
 
   defp usage do
     """
-    Usage: osworks-notepad recover-admin [--user NAME | --new NAME]
+    Usage: osnotepad recover-admin [--user NAME | --new NAME]
 
     Gives an Admin a temporary password and signs everyone out.
       (no options)   ask which Admin

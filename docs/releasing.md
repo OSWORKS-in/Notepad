@@ -10,10 +10,10 @@ every installer on GitHub and publishes them; no Windows PC or Mac is needed.
 
 | File | For |
 | --- | --- |
-| `OSWORKS-Notepad_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
-| `OSWORKS-Notepad_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
-| `OSWORKS-Notepad_<version>_aarch64.pkg` | Macs with Apple Silicon |
-| `OSWORKS-Notepad_<version>_x64.pkg` | Intel Macs |
+| `OSNOTEPAD_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
+| `OSNOTEPAD_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
+| `OSNOTEPAD_<version>_aarch64.pkg` | Macs with Apple Silicon |
+| `OSNOTEPAD_<version>_x64.pkg` | Intel Macs |
 
 Each file also gets a `.sha256` checksum file. GitHub adds the source code
 (zip and tar.gz) by itself. The release text comes from

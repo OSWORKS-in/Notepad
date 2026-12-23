@@ -1442,30 +1442,6 @@
 
 }
 
-/* Activity: the autosave session line above an edit's changes. */
-@layer components {
-  .log-note {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    margin: 2px 0 4px;
-    color: var(--color-ink-3);
-    font-size: 12px;
-  }
-
-  .log-session {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .log-saves {
-    color: var(--color-ink-4);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 /* Icon switches: hero-* icons set display in the utilities layer, so the rules
    that pick one icon out of several must be in that layer as well. */
 @layer utilities {

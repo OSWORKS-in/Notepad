@@ -923,11 +923,6 @@ defmodule NotepadWeb.CoreComponents do
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
 
-  attr :valign, :string,
-    default: "middle",
-    values: ~w(middle top),
-    doc: "top lines up the first line of every cell, for rows with long text"
-
   slot :col, required: true do
     attr :label, :string
     attr :class, :string
@@ -945,7 +940,7 @@ defmodule NotepadWeb.CoreComponents do
 
     ~H"""
     <div class="dt-wrap">
-      <table class={["dt", @valign == "top" && "dt-top"]}>
+      <table class="dt">
         <thead>
           <tr>
             <th :for={col <- @col} class={col[:class]}>

@@ -57,7 +57,7 @@ for dep in sorted((root / "deps").iterdir()):
     elixir.append((dep.name, version, lic))
 
 meta = json.loads((root / "tmp/cargo-metadata.json").read_text())
-ours = {"osworks-notepad", "osworks-notepad-backend", "osworks-notepad-pdf"}
+ours = {"osnotepad", "osnotepad-backend", "osnotepad-pdf"}
 rust = sorted({(p["name"], p["version"], p.get("license") or KNOWN.get(p["name"], "unknown"))
                for p in meta["packages"] if p["name"] not in ours})
 

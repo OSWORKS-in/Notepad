@@ -238,19 +238,14 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Name the files and write checksums
+      - name: Check the files and write checksums
         working-directory: dist
         run: |
-          # GitHub turns spaces in file names into dots, so use dashes instead:
-          # "OSWORKS Notepad_0.2.1_x64-setup.exe" → "OSWORKS-Notepad_0.2.1_x64-setup.exe".
-          for f in *; do
-            case "$f" in *' '*) mv -- "$f" "${f// /-}" ;; esac
-          done
           expected=(
-            "OSWORKS-Notepad_${VERSION}_amd64.deb"
-            "OSWORKS-Notepad_${VERSION}_x64-setup.exe"
-            "OSWORKS-Notepad_${VERSION}_aarch64.pkg"
-            "OSWORKS-Notepad_${VERSION}_x64.pkg"
+            "OSNOTEPAD_${VERSION}_amd64.deb"
+            "OSNOTEPAD_${VERSION}_x64-setup.exe"
+            "OSNOTEPAD_${VERSION}_aarch64.pkg"
+            "OSNOTEPAD_${VERSION}_x64.pkg"
           )
           for f in "${expected[@]}"; do
             if [ ! -f "$f" ]; then
