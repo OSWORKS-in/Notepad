@@ -235,6 +235,23 @@ build instead, with the real service address (`https://register.osworks.in`), wh
     format. Files that cannot be read (wrong content for the name, a scanned or locked PDF, a file too large) are
     refused with a reason and nothing is saved. See ET-16 to ET-19.
   - **Terms and Privacy** describe import, and that exported files carry the note so anyone with the file can read it.
+- **Review of 22 December, night** (five pictures from the client):
+  - **Verified tick.** Clicking or pointing at the blue tick (sidebar, Account, Users) shows a small "Verified" tooltip
+    that fades in. It also opens with Enter or Space, and goes by itself, on a click elsewhere or with Escape. In the
+    sidebar, clicking the tick no longer opens Account; the rest of the row still does.
+  - **Terms and Privacy** no longer have "Back to sign in" or "Back to Notepad" at the bottom. The Back button at the top
+    right stays.
+  - **Registration** opens without movement. The fade when the tab opened is gone.
+  - **Importing a PDF** keeps its layout: larger lines become headings, wrapped lines become whole paragraphs (also
+    across pages), bullets and numbers become lists, bullets drawn as shapes included, and centred, right-aligned and
+    indented text stays so. Page headers, footers and page numbers that repeat are left out. This replaces the "come
+    back as plain lines" of ET-17. Tables in a PDF still come in as lines of text.
+  - **Importing a Word file** keeps the spaces between words, numbers on through the whole document instead of starting
+    again at 1, and writes numbers such as "1.2" as they are. Runs of empty lines become one, and wide indents and tabs
+    are reduced.
+  - **Long titles** wrap onto more lines instead of being cut off.
+  - Checked in the browser with a three-page PDF and a Word file made for this: both laid out as described, and each
+    note's PDF, Word and Excel export came back the same when imported again. Not yet tried in the installed app.
 
 "In the browser" means headless Chrome at 1366×768 on Debian 12, with Notepad from source, a scratch database and the
 PDF tool built from this branch. "Opened in LibreOffice" means LibreOffice in a Debian 13 container

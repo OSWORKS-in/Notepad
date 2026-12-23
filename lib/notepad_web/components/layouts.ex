@@ -264,18 +264,53 @@ defmodule NotepadWeb.Layouts do
   attr :id, :string, required: true
   attr :class, :string, default: nil
 
-  @doc "The blue tick by a registered Admin's name (change request C)."
+  @doc """
+  The blue tick by a registered Admin's name (change request C). Pointing at
+  it, or clicking it, shows "Verified". In the sidebar it sits inside the
+  Account link, so a click on it shows the tip instead of opening Account.
+  """
   def verified_tick(assigns) do
     ~H"""
     <span
       id={@id}
       class={["verified-tick", @class]}
-      title="Registered with OSWORKS: can recover with a recovery key"
-      role="img"
-      aria-label="Registered"
+      role="button"
+      tabindex="0"
+      aria-label="Verified"
+      aria-describedby={"#{@id}-tip"}
+      phx-hook=".VerifiedTick"
+      phx-update="ignore"
     >
       <.icon name="hero-check-badge-solid" />
+      <span id={"#{@id}-tip"} class="verified-tip" role="tooltip">Verified</span>
     </span>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".VerifiedTick">
+      export default {
+        mounted() {
+          const toggle = e => {
+            e.preventDefault()
+            e.stopPropagation()
+            this.show(!this.el.hasAttribute("data-open"))
+          }
+          this.el.addEventListener("click", toggle)
+          this.el.addEventListener("keydown", e => {
+            if (e.key === "Enter" || e.key === " ") toggle(e)
+            else if (e.key === "Escape") this.show(false)
+          })
+          this.away = e => { if (!this.el.contains(e.target)) this.show(false) }
+          document.addEventListener("click", this.away)
+        },
+        show(open) {
+          clearTimeout(this.timer)
+          this.el.toggleAttribute("data-open", open)
+          if (open) this.timer = setTimeout(() => this.show(false), 2500)
+        },
+        destroyed() {
+          clearTimeout(this.timer)
+          document.removeEventListener("click", this.away)
+        }
+      }
+    </script>
     """
   end
 
@@ -396,7 +431,7 @@ defmodule NotepadWeb.Layouts do
 
   attr :back, :string,
     required: true,
-    doc: "where the way back goes, at the top and in the footer"
+    doc: "where the Back button at the top goes"
 
   attr :back_label, :string, required: true, doc: "its words, e.g. Back to Notepad"
 
@@ -452,8 +487,6 @@ defmodule NotepadWeb.Layouts do
           <p>© {@year} Notepad by OSWORKS. All rights reserved.</p>
           <nav class="doc-footer-links" aria-label="More">
             <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>
-            <span aria-hidden="true">·</span>
-            <.link href={@back} id="doc-footer-back">{@back_label}</.link>
           </nav>
         </div>
       </footer>

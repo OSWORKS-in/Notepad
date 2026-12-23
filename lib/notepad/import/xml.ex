@@ -71,6 +71,12 @@ defmodule Notepad.Import.Xml do
 
   defp handle({:characters, chars}, fun, acc), do: fun.({:text, List.to_string(chars)}, acc)
 
+  # Text that is only spaces, such as Word's <w:t xml:space="preserve"> </w:t>
+  # between two words. The callers keep text only inside their text elements,
+  # so the spaces between elements are still left out.
+  defp handle({:ignorableWhitespace, chars}, fun, acc),
+    do: fun.({:text, List.to_string(chars)}, acc)
+
   defp handle({:endElement, uri, local, _qname}, fun, acc),
     do: fun.({:end, name(uri, local)}, acc)
 

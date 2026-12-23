@@ -231,6 +231,90 @@ defmodule Notepad.ImportTest do
       assert %{details: %{"format" => "docx"}} = last_import()
     end
 
+    test "Word: spaces, numbering, gaps, indents and tabs come in tidy", %{user: user, dir: dir} do
+      w = ~s(xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+      p = fn inner -> "<w:p>#{inner}</w:p>" end
+      run = fn text -> ~s(<w:r><w:t xml:space="preserve">#{text}</w:t></w:r>) end
+
+      num = fn id, level, text ->
+        p.(
+          ~s(<w:pPr><w:numPr><w:ilvl w:val="#{level}"/><w:numId w:val="#{id}"/></w:numPr></w:pPr>) <>
+            run.(text)
+        )
+      end
+
+      document = """
+      <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <w:document #{w}><w:body>
+      <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>#{run.("Report")}</w:p>
+      #{p.("")}
+      #{p.(run.("Details") <> run.(" ") <> run.("of") <> run.(" ") <> run.("the Host"))}
+      #{num.("2", 0, "First")}
+      #{p.(run.("Between"))}
+      #{num.("2", 0, "Second")}
+      #{p.("")}#{p.("")}#{p.("")}
+      #{p.(run.("After gaps"))}
+      #{num.("3", 0, "Top")}
+      #{num.("3", 1, "Sub")}
+      #{p.(~s(<w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr>) <> run.("Indented"))}
+      #{p.("<w:r><w:tab/><w:tab/></w:r>" <> run.("Tabbed"))}
+      #{p.(run.("Name:") <> "<w:r><w:tab/><w:tab/><w:tab/></w:r>" <> run.("Value"))}
+      #{p.("")}#{p.("")}
+      </w:body></w:document>
+      """
+
+      level = fn ilvl, text ->
+        ~s(<w:lvl w:ilvl="#{ilvl}"><w:start w:val="1"/><w:numFmt w:val="decimal"/>) <>
+          ~s(<w:lvlText w:val="#{text}"/></w:lvl>)
+      end
+
+      numbering = """
+      <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <w:numbering #{w}>
+      <w:abstractNum w:abstractNumId="1">#{level.(0, "%1.")}</w:abstractNum>
+      <w:abstractNum w:abstractNumId="2">#{level.(0, "%1.")}#{level.(1, "%1.%2.")}</w:abstractNum>
+      <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+      <w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num>
+      </w:numbering>
+      """
+
+      path =
+        write(
+          dir,
+          "report.docx",
+          zip([{"word/document.xml", document}, {"word/numbering.xml", numbering}])
+        )
+
+      assert {:ok, note, false} = import_path(user, path)
+      assert note.title == "Report"
+
+      plain = fn node -> node |> Map.get("content", []) |> Enum.map_join(&(&1["text"] || "")) end
+
+      summary =
+        Enum.map(note.content["content"], fn
+          %{"type" => "orderedList", "content" => items} = list ->
+            start = get_in(list, ["attrs", "start"]) || 1
+            {:ol, start, Enum.map(items, &plain.(hd(&1["content"])))}
+
+          %{"type" => "paragraph"} = para ->
+            {:p, plain.(para), get_in(para, ["attrs", "indent"])}
+        end)
+
+      assert summary == [
+               {:p, "Details of the Host", nil},
+               {:ol, 1, ["First"]},
+               {:p, "Between", nil},
+               {:ol, 2, ["Second"]},
+               {:p, "", nil},
+               {:p, "After gaps", nil},
+               {:ol, 1, ["Top"]},
+               {:p, "1.1. Sub", 1},
+               {:p, "Indented", 2},
+               {:p, "Tabbed", 2},
+               {:p, "Name:\tValue", nil}
+             ]
+    end
+
     test "Excel: each sheet as a table", %{user: user, dir: dir} do
       workbook = """
       <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -304,16 +388,106 @@ defmodule Notepad.ImportTest do
       assert note.body =~ "Bread"
     end
 
-    test "PDF text is put back into paragraphs and lists" do
-      text =
-        "Monthly report for the house on the main road near the temple\n" <>
-          "and the school.\n\nTo do:\n• Pay rent\n• Buy milk\n\n1. First\n2. Second\n"
+    test "PDF lines are put back together as headings, paragraphs and lists" do
+      header = fn n -> {"Project Guide — Page #{n}", 72, 40, 9, 200} end
 
-      blocks = Notepad.Import.Pdf.page(text)
-      assert [%{"type" => "paragraph"} = p, _, bullets, numbers] = blocks
-      assert Enum.map_join(p["content"], & &1["text"]) =~ "temple and the school."
-      assert %{"type" => "bulletList", "content" => [_, _]} = bullets
-      assert %{"type" => "orderedList", "content" => [_, _]} = numbers
+      pages = [
+        pdf_page([
+          header.(1),
+          {"Project Guide", 72, 100, 24, 230},
+          {"Overview", 72, 140, 16, 140},
+          {"This is a long paragraph that wraps across the line and", 72, 170, 11, 540},
+          {"carries on to the next line where it ends.", 72, 184, 11, 300},
+          {"Name: Ravi", 72, 212, 11, 150},
+          {"Phone: 123", 72, 226, 11, 150},
+          {"1. Executive overview", 72, 254, 11, 200},
+          {"The work starts in January and goes on for the whole year, as", 72, 282, 11, 540},
+          {"agreed with the team.", 72, 296, 11, 200},
+          {"• Pay rent", 72, 324, 11, 130},
+          {"• Buy milk", 72, 338, 11, 130},
+          {"◦ Full cream", 90, 352, 11, 170},
+          {"A line in the middle.", 256, 380, 11, 356},
+          {"This paragraph goes over the page break and does not stop at the", 72, 420, 11, 540},
+          {"3", 300, 760, 9, 306}
+        ]),
+        pdf_page([
+          header.(2),
+          {"bottom of the page.", 72, 80, 11, 180},
+          {"There is a word broken at the end of this line, hyphen-", 72, 108, 11, 540},
+          {"ated here.", 72, 122, 11, 130},
+          {"22 December 2026", 450, 150, 11, 540},
+          {"An indented note sits here.", 144, 178, 11, 300},
+          {"Page 4 of 9", 280, 760, 9, 330}
+        ])
+      ]
+
+      assert {:ok, %{title: "Project Guide", blocks: blocks}} =
+               Notepad.Import.Pdf.from_result(%{"pages" => pages}, "guide.pdf")
+
+      assert [
+               {:h, 2, "Overview"},
+               {:p, nil,
+                "This is a long paragraph that wraps across the line and carries on" <> _},
+               {:p, nil, "Name: Ravi\nPhone: 123"},
+               {:h, 3, "1. Executive overview"},
+               {:p, nil,
+                "The work starts in January and goes on for the whole year, as agreed" <> _},
+               {:bullets, ["Pay rent", {"Buy milk", ["Full cream"]}]},
+               {:p, %{"textAlign" => "center"}, "A line in the middle."},
+               {:p, nil,
+                "This paragraph goes over the page break and does not stop at the bottom of the page."},
+               {:p, nil, "There is a word broken at the end of this line, hyphenated here."},
+               {:p, %{"textAlign" => "right"}, "22 December 2026"},
+               {:p, %{"indent" => 2}, "An indented note sits here."}
+             ] = Enum.map(blocks, &pdf_summary/1)
+    end
+
+    test "PDF numbered lists keep their numbers and a plain first line is not the title" do
+      pages = [
+        pdf_page([
+          {"Steps to follow today.", 72, 100, 11, 200},
+          {"3) Third", 72, 128, 11, 120},
+          {"4) Fourth", 72, 142, 11, 120},
+          {"Done.", 72, 170, 11, 110}
+        ])
+      ]
+
+      assert {:ok, %{title: "steps", blocks: blocks}} =
+               Notepad.Import.Pdf.from_result(%{"pages" => pages}, "steps.pdf")
+
+      assert [_, %{"type" => "orderedList", "attrs" => %{"start" => 3}} = list, _] = blocks
+      assert length(list["content"]) == 2
+
+      assert Notepad.Import.Pdf.from_result(%{"pages" => [pdf_page([])]}, "x.pdf") ==
+               {:error, :no_text}
+    end
+
+    test "PDF short lines are headings only where text of their own follows" do
+      long = "The harbour model is built, tested and handed over in three parts by the team here."
+
+      pages = [
+        pdf_page([
+          {"Port guide", 72, 72, 20, 200},
+          {"IMPLEMENTATION GUIDE", 72, 110, 11, 220},
+          {"1. Overview", 72, 140, 14, 160},
+          {long, 72, 165, 11, 540},
+          {long, 72, 179, 11, 540},
+          {"2. What is built", 72, 207, 11, 160},
+          {"• A tide reader", 72, 235, 11, 160},
+          {"• A berth planner", 72, 249, 11, 170},
+          {"Internal use only", 72, 277, 11, 160},
+          {"3. Contact", 72, 310, 14, 160},
+          {"Phone: 044 1234 5678", 72, 335, 11, 190},
+          {long, 72, 363, 11, 540},
+          {long, 72, 377, 11, 540}
+        ])
+      ]
+
+      assert {:ok, %{title: "Port guide", blocks: blocks}} =
+               Notepad.Import.Pdf.from_result(%{"pages" => pages}, "x.pdf")
+
+      headings = for {:h, _, text} <- Enum.map(blocks, &pdf_summary/1), do: text
+      assert headings == ["IMPLEMENTATION GUIDE", "1. Overview", "2. What is built", "3. Contact"]
     end
   end
 
@@ -407,4 +581,39 @@ defmodule Notepad.ImportTest do
                })
     end
   end
+
+  defp pdf_page(lines) do
+    %{
+      "width" => 612,
+      "height" => 792,
+      "lines" =>
+        for {text, x, y, size, right} <- lines do
+          %{"text" => text, "x" => x, "right" => right, "y" => y, "size" => size}
+        end
+    }
+  end
+
+  defp pdf_summary(%{"type" => "heading"} = b), do: {:h, b["attrs"]["level"], pdf_text(b)}
+
+  defp pdf_summary(%{"type" => "paragraph"} = b),
+    do: {:p, b["attrs"], pdf_text(b)}
+
+  defp pdf_summary(%{"type" => "bulletList"} = b) do
+    items =
+      for %{"content" => [para | nested]} <- b["content"] do
+        case nested do
+          [] -> pdf_text(para)
+          [list] -> {pdf_text(para), elem(pdf_summary(list), 1)}
+        end
+      end
+
+    {:bullets, items}
+  end
+
+  defp pdf_summary(b), do: b["type"]
+
+  defp pdf_text(%{"content" => inlines}),
+    do: Enum.map_join(inlines, &if(&1["type"] == "hardBreak", do: "\n", else: &1["text"]))
+
+  defp pdf_text(_block), do: ""
 end

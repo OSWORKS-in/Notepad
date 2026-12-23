@@ -7,11 +7,19 @@ defmodule Notepad.Import.Word do
   # Notepad's own Word export is recognised by its styles: the Title
   # paragraph becomes the note's title, and the amount is read back from the
   # grey details line under it.
+  #
+  # Files from other programs are tidied as they come in: numbers go on
+  # counting the way Word counts them, runs of empty paragraphs become one,
+  # and indents and tabs are kept small.
 
   alias Notepad.Import.{Doc, Xml}
 
   @document "word/document.xml"
-  @step 425
+  # Indent steps in twips: Notepad's own export uses 0.75 cm, other
+  # programs mostly 1.27 cm (0.5 inch).
+  @own_step 425
+  @step 720
+  @max_indent 3
   @max_level 5
   @skip ~w(mc:Fallback w:txbxContent w:del w:moveFrom w:instrText)
   @mono ["consolas", "courier", "courier new", "menlo", "monaco", "noto sans mono"] ++
@@ -46,8 +54,17 @@ defmodule Notepad.Import.Word do
   def convert(read, filename) do
     with {:ok, xml} <- read.(@document),
          {:ok, state} <- Xml.parse(xml, &event/2, new_state()) do
-      ctx = %{styles: styles(read), numbering: numbering(read)}
-      records = Enum.reverse(state.body)
+      styles = styles(read)
+      own? = Map.has_key?(styles, "NoteMeta")
+
+      ctx = %{
+        styles: styles,
+        numbering: numbering(read),
+        step: if(own?, do: @own_step, else: @step),
+        max_indent: if(own?, do: 6, else: @max_indent)
+      }
+
+      records = state.body |> Enum.reverse() |> number(ctx)
       {title, amount, records} = head(records, ctx)
       blocks = group(records, ctx)
       {title, blocks} = if title, do: {title, blocks}, else: lead_heading(blocks)
@@ -89,7 +106,8 @@ defmodule Notepad.Import.Word do
   defp event({:start, name, _}, s) when name in @skip, do: %{s | skip: 1}
 
   defp event({:start, "w:p", _}, s) do
-    %{s | p: %{style: nil, jc: nil, ind: 0, num: nil, outline: nil, border: false, inlines: []}}
+    p = %{style: nil, jc: nil, ind: 0, num: nil, outline: nil, border: false, inlines: []}
+    %{s | p: Map.merge(p, %{count: nil, label: nil, plain: true})}
   end
 
   defp event({:end, "w:p"}, %{p: p} = s) when p != nil,
@@ -277,6 +295,9 @@ defmodule Notepad.Import.Word do
       "w:numFmt" when acc.lvl != nil ->
         update_lvl(acc, id, :fmt, a["w:val"])
 
+      "w:lvlText" when acc.lvl != nil ->
+        update_lvl(acc, id, :text, a["w:val"])
+
       _ ->
         acc
     end
@@ -296,7 +317,7 @@ defmodule Notepad.Import.Word do
 
   defp update_lvl(acc, id, key, value) do
     levels = Map.get(acc.abs, id, %{})
-    lvl = Map.get(levels, acc.lvl, %{fmt: nil, start: 1})
+    lvl = Map.get(levels, acc.lvl, %{fmt: nil, start: 1, text: nil})
     %{acc | abs: Map.put(acc.abs, id, Map.put(levels, acc.lvl, Map.put(lvl, key, value)))}
   end
 
@@ -311,6 +332,101 @@ defmodule Notepad.Import.Word do
       nil -> :bullet
       _ -> {:ordered, Map.get(num.starts, level) || lvl.start || 1}
     end
+  end
+
+  # Word counts numbered paragraphs through the whole document, so a list
+  # broken by other paragraphs goes on 1, 2, 3. Numberings that restart
+  # (a startOverride) count on their own; the others count with every
+  # numbering of the same kind. A paragraph at one level starts the deeper
+  # levels again. Each numbered paragraph gets its number (`count`), the
+  # number as Word shows it (`label`, e.g. "1.2" or "(a)"), and whether a
+  # Notepad list can show it as it is (`plain`).
+  defp number(records, ctx) do
+    {records, _} = Enum.map_reduce(records, %{}, &number_record(&1, &2, ctx))
+    records
+  end
+
+  defp number_record({:table, rows}, counters, ctx) do
+    {rows, counters} =
+      Enum.map_reduce(rows, counters, fn row, counters ->
+        {cells, counters} =
+          Enum.map_reduce(row.cells, counters, fn cell, counters ->
+            Enum.map_reduce(cell, counters, &number_record(&1, &2, ctx))
+          end)
+
+        {%{row | cells: cells}, counters}
+      end)
+
+    {{:table, rows}, counters}
+  end
+
+  defp number_record({:para, p} = record, counters, ctx) do
+    {num_id, level} = p.num || style_value(ctx.styles, p.style, :num) || {nil, 0}
+    num = ctx.numbering.nums[num_id]
+    levels = (num && Map.get(ctx.numbering.abs, num.abs)) || %{}
+    lvl = levels[level]
+
+    if lvl == nil or lvl.fmt == "none" do
+      {record, counters}
+    else
+      key = if num.starts == %{}, do: {:abs, num.abs}, else: {:num, num_id}
+      counts = counters |> Map.get(key, %{}) |> Map.reject(fn {l, _} -> l > level end)
+
+      if lvl.fmt in [nil, "bullet"] do
+        {record, Map.put(counters, key, counts)}
+      else
+        n = (counts[level] || first_number(num, lvl, level) - 1) + 1
+        counts = Map.put(counts, level, n)
+        text = lvl.text || "%#{level + 1}."
+
+        label =
+          Regex.replace(~r/%([1-9])/, text, fn _, digit ->
+            at = String.to_integer(digit) - 1
+            at_lvl = levels[at] || %{fmt: "decimal", start: 1}
+            format_number(counts[at] || first_number(num, at_lvl, at), at_lvl.fmt)
+          end)
+
+        p = %{p | count: n, label: String.trim(label), plain: plain_number?(text, lvl.fmt, level)}
+        {{:para, p}, Map.put(counters, key, counts)}
+      end
+    end
+  end
+
+  defp number_record(record, counters, _ctx), do: {record, counters}
+
+  defp first_number(num, lvl, level), do: Map.get(num.starts, level) || lvl.start || 1
+
+  # Whether a Notepad list shows the number as Word does: "1." at the top,
+  # "a." or "i." further in. Anything else ("1.2", "(a)", "Article 3") is
+  # written out in front of the paragraph instead.
+  defp plain_number?(text, fmt, level) do
+    Regex.match?(~r/\A%#{level + 1}[.)]?\z/, text) and
+      (fmt == "decimal" or (level > 0 and fmt in ["lowerLetter", "lowerRoman"]))
+  end
+
+  defp format_number(n, "lowerLetter"), do: letters(n)
+  defp format_number(n, "upperLetter"), do: String.upcase(letters(n))
+  defp format_number(n, "lowerRoman"), do: String.downcase(roman(n))
+  defp format_number(n, "upperRoman"), do: roman(n)
+  defp format_number(n, "decimalZero") when n < 10, do: "0#{n}"
+  defp format_number(n, _fmt), do: Integer.to_string(n)
+
+  # a … z, then aa … zz, as Word does.
+  defp letters(n) when n < 1, do: Integer.to_string(n)
+  defp letters(n), do: String.duplicate(<<?a + rem(n - 1, 26)>>, div(n - 1, 26) + 1)
+
+  @romans [{1000, "M"}, {900, "CM"}, {500, "D"}, {400, "CD"}, {100, "C"}, {90, "XC"}] ++
+            [{50, "L"}, {40, "XL"}, {10, "X"}, {9, "IX"}, {5, "V"}, {4, "IV"}, {1, "I"}]
+
+  defp roman(n) when n < 1 or n > 3999, do: Integer.to_string(n)
+
+  defp roman(n) do
+    {text, 0} =
+      Enum.reduce(@romans, {"", n}, fn {value, digits}, {text, left} ->
+        {text <> String.duplicate(digits, div(left, value)), rem(left, value)}
+      end)
+
+    text
   end
 
   # The title paragraph and the details line of Notepad's own export.
@@ -354,7 +470,13 @@ defmodule Notepad.Import.Word do
     name = String.downcase(style_value(styles, id, :name) || id || "")
     outline = p.outline || style_value(styles, id, :outline)
     {num_id, level} = p.num || style_value(styles, id, :num) || {nil, 0}
-    list = num_id not in [nil, "0"] && list_kind(ctx.numbering, num_id, level)
+
+    list =
+      case num_id not in [nil, "0"] && list_kind(ctx.numbering, num_id, level) do
+        {:ordered, start} -> {:ordered, p.count || start}
+        other -> other
+      end
+
     text = plain({:para, p})
 
     cond do
@@ -363,8 +485,9 @@ defmodule Notepad.Import.Word do
       h = heading_level(id, name, outline) -> {:heading, h}
       id in ["Quote", "IntenseQuote"] or name in ["quote", "intense quote"] -> :quote
       id == "Code" or name in ["code", "html preformatted", "source code"] -> :code
+      match?({:ordered, _}, list) and not p.plain -> {:numbered, min(level, @max_indent)}
       list -> {:list, list, min(level, @max_level), num_id}
-      box = task(text) -> {:task, box, steps(p.ind) - 1}
+      box = task(text) -> {:task, box, steps(p.ind, ctx) - 1}
       p.border and String.trim(text) == "" and not image?(p) -> :rule
       true -> :para
     end
@@ -385,7 +508,7 @@ defmodule Notepad.Import.Word do
 
   defp image?(p), do: Enum.any?(p.inlines, &match?({:image, _, _}, &1))
 
-  defp steps(twips), do: twips |> Kernel./(@step) |> round() |> max(0)
+  defp steps(twips, ctx), do: twips |> Kernel./(ctx.step) |> round() |> max(0)
 
   defp plain({:para, p}) do
     Enum.map_join(p.inlines, fn
@@ -398,9 +521,36 @@ defmodule Notepad.Import.Word do
   defp group(records, ctx) do
     records
     |> Enum.map(&{kind(&1, ctx), &1})
+    |> drop_blank_lines()
     |> Enum.chunk_by(fn {kind, _} -> run(kind) end)
     |> Enum.flat_map(&run_blocks(&1, ctx))
   end
+
+  # Empty paragraphs used for spacing: one at most between two blocks, none
+  # at the start or the end, and none straight after a heading, which has
+  # its own space.
+  defp drop_blank_lines(items) do
+    items
+    |> Enum.reduce([], fn item, acc ->
+      cond do
+        not blank?(item) -> [item | acc]
+        acc == [] -> acc
+        blank?(hd(acc)) or heading?(hd(acc)) -> acc
+        true -> [item | acc]
+      end
+    end)
+    |> Enum.drop_while(&blank?/1)
+    |> Enum.reverse()
+  end
+
+  defp blank?({:para, {:para, p} = record}),
+    do: String.trim(plain(record)) == "" and not image?(p)
+
+  defp blank?(_item), do: false
+
+  defp heading?({{:heading, _}, _}), do: true
+  defp heading?({:title, _}), do: true
+  defp heading?(_item), do: false
 
   defp run(:code), do: :code
   defp run(:quote), do: :quote
@@ -411,9 +561,9 @@ defmodule Notepad.Import.Word do
   defp run_blocks([{:code, _} | _] = run, _ctx),
     do: [Doc.code(Enum.map(run, fn {_, record} -> plain(record) end))]
 
-  defp run_blocks([{:quote, _} | _] = run, _ctx) do
+  defp run_blocks([{:quote, _} | _] = run, ctx) do
     paras =
-      Enum.flat_map(run, fn {_, {:para, p}} -> paragraph(p, indent: steps(p.ind) - 1) end)
+      Enum.flat_map(run, fn {_, {:para, p}} -> paragraph(p, indent: steps(p.ind, ctx) - 1) end)
 
     [Doc.quote(paras)]
   end
@@ -427,11 +577,39 @@ defmodule Notepad.Import.Word do
     do: [Doc.heading(1, inlines(p.inlines), align(p))]
 
   defp run_blocks([{{:heading, level}, {:para, p}}], _ctx) do
-    {texts, images} = split_images(p.inlines)
+    {texts, images} = split_images(numbered(p))
     [Doc.heading(level, inlines(texts), align(p)) | images]
   end
 
-  defp run_blocks([{_, {:para, p}}], _ctx), do: paragraph(p, indent: steps(p.ind))
+  # A number a Notepad list cannot show ("1.2", "(a)") is written out in
+  # front of the paragraph, which is indented by its level.
+  defp run_blocks([{{:numbered, level}, {:para, p}}], _ctx),
+    do: paragraph(%{p | inlines: numbered(p)}, indent: level)
+
+  defp run_blocks([{_, {:para, p}}], ctx) do
+    {tabs, inlines} = leading_tabs(p.inlines)
+    indent = min(steps(p.ind, ctx) + tabs, ctx.max_indent)
+    paragraph(%{p | inlines: inlines}, indent: indent)
+  end
+
+  defp numbered(%{label: label, inlines: inlines}) when label not in [nil, ""],
+    do: [{:text, label <> " ", []} | inlines]
+
+  defp numbered(p), do: p.inlines
+
+  # Tabs at the start of a paragraph indent it, one step a tab.
+  defp leading_tabs(inlines) do
+    case Enum.split_while(inlines, &blank_text?/1) do
+      {_lead, []} ->
+        {0, inlines}
+
+      {lead, rest} ->
+        {Enum.sum_by(lead, fn {:text, t, _} -> length(String.split(t, "\t")) - 1 end), rest}
+    end
+  end
+
+  defp blank_text?({:text, text, _}), do: String.trim(text) == ""
+  defp blank_text?(_inline), do: false
 
   # A paragraph, with any pictures in it as their own blocks.
   defp paragraph(p, extra) do
@@ -463,7 +641,8 @@ defmodule Notepad.Import.Word do
     end
   end
 
-  # Text runs as text nodes, joining neighbours with the same formatting.
+  # Text runs as text nodes, joining neighbours with the same formatting. A
+  # run of tabs inside a line becomes one.
   defp inlines(items) do
     items
     |> Enum.flat_map(fn
@@ -485,7 +664,7 @@ defmodule Notepad.Import.Word do
       end
     )
     |> Enum.map(fn
-      {:text, text, marks} -> Doc.text(text, marks)
+      {:text, text, marks} -> Doc.text(Regex.replace(~r/\t(?: *\t)+/, text, "\t"), marks)
       :br -> %{"type" => "hardBreak"}
     end)
   end

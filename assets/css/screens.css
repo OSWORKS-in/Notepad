@@ -1073,7 +1073,6 @@
     border: 1px solid var(--color-brand-line);
     border-radius: var(--ta-radius-md);
     background: var(--color-brand-soft);
-    animation: reg-rise 240ms ease-out;
   }
 
   .reg-welcome h3 {
@@ -1160,7 +1159,6 @@
     padding: 16px;
     border: 1px solid var(--color-line);
     border-radius: var(--ta-radius-md);
-    animation: reg-rise 240ms ease-out;
   }
 
   .reg-verify-text {
@@ -1232,7 +1230,6 @@
     border-radius: var(--ta-radius-md);
     background: var(--color-surface);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
-    animation: reg-rise 240ms ease-out;
   }
 
   .reg-card-head {
@@ -1401,21 +1398,6 @@
     font-weight: 600;
   }
 
-  @keyframes reg-rise {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .reg-welcome,
-    .reg-verify,
-    .reg-card {
-      animation: none;
-    }
-  }
-
   @media (max-width: 899.98px) {
     .reg-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -1429,12 +1411,20 @@
 @layer utilities {
   /* The tick by a registered Admin's name. */
   .verified-tick {
+    position: relative;
     display: inline-grid;
     place-items: center;
     flex-shrink: 0;
     width: 16px;
     height: 16px;
     color: var(--color-brand);
+    cursor: pointer;
+    border-radius: 999px;
+    outline: none;
+  }
+
+  .verified-tick:focus-visible {
+    box-shadow: 0 0 0 2px var(--color-brand-soft, rgb(37 99 235 / 0.25));
   }
 
   .verified-tick > [class*="hero-"] {
@@ -1445,6 +1435,65 @@
   .verified-tick.size-5 {
     width: 20px;
     height: 20px;
+  }
+
+  /* "Verified", shown above the tick when it is pointed at, focused or
+     clicked. It fades in: the one motion in Notepad besides the spinners. */
+  .verified-tip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    z-index: 60;
+    display: none;
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: #1f2937;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 14px rgb(15 23 42 / 0.22);
+    transform: translateX(-50%);
+  }
+
+  .verified-tip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -5px;
+    border: 5px solid transparent;
+    border-top-color: #1f2937;
+  }
+
+  .verified-tick:hover > .verified-tip,
+  .verified-tick:focus-visible > .verified-tip,
+  .verified-tick[data-open] > .verified-tip {
+    display: block;
+    animation: verified-tip-in 160ms ease-out;
+  }
+
+  @keyframes verified-tip-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 3px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .verified-tick:hover > .verified-tip,
+    .verified-tick:focus-visible > .verified-tip,
+    .verified-tick[data-open] > .verified-tip {
+      animation: none;
+    }
   }
 
   .reg-done-icon > [class*="hero-"] {

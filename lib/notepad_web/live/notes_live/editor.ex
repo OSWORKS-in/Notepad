@@ -156,18 +156,18 @@ defmodule NotepadWeb.NotesLive.Editor do
           <div class="editor-inner">
             <form id="note-form" class="note-head" autocomplete="off" phx-submit="noop">
               <div id={"title-wrap-" <> @editor_key} class="title-wrap" phx-update="ignore">
-                <input
-                  type="text"
+                <textarea
                   id="note_title"
                   name="note[title]"
-                  value={@note.title}
                   class="editor-title"
+                  rows="1"
                   maxlength="200"
                   placeholder="Untitled"
                   aria-label="Title"
                   aria-describedby="title-error"
                   spellcheck="true"
-                />
+                  phx-no-format
+                >{@note.title}</textarea>
                 <span class="title-count" data-title-count aria-hidden="true">
                   {String.length(@note.title || "")} / 200
                 </span>

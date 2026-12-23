@@ -155,9 +155,10 @@ defmodule NotepadWeb.RegistrationLiveTest do
     refute has_element?(profile, "#account-verified")
 
     register(view)
-    assert has_element?(view, "#nav-account-verified")
+    assert has_element?(view, "#nav-account-verified[phx-hook]")
+    assert has_element?(view, "#nav-account-verified-tip[role=tooltip]", "Verified")
     {:ok, profile, _} = live(conn, ~p"/account")
-    assert has_element?(profile, "#account-verified")
+    assert has_element?(profile, "#account-verified-tip[role=tooltip]", "Verified")
 
     {:ok, users, _} = live(conn, ~p"/admin/users")
     assert has_element?(users, "#user-verified-#{admin.id}")
