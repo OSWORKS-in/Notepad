@@ -87,13 +87,8 @@
   .auth-brand {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     color: var(--color-ink);
-  }
-
-  .auth-brand-name > .brand-name-app {
-    font-size: 16px;
-    font-weight: 650;
   }
 
   .auth-main {
