@@ -90,9 +90,24 @@ document.addEventListener("submit", e => {
 }, true)
 
 // Show progress bar on live navigation and form submits, in the brand colour.
-const brand = getComputedStyle(document.documentElement).getPropertyValue("--color-brand").trim()
-topbar.config({barColors: {0: brand || "#3550c8"}, shadowColor: "rgba(0, 0, 0, .15)"})
-window.addEventListener("phx:page-loading-start", _info => topbar.show(200))
+// The bar is drawn on a canvas, which cannot read the variable's
+// light-dark(...): an element's computed colour is the one in use now, which
+// changes with the theme.
+const brandColor = () => {
+  const probe = document.createElement("span")
+  probe.hidden = true
+  probe.style.color = "var(--color-brand)"
+  document.body.append(probe)
+  const canvas = document.createElement("canvas").getContext("2d")
+  canvas.fillStyle = "#3550c8" // stays if it cannot read the next one
+  canvas.fillStyle = getComputedStyle(probe).color
+  probe.remove()
+  return canvas.fillStyle
+}
+window.addEventListener("phx:page-loading-start", _info => {
+  topbar.config({barColors: {0: brandColor()}, shadowColor: "rgba(0, 0, 0, .15)"})
+  topbar.show(200)
+})
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
 // Theme switch (sidebar): light, dark or system. The server reads the same

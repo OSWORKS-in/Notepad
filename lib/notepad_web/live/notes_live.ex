@@ -469,6 +469,7 @@ defmodule NotepadWeb.NotesLive do
         const SPEED = 900 // px per second when scrolling fastest
         const EASE = 45 // ms in which a sliding note covers 2/3 of its way
         const LIFT = 16 // px of shadow under the held note
+        const GAP = 14 // px between the held note and the drop text
 
         const root = document.documentElement
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -608,7 +609,10 @@ defmodule NotepadWeb.NotesLive do
 
             if (d.pane) {
               d.zone = layer(document.createElement("div"), "note-drop-zone")
-              d.zone.textContent = "Drop here to duplicate this note"
+              d.text = layer(document.createElement("div"), "note-drop-text")
+              d.text.textContent = "Drop here to duplicate this note"
+              const {width, height} = d.text.getBoundingClientRect()
+              d.textSize = {width, height}
             }
             this.aim()
             this.paint()
@@ -702,13 +706,41 @@ defmodule NotepadWeb.NotesLive do
               d.card.style.setProperty("--lift", `${d.lift}px`)
             }
             if (d.zone) {
-              d.zone.hidden = !d.pane
+              d.zone.hidden = d.text.hidden = !d.pane
               d.zone.classList.toggle("is-over", d.over)
               if (d.pane) {
                 for (const side of ["left", "top", "width", "height"]) {
                   d.zone.style[side] = `${d.pane[side]}px`
                 }
+                const {x, y} = this.textPlace()
+                d.text.style.transform = `translate3d(${x}px, ${y}px, 0)`
               }
+            }
+          },
+
+          // The drop text is in the middle of the page. Where the held note
+          // would cover it, it goes along under that note instead, or above it
+          // at the bottom of the page.
+          textPlace() {
+            const d = this.drag
+            const {pane, textSize: {width, height}} = d
+            const x = pane.left + (pane.width - width) / 2
+            const y = pane.top + (pane.height - height) / 2
+            const held = d.rows[d.from]
+            const left = d.left + d.x - d.x0
+            const top = d.top + d.y - d.y0
+            const right = left + d.list.width
+            const bottom = top + held.height
+            const covered = x < right + GAP && x + width > left - GAP &&
+              y < bottom + GAP && y + height > top - GAP
+            if (!d.over && !covered) return {x: Math.round(x), y: Math.round(y)}
+
+            const middle = (left + right - width) / 2
+            const most = pane.right - width - GAP
+            const below = bottom + GAP
+            return {
+              x: Math.round(Math.max(pane.left + GAP, Math.min(middle, most))),
+              y: Math.round(below + height + GAP > pane.bottom ? top - GAP - height : below),
             }
           },
 
@@ -816,8 +848,8 @@ defmodule NotepadWeb.NotesLive do
             const d = this.drag
             this.release()
             d.phase = "settle"
-            if (d.zone) d.zone.remove()
-            d.zone = null
+            for (const el of [d.zone, d.text]) if (el) el.remove()
+            d.zone = d.text = null
           },
 
           finish() {
@@ -827,7 +859,7 @@ defmodule NotepadWeb.NotesLive do
             this.release()
             if (d.phase === "press") return
             cancelAnimationFrame(d.frame)
-            for (const el of [d.zone, d.card]) if (el) el.remove()
+            for (const el of [d.zone, d.text, d.card]) if (el) el.remove()
             for (const el of this.rows()) {
               el.style.transform = ""
               el.classList.remove("is-held", "is-staying", "is-moved")

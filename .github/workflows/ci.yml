@@ -113,6 +113,10 @@ jobs:
     needs: [test, rust]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    env:
+      # The registration service's address, built into the app: the repository
+      # variable NOTEPAD_REGISTRATION_URL (Settings → Secrets and variables → Actions).
+      NOTEPAD_REGISTRATION_URL: ${{ vars.NOTEPAD_REGISTRATION_URL }}
     steps:
       - uses: actions/checkout@v4
       - name: Build the .deb in a Debian 12 container
