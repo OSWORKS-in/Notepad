@@ -348,6 +348,8 @@ and the Windows and macOS installers.
 
 - **After the first version of 0.7.0** (DT-18 to DT-21): no line around the page while a note is held over it, "Duplicate"
   in blue, a loading bar that shows, and the registration address in the package job on GitHub.
+- **Wording of the Terms and Privacy Policy** (DT-22, DT-23): both are rewritten in a professional, respectful tone for
+  the customer who reads them. What they say about OSNotepad is unchanged. They are still drafts for legal review.
 
 The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
 (`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
@@ -376,3 +378,5 @@ apps. The names "Windows" and "macOS" were checked only with test data.
 | DT-19 | See that a note is a duplicate | "Duplicate" is blue above the title and in the list, and easy to read | In the browser, light and dark; contrast measured, at least 4.5 to 1 | **Pass.** Between 4.97 and 6.48 to 1, also on the selected note. |
 | DT-20 | A page that takes longer than 0.2 seconds | A blue bar at the top of the window until the page is there | In the browser, with the connection delayed, light, dark and after switching between them | **Pass.** Before, the bar never showed: it could not read the app's colour, and stopped with an error. |
 | DT-21 | The package job on GitHub has the registration address | The job builds the `.deb`; without the address it stops and says what is missing | The build settings, without the address and with an empty one, on our computer | **Partly.** The message is right in both cases. The job itself has not run yet; it needs the repository variable `NOTEPAD_REGISTRATION_URL`. |
+| DT-22 | Wording of the Terms and Privacy Policy | Polite, full sentences addressed to the customer; no blunt orders; every fact as before | `page_controller_test.exs`; each statement compared with the earlier text | **Pass.** The two pages keep their 14 sections and links. New advice, such as changing a password someone else may know, adds no promise by OSWORKS. |
+| DT-23 | Read both pages in the app | Numbered sections, readable lists, nothing cut off | In the browser, light, dark and 420 px wide | **Pass.** No sideways scrolling at 1000 and 420 px. |

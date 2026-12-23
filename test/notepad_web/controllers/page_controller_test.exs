@@ -115,12 +115,38 @@ defmodule NotepadWeb.PageControllerTest do
       assert stored =~ "Windows, Linux or macOS"
 
       visible = section.(~p"/privacy", "privacy-visible")
-      assert visible =~ "The Admin can duplicate any note"
+      assert visible =~ "an Admin can duplicate any note, including yours"
+      assert visible =~ "is not visible to you"
       assert visible =~ "does not show the text of each change"
 
       # Accounts are switched off, never deleted.
       assert section.(~p"/privacy", "privacy-retention") =~ "switched off, but not deleted"
       assert section.(~p"/privacy", "privacy-rights") =~ "account switched off"
+    end
+
+    test "speak to the reader as a customer, politely and in full sentences", %{conn: conn} do
+      for path <- [~p"/terms", ~p"/privacy"] do
+        text =
+          conn
+          |> get(path)
+          |> html_response(200)
+          |> LazyHTML.from_document()
+          |> LazyHTML.query("#doc")
+          |> LazyHTML.text()
+          |> String.replace(~r/\s+/, " ")
+
+        for blunt <- [
+              ~r/\bdo not use OSNotepad/i,
+              ~r/\bDo not\b/,
+              ~r/\bNobody\b/i,
+              ~r/tell your Admin/i
+            ] do
+          refute text =~ blunt
+        end
+
+        assert text =~ ~r/\bplease\b/i
+        assert text =~ "Your Admin will be glad to help"
+      end
     end
 
     test "can be read signed in", %{conn: conn} do
