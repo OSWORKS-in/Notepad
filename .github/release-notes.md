@@ -12,8 +12,11 @@ Choose the file for your computer under **Assets** below.
 ### Linux
 
 ```sh
-sudo apt install ~/Downloads/OSNotepad_{{VERSION}}_amd64.deb
+install -m 644 ~/Downloads/OSNotepad_{{VERSION}}_amd64.deb /tmp/
+sudo apt install /tmp/OSNotepad_{{VERSION}}_amd64.deb
 ```
+
+The first line copies the file to where apt can read it. Installing straight from Downloads works too, but apt then shows the notice "Download is performed unsandboxed as root". That is not an error: the install still completes.
 
 Open **OSNotepad** from the applications menu, or run `osnotepad` in a terminal. To update later, close OSNotepad and install the newer `.deb` the same way. Notes, users, history and backups are kept.
 

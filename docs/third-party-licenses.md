@@ -563,7 +563,7 @@ plainly permissive licence and are discussed in the README.
 
 ## Bundled assets
 
-10 items.
+11 items.
 
 | Asset | Version | Licence | |
 |---|---|---|---|
@@ -577,3 +577,4 @@ plainly permissive licence and are discussed in the README.
 | Carlito (priv/static/fonts) | 20220224 | OFL-1.1 (licence text in priv/static/fonts/Carlito-OFL.txt) |  |
 | Caladea (priv/static/fonts) | 20200211 | OFL-1.1 (licence text in priv/static/fonts/Caladea-OFL.txt) |  |
 | Liberation Serif (priv/static/fonts) | 2.1.5 | OFL-1.1 (licence text in priv/static/fonts/LiberationSerif-OFL.txt) |  |
+| Microsoft Visual C++ runtime (Windows installer only) | from Visual Studio 2022 | Microsoft Software License Terms (Visual Studio redistributable files) | **check** |

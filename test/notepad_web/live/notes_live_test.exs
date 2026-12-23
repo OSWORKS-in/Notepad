@@ -13,6 +13,19 @@ defmodule NotepadWeb.NotesLiveTest do
     view |> element("#rt-#{key}") |> render_hook("autosave", params)
   end
 
+  # The key of the editor on screen. The browser draws the title and the text
+  # afresh only when it changes.
+  defp editor_key(view) do
+    [key] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-rt-root]")
+      |> LazyHTML.attribute("data-key")
+
+    key
+  end
+
   defp note_updates(note_id) do
     Repo.all(
       from e in Entry, where: e.action == "note_update" and e.note_id == ^note_id, order_by: e.id
@@ -126,6 +139,54 @@ defmodule NotepadWeb.NotesLiveTest do
       assert_patch(view, ~p"/notes/#{id}")
       assert has_element?(view, "#notes-#{id}.note-row[aria-current=true]", "Milk")
       assert has_element?(view, "#rt-new")
+    end
+
+    test "New note after a new note was saved starts with an empty editor", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/notes/new")
+
+      autosave(view, "new", %{"title" => "First", "content" => Content.from_text("First text")})
+      assert_reply(view, %{status: "saved"})
+      first = Repo.get_by!(Note, title: "First")
+      assert_patch(view, ~p"/notes/#{first.id}")
+
+      # Another key: with the same one the browser would keep showing the
+      # first note's title and text, and save them again as a second note.
+      view |> element("#new-note") |> render_click()
+      assert_patch(view, ~p"/notes/new")
+      second_key = editor_key(view)
+      assert second_key != "new"
+      refute has_element?(view, "#rt-new")
+      assert has_element?(view, "textarea#note_title", ~r/^\s*$/)
+      # Without this the title keeps the old text while the cursor is in it.
+      assert has_element?(view, "textarea#note_title[phx-patch-focused]")
+      assert has_element?(view, "#rt-content-#{second_key}", ~r/^\s*$/)
+
+      autosave(view, second_key, %{"title" => "Second"})
+      assert_reply(view, %{status: "saved"})
+      second = Repo.get_by!(Note, title: "Second")
+      assert_patch(view, ~p"/notes/#{second.id}")
+      assert second.body == ""
+      assert %Note{title: "First", body: "First text"} = Repo.get!(Note, first.id)
+
+      # The next one in a row starts afresh too.
+      view |> element("#new-note") |> render_click()
+      assert_patch(view, ~p"/notes/new")
+      assert editor_key(view) not in ["new", second_key]
+      assert Repo.aggregate(Note, :count) == 2
+    end
+
+    test "an unsaved new note stays as it is while searching, or on New note again", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, ~p"/notes/new")
+
+      view |> element("#search-form") |> render_change(%{"q" => "groc"})
+      assert_patch(view, ~p"/notes/new?q=groc")
+      assert editor_key(view) == "new"
+
+      view |> element("#new-note") |> render_click()
+      assert_patch(view, ~p"/notes/new?q=groc")
+      assert editor_key(view) == "new"
     end
 
     test "autosave keeps an amount stored before it was hidden", %{conn: conn, user: user} do
@@ -366,6 +427,23 @@ defmodule NotepadWeb.NotesLiveTest do
       view |> form("#export-form", export: %{folder: dir, format: "csv"}) |> render_submit()
 
       assert render_async(view) =~ "Exported 1 note"
+      assert [file] = File.ls!(dir)
+      assert file =~ ~r/\.csv$/
+    end
+
+    # "Copy as path" in Windows File Explorer puts quotes around the path.
+    test "exports to a folder pasted with quotes", %{conn: conn, user: user} do
+      note_fixture(user, title: "Export me")
+      dir = tmp_folder("live-export-quoted")
+
+      {:ok, view, _html} = live(conn, ~p"/")
+      view |> element("#export-toggle") |> render_click()
+
+      view
+      |> form("#export-form", export: %{folder: ~s("#{dir}"), format: "csv"})
+      |> render_submit()
+
+      render_async(view)
       assert [file] = File.ls!(dir)
       assert file =~ ~r/\.csv$/
     end

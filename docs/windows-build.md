@@ -40,13 +40,20 @@ powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 The script (`scripts/build-windows.ps1`):
 
 1. checks every tool above and says what to install if one is missing;
-2. loads the Visual Studio C++ environment (the password hashing library, `bcrypt_elixir`, is compiled with it);
+2. loads the Visual Studio C++ environment (the password hashing library, `bcrypt_elixir`, is compiled with it, and it
+   has the Visual C++ runtime described below);
 3. removes the previous build's assets and release, then fetches the Elixir dependencies (`MIX_ENV=prod`, SQLite);
 4. runs `cargo tauri build --bundles nsis`. Tauri first builds the Elixir release
    (`src-tauri/tauri.windows.conf.json`), then the window, then the installer;
 5. copies the installer to `dist\` and prints its path and size.
 
 It stops at the first step that fails. Add `-SkipClean` to keep the previous build's files for a faster rebuild.
+
+**The Visual C++ runtime.** The Erlang VM, the native libraries and the PDF tool need three Microsoft files that are not
+part of Windows: `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll`. The release step `copy_vc_runtime` in
+`mix.exs` takes them from the folder Visual Studio has for shipping with apps (`VC\Redist\MSVC`) and puts them beside
+the programs, in `rel\bin` and `rel\erts-<version>\bin`. OSNotepad then starts on every PC, whether or not it has the
+runtime, and the installer changes nothing else on the PC. If the files are not found, the build stops.
 
 ## 2. Install
 
@@ -110,4 +117,4 @@ backend as a Windows service under its own account, and give only that account t
 The Windows build is new in this round. Its Rust code is type-checked for Windows on every change, and the Elixir
 code paths for Windows (drive letters, data and log folders) have unit tests. The full installer is proven only by
 running the GitHub workflow, or the script on a Windows PC, and then installing it. The acceptance tests in
-`docs/acceptance-tests.md` were run on Debian, not on Windows.
+`docs/acceptance-tests.md` were run on Debian, except DT-25 and DT-27 to DT-29, which were run on Windows 11.

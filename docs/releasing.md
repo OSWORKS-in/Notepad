@@ -76,13 +76,20 @@ Nothing is published unless all four installers build.
 
 ## Warnings users will see
 
-The installers are not yet signed, so:
+The Windows and macOS installers are not yet signed, so:
 
 - **Windows** shows "Windows protected your PC": **More info → Run anyway**.
   Removing it needs a code-signing certificate.
 - **macOS** says it cannot verify the package the first time: **System Settings →
   Privacy & Security → Open Anyway**. Removing it needs an Apple Developer ID
   (Apple Developer Program) to sign and notarize the package.
-- **Linux** shows no warning. Updates are installed by downloading the newer
-  `.deb`; `apt upgrade` does not find them, because OSNotepad has no apt
-  repository yet.
+- **Linux** shows no warning when the `.deb` is installed from `/tmp`, as the
+  README and the release text say. Installed straight from a private home folder,
+  apt ends with "Download is performed unsandboxed as root … couldn't be accessed
+  by user '_apt'". That is not an error, and the install still completes: apt
+  read the file as root, because its own user may not enter that folder. apt
+  decides this before it opens the package, so nothing in the `.deb` can
+  prevent it.
+
+  Updates are installed by downloading the newer `.deb`; `apt upgrade` does not
+  find them, because OSNotepad has no apt repository yet.

@@ -288,10 +288,14 @@ export default {
     this.listen(window, "phx:before-navigate", e => {
       if (this.bypass) return
       const target = new URL(e.detail.href, window.location.href)
-      if (target.pathname === window.location.pathname) return
+      const here = target.pathname === window.location.pathname
+      // The same note with another list order or page: nothing to wait for.
+      // But a new note is given its own address by its first save, so that
+      // save has to finish first. Without a title it can't be saved: it stays.
+      if (here && (this.noteId || !this.hasTitle())) return
       if (!this.isDirty() && !this.inFlight) return
       e.preventDefault()
-      this.leave(e.detail)
+      this.leave(e.detail, here && target.search !== window.location.search)
     })
 
     // The server asks to save again (after "Keep mine" on a conflict).
@@ -500,11 +504,16 @@ export default {
   },
 
   // Navigation was held: save, then go on (or ask if it can't be saved).
-  leave(detail) {
+  // With `stay` only the list changes (its order or page): the note stays
+  // open, at the address the save gave it.
+  leave(detail, stay = false) {
     const go = () => {
       this.bypass = true
-      if (detail.patch) this.js().patch(detail.href)
-      else this.js().navigate(detail.href)
+      const href = stay
+        ? window.location.pathname + new URL(detail.href, window.location.href).search
+        : detail.href
+      if (detail.patch) this.js().patch(href)
+      else this.js().navigate(href)
       setTimeout(() => { this.bypass = false }, 0)
     }
 
@@ -518,7 +527,7 @@ export default {
     }
 
     this.save().then(ok => {
-      if (ok || !this.isDirty()) go()
+      if (ok || stay || !this.isDirty()) go()
       else this.askLeave(go, "Your latest changes could not be saved yet.")
     })
   },

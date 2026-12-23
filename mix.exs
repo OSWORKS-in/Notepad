@@ -93,7 +93,12 @@ defmodule Notepad.MixProject do
         # on Linux and Windows. See docs/macos-build.md.
         # The PDF tool (src-tauri/pdf) goes into bin/ before signing, so macOS
         # signs it with the rest.
-        steps: [:assemble, &copy_pdf_tool/1, &ElixirKit.Release.codesign/1],
+        steps: [
+          :assemble,
+          &copy_pdf_tool/1,
+          &copy_vc_runtime/1,
+          &ElixirKit.Release.codesign/1
+        ],
         entitlements: Path.join(__DIR__, "src-tauri/App.entitlements")
       ]
     ]
@@ -119,6 +124,40 @@ defmodule Notepad.MixProject do
     end
 
     release
+  end
+
+  # On Windows, the Erlang VM, the native libraries and the PDF tool need
+  # Microsoft's Visual C++ runtime, which is not part of Windows. Copies it
+  # beside the programs, where Windows looks first, so OSNotepad also starts on
+  # a PC that does not have it. See docs/windows-build.md.
+  @vc_runtime ~w(vcruntime140.dll vcruntime140_1.dll msvcp140.dll)
+
+  defp copy_vc_runtime(release) do
+    if match?({:win32, _}, :os.type()) do
+      source = vc_runtime_dir()
+
+      for bin <- ["bin", "erts-#{release.erts_version}/bin"], file <- @vc_runtime do
+        File.cp!(Path.join(source, file), Path.join([release.path, bin, file]))
+      end
+    end
+
+    release
+  end
+
+  # The copy that Visual Studio has for shipping with apps. Its C++ build
+  # environment, which scripts/build-windows.ps1 loads, says where it is.
+  defp vc_runtime_dir do
+    redist = "VCToolsRedistDir" |> System.get_env("") |> String.replace("\\", "/")
+    complete? = fn dir -> Enum.all?(@vc_runtime, &File.regular?(Path.join(dir, &1))) end
+
+    "#{redist}/x64/Microsoft.VC*.CRT"
+    |> Path.wildcard()
+    |> Enum.find(complete?) ||
+      Mix.raise(
+        "Microsoft's Visual C++ runtime was not found, and without it OSNotepad does not " <>
+          "start on every PC. Build with scripts\\build-windows.ps1, and install Visual " <>
+          "Studio Build Tools with \"Desktop development with C++\"."
+      )
   end
 
   # Aliases are shortcuts or tasks specific to the current project.

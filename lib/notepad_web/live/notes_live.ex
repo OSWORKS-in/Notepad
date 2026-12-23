@@ -1118,8 +1118,17 @@ defmodule NotepadWeb.NotesLive do
   # The same note again (another list page, or a search): keep what is typed.
   defp open(%{assigns: %{note_key: "new"}} = socket, :new, _params), do: {:ok, socket}
 
+  # A note made here keeps the editor key "new" after its first save, so that
+  # the save does not disturb the typing. A new note after it needs another
+  # key, or the browser would go on showing the last note's title and text.
   defp open(socket, :new, _params) do
-    {:ok, show_note(socket, %Note{pinned: false, starred: false}, "New note", "new")}
+    n = socket.assigns.reloads + 1
+    key = if socket.assigns.editor_key, do: "new-r#{n}", else: "new"
+
+    {:ok,
+     socket
+     |> assign(:reloads, n)
+     |> show_note(%Note{pinned: false, starred: false}, "New note", key)}
   end
 
   defp open(%{assigns: %{note_key: key}} = socket, :edit, %{"id" => key}), do: {:ok, socket}
@@ -1437,7 +1446,7 @@ defmodule NotepadWeb.NotesLive do
 
   def handle_event("export", %{"export" => params}, socket) do
     user = socket.assigns.current_user
-    folder = String.trim(params["folder"] || "")
+    folder = typed_path(params["folder"])
     format = params["format"] || socket.assigns.export_format
     scope = socket.assigns.export_scope
 
