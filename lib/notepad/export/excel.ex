@@ -19,7 +19,7 @@ defmodule Notepad.Export.Excel do
   alias Notepad.Export.{Item, Restore, Rows, Xml}
 
   @cell_max 32_767
-  @continued "… (continued in Notepad)"
+  @continued "… (continued in OSNotepad)"
   @max_lines 27
   @sheet_width 96
   @indent "    "
@@ -352,7 +352,7 @@ defmodule Notepad.Export.Excel do
       ~s(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n),
       ~s(<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">),
       ~s(<numFmts count="2">),
-      # Indian grouping, as Notepad shows it: ₹12,34,567.50.
+      # Indian grouping, as OSNotepad shows it: ₹12,34,567.50.
       ~s(<numFmt numFmtId="164" formatCode="[&gt;=10000000]&quot;₹&quot;##\\,##\\,##\\,##0.00;[&gt;=100000]&quot;₹&quot;##\\,##\\,##0.00;&quot;₹&quot;#,##0.00"/>),
       ~s(<numFmt numFmtId="165" formatCode="dd\\ mmm\\ yyyy&quot;, &quot;hh:mm"/>),
       ~s(</numFmts>),
@@ -426,7 +426,7 @@ defmodule Notepad.Export.Excel do
       ~s(<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ),
       ~s(xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ),
       ~s(xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">),
-      ~s(<dc:title>#{Xml.escape(Item.title(item))}</dc:title><dc:creator>Notepad</dc:creator>),
+      ~s(<dc:title>#{Xml.escape(Item.title(item))}</dc:title><dc:creator>OSNotepad</dc:creator>),
       ~s(<dcterms:created xsi:type="dcterms:W3CDTF">#{now}</dcterms:created>),
       ~s(</cp:coreProperties>)
     ]

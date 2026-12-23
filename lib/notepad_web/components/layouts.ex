@@ -23,7 +23,7 @@ defmodule NotepadWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :current_user, :map, required: true, doc: "the signed-in user"
   attr :active, :atom, default: nil, doc: "the navigation item to highlight"
-  attr :title, :string, default: "Notepad", doc: "the page title in the top bar"
+  attr :title, :string, default: "OSNotepad", doc: "the page title in the top bar"
   attr :count, :any, default: nil, doc: "a count shown after the title"
   attr :note_count, :any, default: nil, doc: "the number shown beside Notes in the sidebar"
   attr :wide, :boolean, default: false, doc: "let the page use the full width"
@@ -182,7 +182,7 @@ defmodule NotepadWeb.Layouts do
       <div id="sign-out-modal" class="fixed inset-0 z-[70] hidden">
         <.dialog
           id="sign-out-dialog"
-          title="Sign out of Notepad?"
+          title="Sign out of OSNotepad?"
           tone="warn"
           icon="hero-arrow-right-start-on-rectangle"
           on_close={hide_sign_out_modal()}
@@ -342,7 +342,7 @@ defmodule NotepadWeb.Layouts do
   defp format_count(n), do: to_string(n)
 
   @doc """
-  Notepad's logo: the same blue document tile as the desktop icon
+  OSNotepad's logo: the same blue document tile as the desktop icon
   (`src-tauri/icons/icon.svg`), cropped to the tile. `id` keeps the gradient's
   id unique when the logo is on a page more than once.
   """
@@ -357,7 +357,7 @@ defmodule NotepadWeb.Layouts do
       viewBox="64 64 896 896"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="Notepad"
+      aria-label="OSNotepad"
     >
       <defs>
         <linearGradient id={"#{@id}-bg"} x1="0" y1="0" x2="0" y2="1">
@@ -433,7 +433,7 @@ defmodule NotepadWeb.Layouts do
     required: true,
     doc: "where the Back button at the top goes"
 
-  attr :back_label, :string, required: true, doc: "its words, e.g. Back to Notepad"
+  attr :back_label, :string, required: true, doc: "its words, e.g. Back to OSNotepad"
 
   slot :inner_block, required: true, doc: "the lead text, shown before the sections"
 
@@ -484,7 +484,7 @@ defmodule NotepadWeb.Layouts do
 
       <footer id="doc-footer" class="doc-footer">
         <div class="doc-footer-inner">
-          <p>© {@year} Notepad by OSWORKS. All rights reserved.</p>
+          <p>© {@year} OSNotepad by OSWORKS.in. All rights reserved.</p>
           <nav class="doc-footer-links" aria-label="More">
             <.link href={elem(@other, 0)} id="doc-other">{elem(@other, 1)}</.link>
           </nav>
@@ -513,7 +513,7 @@ defmodule NotepadWeb.Layouts do
   defp hide_sign_out_modal, do: JS.hide(to: "#sign-out-modal")
 
   @doc """
-  The app's name with its maker underneath: "Notepad" over "By OSWORKS".
+  The app's name with its maker underneath: "OSNotepad" over "By OSWORKS.in".
   Used wherever the brand is shown (the side bar, sign-in, Terms and Privacy).
   """
   attr :class, :any, default: nil
@@ -521,8 +521,8 @@ defmodule NotepadWeb.Layouts do
   def brand_name(assigns) do
     ~H"""
     <span class={["brand-name", @class]}>
-      <span class="brand-name-app">Notepad</span>
-      <span class="brand-name-by">By OSWORKS</span>
+      <span class="brand-name-app">OSNotepad</span>
+      <span class="brand-name-by">By OSWORKS.in</span>
     </span>
     """
   end

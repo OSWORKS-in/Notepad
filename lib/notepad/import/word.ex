@@ -4,7 +4,7 @@ defmodule Notepad.Import.Word do
   # bullet, numbered and checklist items, quotes, code, tables, pictures,
   # and bold, italic, underlined and struck-through text.
   #
-  # Notepad's own Word export is recognised by its styles: the Title
+  # OSNotepad's own Word export is recognised by its styles: the Title
   # paragraph becomes the note's title, and the amount is read back from the
   # grey details line under it.
   #
@@ -15,7 +15,7 @@ defmodule Notepad.Import.Word do
   alias Notepad.Import.{Doc, Xml}
 
   @document "word/document.xml"
-  # Indent steps in twips: Notepad's own export uses 0.75 cm, other
+  # Indent steps in twips: OSNotepad's own export uses 0.75 cm, other
   # programs mostly 1.27 cm (0.5 inch).
   @own_step 425
   @step 720
@@ -339,8 +339,8 @@ defmodule Notepad.Import.Word do
   # (a startOverride) count on their own; the others count with every
   # numbering of the same kind. A paragraph at one level starts the deeper
   # levels again. Each numbered paragraph gets its number (`count`), the
-  # number as Word shows it (`label`, e.g. "1.2" or "(a)"), and whether a
-  # Notepad list can show it as it is (`plain`).
+  # number as Word shows it (`label`, e.g. "1.2" or "(a)"), and whether an
+  # OSNotepad list can show it as it is (`plain`).
   defp number(records, ctx) do
     {records, _} = Enum.map_reduce(records, %{}, &number_record(&1, &2, ctx))
     records
@@ -396,7 +396,7 @@ defmodule Notepad.Import.Word do
 
   defp first_number(num, lvl, level), do: Map.get(num.starts, level) || lvl.start || 1
 
-  # Whether a Notepad list shows the number as Word does: "1." at the top,
+  # Whether an OSNotepad list shows the number as Word does: "1." at the top,
   # "a." or "i." further in. Anything else ("1.2", "(a)", "Article 3") is
   # written out in front of the paragraph instead.
   defp plain_number?(text, fmt, level) do
@@ -429,7 +429,7 @@ defmodule Notepad.Import.Word do
     text
   end
 
-  # The title paragraph and the details line of Notepad's own export.
+  # The title paragraph and the details line of OSNotepad's own export.
   defp head(records, ctx) do
     {title, amount, kept, _prev} =
       Enum.reduce(records, {nil, nil, [], nil}, fn record, {title, amount, kept, prev} ->
@@ -581,7 +581,7 @@ defmodule Notepad.Import.Word do
     [Doc.heading(level, inlines(texts), align(p)) | images]
   end
 
-  # A number a Notepad list cannot show ("1.2", "(a)") is written out in
+  # A number an OSNotepad list cannot show ("1.2", "(a)") is written out in
   # front of the paragraph, which is indented by its level.
   defp run_blocks([{{:numbered, level}, {:para, p}}], _ctx),
     do: paragraph(%{p | inlines: numbered(p)}, indent: level)

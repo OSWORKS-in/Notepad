@@ -112,7 +112,7 @@ defmodule Notepad.ImportTest do
     Repo.one!(from e in Entry, where: e.action == "note_import", order_by: [desc: e.id], limit: 1)
   end
 
-  describe "a file Notepad exported comes back as it was" do
+  describe "a file OSNotepad exported comes back as it was" do
     for format <- [:docx, :xlsx] do
       test "#{format}", %{user: user, dir: dir} do
         note = rich_note(user)
@@ -375,7 +375,7 @@ defmodule Notepad.ImportTest do
       assert note.body =~ "=1+1"
     end
 
-    test "CSV: Notepad's older one-row layout", %{user: user, dir: dir} do
+    test "CSV: OSNotepad's older one-row layout", %{user: user, dir: dir} do
       csv =
         "Note ID,Title,Owner,Amount (Rs),Created,Updated,Body\r\n" <>
           "4,Groceries,uma,250.00,1 Dec 2026,2 Dec 2026,\"Milk\nBread\"\r\n"
@@ -492,7 +492,7 @@ defmodule Notepad.ImportTest do
   end
 
   describe "refused" do
-    test "a file type Notepad cannot read", %{user: user, dir: dir} do
+    test "a file type OSNotepad cannot read", %{user: user, dir: dir} do
       path = write(dir, "notes.txt", "hello")
       assert {:error, message} = import_path(user, path)
       assert message =~ "PDF, Word"

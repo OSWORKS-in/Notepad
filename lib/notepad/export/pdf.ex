@@ -1,7 +1,7 @@
 defmodule Notepad.Export.Pdf do
   @moduledoc false
   # PDF: made by `osnotepad-pdf`, a small Typst runner built with
-  # Notepad (src-tauri/pdf), from the template priv/pdf/note.typ.
+  # OSNotepad (src-tauri/pdf), from the template priv/pdf/note.typ.
   #
   # Each note gets a folder of its own holding note.json and its pictures; the
   # tool is run once for a batch of notes, so it loads the fonts only once.
@@ -15,7 +15,7 @@ defmodule Notepad.Export.Pdf do
   @default_width 300
   @timeout :timer.minutes(5)
 
-  @doc "Whether this copy of Notepad has the PDF tool."
+  @doc "Whether this copy of OSNotepad has the PDF tool."
   @spec available?() :: boolean()
   def available?, do: File.regular?(tool())
 
@@ -30,7 +30,7 @@ defmodule Notepad.Export.Pdf do
     if available?() do
       run(jobs, work)
     else
-      {:error, "PDF export is not available in this copy of Notepad."}
+      {:error, "PDF export is not available in this copy of OSNotepad."}
     end
   end
 

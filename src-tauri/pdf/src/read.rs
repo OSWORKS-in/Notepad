@@ -1,9 +1,9 @@
-//! `--read <pdf> --out <json>`: what Notepad needs to import a PDF.
+//! `--read <pdf> --out <json>`: what OSNotepad needs to import a PDF.
 //!
 //! Writes `{"note": <text|null>, "pages": [<page>, ...], "encrypted": bool}`.
-//! `note` is the `notepad-note.json` attachment of a PDF Notepad exported;
+//! `note` is the `notepad-note.json` attachment of a PDF OSNotepad exported;
 //! `pages` gives, for any other PDF, each page's size and its lines of text
-//! with where they sit and how big they are, so that Notepad can tell
+//! with where they sit and how big they are, so that OSNotepad can tell
 //! headings, paragraphs, lists and running headers apart.
 
 use std::collections::BTreeMap;

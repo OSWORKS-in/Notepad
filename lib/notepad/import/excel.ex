@@ -1,6 +1,6 @@
 defmodule Notepad.Import.Excel do
   @moduledoc false
-  # Reads an Excel file (.xlsx). A sheet laid out by Notepad's own export
+  # Reads an Excel file (.xlsx). A sheet laid out by OSNotepad's own export
   # becomes the note it came from; any other sheet becomes a table, with a
   # heading for each sheet when there are several. Numbers are shown as
   # written and dates as dates.

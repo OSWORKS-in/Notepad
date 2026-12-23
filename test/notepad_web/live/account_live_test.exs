@@ -60,6 +60,7 @@ defmodule NotepadWeb.AccountLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/account?tab=about")
     assert has_element?(view, "#about-version")
+    assert has_element?(view, "#about-maker", "OSWORKS.in")
     assert has_element?(view, "#about-terms[href='/terms']")
     assert has_element?(view, "#about-privacy[href='/privacy']")
 

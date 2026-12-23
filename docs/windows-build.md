@@ -1,7 +1,7 @@
-# Notepad on Windows
+# OSNotepad on Windows
 
-Notepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a Windows
-installer, `OSNOTEPAD_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to
+OSNotepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a Windows
+installer, `OSNotepad_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to
 build it, how to install it, where it keeps its data, and how it differs from the Linux package.
 
 ## 1. Build the installer
@@ -50,24 +50,24 @@ It stops at the first step that fails. Add `-SkipClean` to keep the previous bui
 
 ## 2. Install
 
-1. Double-click `OSNOTEPAD_<version>_x64-setup.exe`. Windows asks once for administrator rights, because Notepad is
-   installed for every user of the PC (in `C:\Program Files\OSNOTEPAD`).
+1. Double-click `OSNotepad_<version>_x64-setup.exe`. Windows asks once for administrator rights, because OSNotepad is
+   installed for every user of the PC (in `C:\Program Files\OSNotepad`).
 2. If the PC has no Microsoft Edge WebView2 Runtime (Windows 11 and up-to-date Windows 10 already have it), the
    installer adds it. This needs the internet once.
-3. Start **OSNOTEPAD** from the Start menu. The first person to open it creates the Admin account, exactly as on
+3. Start **OSNotepad** from the Start menu. The first person to open it creates the Admin account, exactly as on
    Linux.
 
 Windows SmartScreen may warn that the installer is from an unknown publisher, because the installer is not yet
 code-signed. Choose **More info → Run anyway**.
 
-**Updating.** Close Notepad and run the newer installer. The notes, users and backups are kept, whichever choice the
+**Updating.** Close OSNotepad and run the newer installer. The notes, users and backups are kept, whichever choice the
 installer offers about the version already there.
 
 **From 0.5.0 or earlier.** Those versions were called "OSWORKS Notepad". The installer removes the old program and moves
-its data from `C:\ProgramData\OSWORKS Notepad` to `C:\ProgramData\OSNOTEPAD`. If the data cannot be moved, it says so
+its data from `C:\ProgramData\OSWORKS Notepad` to `C:\ProgramData\OSNotepad`. If the data cannot be moved, it says so
 and stops, and the notes stay in the old folder.
 
-**To uninstall it:** **Settings → Apps → OSNOTEPAD → Uninstall**. This also deletes `C:\ProgramData\OSNOTEPAD`: every
+**To uninstall it:** **Settings → Apps → OSNotepad → Uninstall**. This also deletes `C:\ProgramData\OSNotepad`: every
 user's notes and account, the activity log and the daily backups. It cannot be undone, so first save a backup somewhere
 else, such as a USB drive. (Running the setup file again and choosing to uninstall there keeps the data, because Windows
 cannot tell it apart from an update.)
@@ -76,10 +76,10 @@ cannot tell it apart from an update.)
 
 | What | Where |
 |---|---|
-| Notes database, images, daily backups | `C:\ProgramData\OSNOTEPAD` (shared by every Windows user of the PC) |
-| The app's secret (`secret_key_base`) | `C:\ProgramData\OSNOTEPAD\secret_key_base`, made by the installer |
-| Error log (one per Windows user) | `%LOCALAPPDATA%\OSNOTEPAD\logs\notepad.log` |
-| The program | `C:\Program Files\OSNOTEPAD` |
+| Notes database, images, daily backups | `C:\ProgramData\OSNotepad` (shared by every Windows user of the PC) |
+| The app's secret (`secret_key_base`) | `C:\ProgramData\OSNotepad\secret_key_base`, made by the installer |
+| Error log (one per Windows user) | `%LOCALAPPDATA%\OSNotepad\logs\notepad.log` |
+| The program | `C:\Program Files\OSNotepad` |
 
 The installer creates the data folder, lets every Windows user of the PC read and write in it, and makes the secret
 once (64 random bytes). Every user can read the secret, but only administrators can change it. As on Linux, an
@@ -100,8 +100,8 @@ To start again from nothing (for a test), uninstall and install again.
 | Rights needed to install | `sudo apt install` | Administrator, once |
 
 **Known limit.** Windows has no equivalent of a setgid program that a normal user can run, so the data
-folder is shared with every Windows user of the PC. Notepad's own sign-in, roles and Activity log still apply inside
-the app, but a Windows user who opens `C:\ProgramData\OSNOTEPAD` in File Explorer could copy the database file
+folder is shared with every Windows user of the PC. OSNotepad's own sign-in, roles and Activity log still apply inside
+the app, but a Windows user who opens `C:\ProgramData\OSNotepad` in File Explorer could copy the database file
 itself. The Linux package does not have this limit (NFR-06). To close this gap, a later version could run the
 backend as a Windows service under its own account, and give only that account the data folder.
 

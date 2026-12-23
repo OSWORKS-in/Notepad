@@ -235,7 +235,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
       <div :if={@reg_welcome and is_nil(@registration)} id="registration-welcome" class="reg-welcome">
         <span class="reg-welcome-icon" aria-hidden="true"><.icon name="hero-sparkles" /></span>
         <div class="min-w-0 flex-1">
-          <h3>Notepad is ready.</h3>
+          <h3>OSNotepad is ready.</h3>
           <p>
             One more step is recommended: register, so that if you ever forget your password you
             can get back in by yourself, with a key sent to your email.
@@ -305,7 +305,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
         title="Send a new recovery key?"
         on_close="reg_cancel_new_key"
       >
-        Notepad makes a new key and emails it to {@registration && @registration.email}. The key
+        OSNotepad makes a new key and emails it to {@registration && @registration.email}. The key
         you have now stops working at once. Use this when the key's email never came or was lost.
         <:actions>
           <.button phx-click="reg_cancel_new_key" id="new-key-cancel">Cancel</.button>
@@ -580,7 +580,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
     ~H"""
     <.sheet id="recovery-key-panel" title="Your recovery key" on_close="reg_key_done">
       <:desc>
-        It could not be emailed just now; Notepad will send it when the internet is back.
+        It could not be emailed just now; OSNotepad will send it when the internet is back.
         Save it now as well: it won't be shown again.
       </:desc>
       <.key_box key={@key} />

@@ -1,6 +1,6 @@
 defmodule Notepad.Import.Pdf do
   @moduledoc false
-  # PDF: read by the PDF tool (`osnotepad-pdf --read`). A PDF Notepad
+  # PDF: read by the PDF tool (`osnotepad-pdf --read`). A PDF OSNotepad
   # exported carries the note itself as an attachment; any other PDF gives
   # its lines of text with where they sit and their size, from which the
   # note's headings, paragraphs and lists are put back together here.
@@ -12,7 +12,7 @@ defmodule Notepad.Import.Pdf do
   @timeout :timer.minutes(2)
 
   @doc """
-  Reads the PDF at `path`. Returns `{:restore, data}` for a PDF Notepad
+  Reads the PDF at `path`. Returns `{:restore, data}` for a PDF OSNotepad
   exported, `{:ok, converted}` for any other, or an error.
   """
   @spec convert(String.t(), String.t(), String.t()) ::

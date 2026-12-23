@@ -89,7 +89,7 @@ defmodule NotepadWeb.PathPicker do
             const kind = this.el.dataset.kind
             const options = {title: this.el.dataset.title, multiple: false, directory: kind === "folder"}
             if (input.value) options.defaultPath = input.value
-            if (kind === "file") options.filters = [{name: "Notepad backup", extensions: ["npbak"]}]
+            if (kind === "file") options.filters = [{name: "OSNotepad backup", extensions: ["npbak"]}]
             try {
               const path = await openDialog(options)
               if (typeof path === "string" && path) setPath(input, path)

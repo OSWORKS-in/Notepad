@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128.png" alt="Notepad logo" width="88" height="88" />
+<img src="src-tauri/icons/128x128.png" alt="OSNotepad logo" width="88" height="88" />
 
-# Notepad
+# OSNotepad
 
 **A local multi-user notepad for the desktop: private, offline and simple.**
 
 Several people share one computer, each with their own sign-in, notes, history and backups. Nothing leaves the machine.
 
-[![Version](https://img.shields.io/badge/version-0.6.0-2a45a8?style=flat-square)](mix.exs)
+[![Version](https://img.shields.io/badge/version-0.6.1-2a45a8?style=flat-square)](mix.exs)
 [![License](https://img.shields.io/badge/license-Apache%202.0-2a45a8?style=flat-square)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-2a45a8?style=flat-square)](#installation)
 [![Offline](https://img.shields.io/badge/works-offline-2a45a8?style=flat-square)](#features)
@@ -25,7 +25,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 ## Screenshots
 
-![Notepad in the light theme](docs/screenshots/notes-light.png)
+![OSNotepad in the light theme](docs/screenshots/notes-light.png)
 
 | Dark theme and Details panel | Activity log |
 | :---: | :---: |
@@ -45,7 +45,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 - Passwords hashed with `bcrypt`; sign-in locks for 5 minutes after 5 failed attempts
 - Automatic sign-out after 15 idle minutes; two roles, **Admin** and **User**, enforced in the backend
 - Password resets use a **temporary password** (`WORD-1234-WORD`): shown once, good for one sign-in within 7 days, then the user chooses their own. An Admin never types or knows anyone's password
-- If no Admin can sign in and Notepad is not registered, OSWORKS support restores Admin access on the computer itself; a warning shows while only one Admin can sign in
+- If no Admin can sign in and OSNotepad is not registered, OSWORKS support restores Admin access on the computer itself; a warning shows while only one Admin can sign in
 - Optional **registration** with OSWORKS (**Account → Registration**): the registering Admin gets a **recovery key** by email and can reset their own password with it. Only the email, business name, app version and a random install number are sent; never notes, users or passwords
 - **Account** page: photo, name, how your name is shown, a short bio and a password change with a strength meter. No email or phone number is stored
 - Recent sign-ins and a theme switcher (Light, Dark, System)
@@ -95,12 +95,12 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 | Computer | File |
 | --- | --- |
-| Debian 12/13, Ubuntu (64-bit PC) | `OSNOTEPAD_<version>_amd64.deb` |
-| Windows 10/11 (64-bit) | `OSNOTEPAD_<version>_x64-setup.exe` |
-| Mac with Apple Silicon (M1 or later) | `OSNOTEPAD_<version>_aarch64.pkg` |
-| Mac with an Intel chip | `OSNOTEPAD_<version>_x64.pkg` |
+| Debian 12/13, Ubuntu (64-bit PC) | `OSNotepad_<version>_amd64.deb` |
+| Windows 10/11 (64-bit) | `OSNotepad_<version>_x64-setup.exe` |
+| Mac with Apple Silicon (M1 or later) | `OSNotepad_<version>_aarch64.pkg` |
+| Mac with an Intel chip | `OSNotepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNOTEPAD_0.6.0_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNotepad_0.6.1_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -109,32 +109,32 @@ Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 **Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSNOTEPAD_0.6.0_amd64.deb
+sudo apt install ~/Downloads/OSNotepad_0.6.1_amd64.deb
 ```
 
-**Open.** Use **OSNOTEPAD** in the applications menu (Office), or a terminal:
+**Open.** Use **OSNotepad** in the applications menu (Office), or a terminal:
 
 ```sh
 osnotepad
 ```
 
-**Update.** Close Notepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
+**Update.** Close OSNotepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
-# A newer version (for example 0.6.1 over 0.6.0)
-sudo apt install ~/Downloads/OSNOTEPAD_0.6.1_amd64.deb
+# A newer version (for example 0.6.2 over 0.6.1)
+sudo apt install ~/Downloads/OSNotepad_0.6.2_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSNOTEPAD_0.6.0_amd64.deb
+sudo apt install --reinstall ~/Downloads/OSNotepad_0.6.1_amd64.deb
 
 # Check the installed version
 dpkg -s osnotepad | grep '^Version'
 ```
 
 **From 0.5.0 or earlier.** Earlier versions were installed as the package `osworks-notepad` (0.4.0 and 0.5.0) or
-`notepad-poc` (0.3.0 and before). Close Notepad on every account of the computer, then install the new `.deb` as above: it
-replaces the old package, whose terminal command goes with it, and moves the notes, users, history, backups and secret to `/var/lib/osnotepad` and `/etc/osnotepad`. If Notepad is still open, the install
-stops with "Notepad is open" before touching any notes; close it and run the same command again. Afterwards, clear what the old package left behind (its empty settings and
+`notepad-poc` (0.3.0 and before). Close OSNotepad on every account of the computer, then install the new `.deb` as above: it
+replaces the old package, whose terminal command goes with it, and moves the notes, users, history, backups and secret to `/var/lib/osnotepad` and `/etc/osnotepad`. If OSNotepad is still open, the install
+stops with "OSNotepad is open" before touching any notes; close it and run the same command again. Afterwards, clear what the old package left behind (its empty settings and
 its old group); your notes are not touched:
 
 ```sh
@@ -151,7 +151,7 @@ sudo apt remove osnotepad
 
 - Updating or reinstalling with a `.deb` never deletes the data.
 - Going back to 0.5.0 or earlier does: apt removes `osnotepad` first. Save a backup, install the old version, then restore it.
-- If Notepad is registered (Account → Registration), unregister first: uninstalling does not remove the registration from the
+- If OSNotepad is registered (Account → Registration), unregister first: uninstalling does not remove the registration from the
   OSWORKS service.
 - Two small folders stay in each user's home, with no notes in them: the error log in `~/.local/state/osnotepad` and the
   window's cache in `~/.local/share/in.osworks.notepad`.
@@ -159,50 +159,50 @@ sudo apt remove osnotepad
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSNOTEPAD_0.6.0_amd64.deb
+scripts/build-deb.sh            # → dist/OSNotepad_0.6.1_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSNOTEPAD_0.6.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `OSNotepad_0.6.1_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSNOTEPAD_0.6.0_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `OSNotepad_0.6.1_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNOTEPAD_0.6.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.6.1_x64-setup.exe
   ```
 
-Notes are kept in `C:\ProgramData\OSNOTEPAD`, shared by every Windows user of the PC. Uninstalling deletes them; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
+Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling deletes them; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
 
 ### macOS (`.pkg`)
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSNOTEPAD_0.6.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `OSNotepad_0.6.1_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSNOTEPAD_0.6.0_aarch64.pkg
+  scripts/build-macos.sh   # → dist/OSNotepad_0.6.1_aarch64.pkg
   ```
 
-The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNOTEPAD`, shared by every user of the Mac. Dragging the app to the Bin leaves them; [docs/macos-build.md](docs/macos-build.md#2-install) has the command that removes everything. See [docs/macos-build.md](docs/macos-build.md).
+The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, shared by every user of the Mac. Dragging the app to the Bin leaves them; [docs/macos-build.md](docs/macos-build.md#2-install) has the command that removes everything. See [docs/macos-build.md](docs/macos-build.md).
 
 ## Forgot your password?
 
 Click **Forgot password?** on the sign-in page for these steps:
 
 - **A User:** ask your Admin. They click **Password** next to your name under **Users** and give you a temporary password. Sign in with it once, then choose your own.
-- **The Admin who registered Notepad:** click **Use recovery key**, type the key from the email OSWORKS sent when you registered, and choose a new password. A new key is emailed at once and the old one stops working. After 5 wrong keys, recovery waits 15 minutes. The key email never came, or is lost? While you can still sign in, open **Account → Registration** and click **Send a new recovery key**; look in Junk or Spam too.
+- **The Admin who registered OSNotepad:** click **Use recovery key**, type the key from the email OSWORKS sent when you registered, and choose a new password. A new key is emailed at once and the old one stops working. After 5 wrong keys, recovery waits 15 minutes. The key email never came, or is lost? While you can still sign in, open **Account → Registration** and click **Send a new recovery key**; look in Junk or Spam too.
 - **Another Admin:** ask another Admin to reset your password. If no Admin can sign in and there is no key, contact OSWORKS support at office@osworks.in. An OSWORKS technician restores access on the computer itself, and the step is written to the Activity log.
 
 Keep a second Admin, or register, so you never need OSWORKS support for this. The Users page warns while only one Admin can sign in, and a banner invites Admins to register (it can be hidden for 30 days).
 
-Registration needs the internet; nothing else in Notepad does. If the key email cannot be sent, for example offline, Notepad shows the key once and emails it by itself as soon as it can: it tries again every 5 minutes while Notepad is open, and when it starts, with no one needing to sign in. See [docs/registration-api.md](docs/registration-api.md).
+Registration needs the internet; nothing else in OSNotepad does. If the key email cannot be sent, for example offline, OSNotepad shows the key once and emails it by itself as soon as it can: it tries again every 5 minutes while OSNotepad is open, and when it starts, with no one needing to sign in. See [docs/registration-api.md](docs/registration-api.md).
 
 ---
 
@@ -241,7 +241,7 @@ mix precommit
 
 ## License
 
-Notepad is licensed under the [Apache License 2.0](LICENSE).
+OSNotepad is licensed under the [Apache License 2.0](LICENSE).
 
 ---
 
@@ -249,7 +249,7 @@ Notepad is licensed under the [Apache License 2.0](LICENSE).
 
 <a href="https://osworks.in"><img src="docs/images/osworks-mark.svg" alt="OSWORKS" width="76" height="76" /></a>
 
-**Notepad** is an open source project under **[OSWORKS](https://osworks.in)**.
+**OSNotepad** is an open source project by **[OSWORKS.in](https://osworks.in)**.
 
 [osworks.in](https://osworks.in)
 

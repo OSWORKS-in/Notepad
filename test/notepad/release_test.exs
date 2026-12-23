@@ -21,7 +21,7 @@ defmodule Notepad.ReleaseTest do
     temp
   end
 
-  test "says so when Notepad has not been set up" do
+  test "says so when OSNotepad has not been set up" do
     assert {1, out} = run(["--user", "anyone"])
     assert out =~ "has not been set up yet"
   end

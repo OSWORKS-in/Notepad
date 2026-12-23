@@ -265,7 +265,7 @@ defmodule Notepad.Backup do
     cond do
       not is_binary(path) or path == "" -> {:error, "Choose a backup file first."}
       not File.regular?(path) -> {:error, "That file does not exist."}
-      not gzip?(path) -> {:error, "This file is not a Notepad backup."}
+      not gzip?(path) -> {:error, "This file is not an OSNotepad backup."}
       true -> :ok
     end
   end
@@ -313,7 +313,7 @@ defmodule Notepad.Backup do
   rescue
     e ->
       Logger.warning("backup file rejected: " <> Exception.message(e))
-      {:error, "This file is damaged or is not a Notepad backup."}
+      {:error, "This file is damaged or is not an OSNotepad backup."}
   end
 
   defp zero_counts, do: Map.new(@tables, fn {table, _} -> {table, 0} end)
@@ -324,7 +324,7 @@ defmodule Notepad.Backup do
       {:cont, {:rows, header, :crypto.hash_update(hash, line), counts, acc}}
     else
       {:error, message} when is_binary(message) -> {:halt, {:error, message}}
-      _ -> {:halt, {:error, "This file is not a Notepad backup."}}
+      _ -> {:halt, {:error, "This file is not an OSNotepad backup."}}
     end
   end
 
@@ -364,16 +364,16 @@ defmodule Notepad.Backup do
 
     cond do
       not is_integer(version) ->
-        {:error, "This file is not a Notepad backup."}
+        {:error, "This file is not an OSNotepad backup."}
 
       version > current ->
         {:error,
-         "This backup was made by a newer version of Notepad (data version #{version}, " <>
-           "this app uses #{current}). Update Notepad first."}
+         "This backup was made by a newer version of OSNotepad (data version #{version}, " <>
+           "this app uses #{current}). Update OSNotepad first."}
 
       version < @oldest_readable ->
         {:error,
-         "This backup was made by a version of Notepad too old to restore " <>
+         "This backup was made by a version of OSNotepad too old to restore " <>
            "(data version #{version})."}
 
       true ->
@@ -381,7 +381,7 @@ defmodule Notepad.Backup do
     end
   end
 
-  defp check_header(_), do: {:error, "This backup was made by a newer version of Notepad."}
+  defp check_header(_), do: {:error, "This backup was made by a newer version of OSNotepad."}
 
   ## Restore
 

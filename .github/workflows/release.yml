@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes a GitHub release of Notepad with the installers for Linux, Windows
+# Publishes a GitHub release of OSNotepad with the installers for Linux, Windows
 # and macOS (Apple Silicon and Intel), each with a .sha256 checksum file.
 #
 # Starts when a version tag such as v0.2.1 is pushed to OSWORKS-in/Notepad:
@@ -81,7 +81,7 @@ jobs:
           done
           [ "$bad" = 0 ] || exit 1
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Releasing Notepad $version"
+          echo "Releasing OSNotepad $version"
 
   linux:
     name: Linux (.deb)
@@ -242,10 +242,10 @@ jobs:
         working-directory: dist
         run: |
           expected=(
-            "OSNOTEPAD_${VERSION}_amd64.deb"
-            "OSNOTEPAD_${VERSION}_x64-setup.exe"
-            "OSNOTEPAD_${VERSION}_aarch64.pkg"
-            "OSNOTEPAD_${VERSION}_x64.pkg"
+            "OSNotepad_${VERSION}_amd64.deb"
+            "OSNotepad_${VERSION}_x64-setup.exe"
+            "OSNotepad_${VERSION}_aarch64.pkg"
+            "OSNotepad_${VERSION}_x64.pkg"
           )
           for f in "${expected[@]}"; do
             if [ ! -f "$f" ]; then
@@ -272,7 +272,7 @@ jobs:
           else
             gh release create "$TAG" dist/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Notepad $VERSION" \
+              --title "OSNotepad $VERSION" \
               --notes-file notes.md \
               --verify-tag
           fi

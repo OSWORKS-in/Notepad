@@ -1438,7 +1438,7 @@
   }
 
   /* "Verified", shown above the tick when it is pointed at, focused or
-     clicked. It fades in: the one motion in Notepad besides the spinners. */
+     clicked. It fades in: the one motion in OSNotepad besides the spinners. */
   .verified-tip {
     position: absolute;
     bottom: calc(100% + 8px);

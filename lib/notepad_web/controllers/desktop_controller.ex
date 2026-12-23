@@ -13,7 +13,7 @@ defmodule NotepadWeb.DesktopController do
     else
       conn
       |> put_resp_content_type("text/plain")
-      |> send_resp(403, "Forbidden. Notepad can only be used from its own window.\n")
+      |> send_resp(403, "Forbidden. OSNotepad can only be used from its own window.\n")
     end
   end
 end

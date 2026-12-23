@@ -1,6 +1,6 @@
 name: Windows build
 
-# Builds the Windows installer ("OSNOTEPAD_<version>_x64-setup.exe") on a
+# Builds the Windows installer ("OSNotepad_<version>_x64-setup.exe") on a
 # GitHub-hosted Windows PC. Runs only when started by hand: Actions tab →
 # "Windows build" → Run workflow. The installer is attached to the run as the
 # "notepad-windows" artifact. See docs/windows-build.md.

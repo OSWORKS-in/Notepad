@@ -1,7 +1,7 @@
 ## Flags for the Erlang VM of the release (https://www.erlang.org/doc/man/erl.html).
 ## -mode/-name/-sname/-setcookie come from environment variables; do not set them here.
 
-## File names are UTF-8 even when Notepad is started without a UTF-8 locale
+## File names are UTF-8 even when OSNotepad is started without a UTF-8 locale
 ## (LANG unset or C), so notes with Tamil or Hindi titles can still be
 ## exported into a .zip and folders with such names still open.
 +fnu

@@ -21,7 +21,7 @@ case "$1" in
       case $prog in
         /usr/lib/osworks-notepad/* | /usr/bin/osworks-notepad* | osworks-notepad | \
         /usr/lib/notepad-poc/* | /usr/bin/notepad-poc* | notepad-poc)
-          echo "Notepad is open. Close it on every account of this computer, then install again." >&2
+          echo "OSNotepad is open. Close it on every account of this computer, then install again." >&2
           exit 1
           ;;
       esac

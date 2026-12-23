@@ -408,7 +408,7 @@ defmodule NotepadWeb.AccountLive do
             <% "about" -> %>
               <section id="about" class="acct-section">
                 <header class="acct-section-head">
-                  <h3>About Notepad</h3>
+                  <h3>About OSNotepad</h3>
                   <p>The version you are running, and the legal pages.</p>
                 </header>
                 <dl class="acct-about">
@@ -418,7 +418,7 @@ defmodule NotepadWeb.AccountLive do
                   </div>
                   <div>
                     <dt>Made by</dt>
-                    <dd>OSWORKS</dd>
+                    <dd id="about-maker">OSWORKS.in</dd>
                   </div>
                   <div>
                     <dt>Your data</dt>

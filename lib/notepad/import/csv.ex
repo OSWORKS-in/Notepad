@@ -1,6 +1,6 @@
 defmodule Notepad.Import.Csv do
   @moduledoc false
-  # Reads a CSV file. Notepad's own CSV export (the details block, then the
+  # Reads a CSV file. OSNotepad's own CSV export (the details block, then the
   # note line by line) and the older one-row export are read back as the
   # note; any other CSV becomes a table. The separator (comma, semicolon or
   # tab) is taken from the first line.

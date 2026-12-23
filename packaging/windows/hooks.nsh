@@ -3,15 +3,15 @@
 ; Before the files are copied: if this PC has the app under its earlier name,
 ; "OSWORKS Notepad", uninstall that one (it keeps its data) and move its data
 ; folder to the new name. If the folder cannot be moved, the install stops, so
-; that Notepad never opens empty while the notes are still in the old folder.
+; that OSNotepad never opens empty while the notes are still in the old folder.
 ;
 ; After the files are copied, as the administrator who installs:
-;   1. make the shared data folder %ProgramData%\OSNOTEPAD;
+;   1. make the shared data folder %ProgramData%\OSNotepad;
 ;   2. let every Windows user of this PC (BUILTIN\Users, given by its SID so it
 ;      also works on non-English Windows) read and write the notes database in it;
 ;   3. make the app's secret (secret_key_base, 64 random bytes in base64) once,
 ;      readable by those users but changeable only by administrators;
-;   4. add the Start-menu shortcut "OSNOTEPAD Recovery", the support
+;   4. add the Start-menu shortcut "OSNotepad Recovery", the support
 ;      recovery tool (recover-admin.cmd, for OSWORKS support). It asks
 ;      for administrator rights itself. Uninstalling removes the shortcut.
 ;
@@ -52,11 +52,11 @@
   StrCmp $R9 "" 0 +2
     StrCpy $R9 "C:\ProgramData"
   ${If} ${FileExists} "$R9\OSWORKS Notepad\*.*"
-  ${AndUnless} ${FileExists} "$R9\OSNOTEPAD\*.*"
+  ${AndUnless} ${FileExists} "$R9\OSNotepad\*.*"
     ClearErrors
-    Rename "$R9\OSWORKS Notepad" "$R9\OSNOTEPAD"
+    Rename "$R9\OSWORKS Notepad" "$R9\OSNotepad"
     ${If} ${Errors}
-      MessageBox MB_ICONSTOP "The notes in $R9\OSWORKS Notepad could not be moved, and were left as they are. Close Notepad for every user of this PC, then run this installer again." /SD IDOK
+      MessageBox MB_ICONSTOP "The notes in $R9\OSWORKS Notepad could not be moved, and were left as they are. Close OSNotepad for every user of this PC, then run this installer again." /SD IDOK
       Abort
     ${EndIf}
   ${EndIf}
@@ -72,7 +72,7 @@
   ReadEnvStr $R9 ProgramData
   StrCmp $R9 "" 0 +2
     StrCpy $R9 "C:\ProgramData"
-  StrCpy $R9 "$R9\OSNOTEPAD"
+  StrCpy $R9 "$R9\OSNotepad"
 
   CreateDirectory "$R9"
   nsExec::ExecToLog 'icacls "$R9" /grant *S-1-5-32-545:(OI)(CI)M'
@@ -86,7 +86,7 @@
   secret_done:
 
   SetShellVarContext all
-  CreateShortCut "$SMPROGRAMS\OSNOTEPAD Recovery.lnk" "$INSTDIR\recover-admin.cmd" "" "$INSTDIR\osnotepad.exe" 0
+  CreateShortCut "$SMPROGRAMS\OSNotepad Recovery.lnk" "$INSTDIR\recover-admin.cmd" "" "$INSTDIR\osnotepad.exe" 0
 
   Pop $R8
   Pop $R9
@@ -94,7 +94,7 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   SetShellVarContext all
-  Delete "$SMPROGRAMS\OSNOTEPAD Recovery.lnk"
+  Delete "$SMPROGRAMS\OSNotepad Recovery.lnk"
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -105,7 +105,7 @@
     ReadEnvStr $R9 ProgramData
     StrCmp $R9 "" 0 +2
       StrCpy $R9 "C:\ProgramData"
-    RMDir /r "$R9\OSNOTEPAD"
+    RMDir /r "$R9\OSNotepad"
     Pop $R9
   ${EndIf}
 !macroend

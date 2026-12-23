@@ -51,8 +51,8 @@ if config_env() == :prod do
   config :notepad, :desktop_guard, true
 
   # On Windows and macOS the installer makes one shared folder for every user of
-  # the computer: %ProgramData%\OSNOTEPAD on Windows, /Library/Application
-  # Support/OSNOTEPAD on macOS (see docs/windows-build.md and
+  # the computer: %ProgramData%\OSNotepad on Windows, /Library/Application
+  # Support/OSNotepad on macOS (see docs/windows-build.md and
   # docs/macos-build.md).
   os =
     case :os.type() do
@@ -63,8 +63,8 @@ if config_env() == :prod do
 
   default_data_dir =
     case os do
-      :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSNOTEPAD")
-      :macos -> "/Library/Application Support/OSNOTEPAD"
+      :windows -> Path.join(System.get_env("ProgramData", "C:/ProgramData"), "OSNotepad")
+      :macos -> "/Library/Application Support/OSNotepad"
       :linux -> "/var/lib/osnotepad"
     end
 
@@ -91,20 +91,20 @@ if config_env() == :prod do
   # of the OS user running the app, so there is something to read when a
   # problem is reported: $XDG_STATE_HOME/osnotepad/notepad.log, else
   # ~/.local/state/osnotepad/notepad.log. At most 3 files of 1 MB; it never
-  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSNOTEPAD\logs;
-  # on macOS: ~/Library/Logs/OSNOTEPAD.
+  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSNotepad\logs;
+  # on macOS: ~/Library/Logs/OSNotepad.
   log_dir =
     cond do
       dir = System.get_env("NOTEPAD_LOG_DIR") ->
         dir
 
       os == :macos ->
-        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSNOTEPAD"])
+        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSNotepad"])
 
       os == :windows ->
         Path.join([
           System.get_env("LOCALAPPDATA") || System.tmp_dir!(),
-          "OSNOTEPAD",
+          "OSNotepad",
           "logs"
         ])
 
@@ -149,7 +149,7 @@ if config_env() == :prod do
           String.trim(secret)
 
         {:error, reason} ->
-          raise "cannot read #{secret_file} (#{:file.format_error(reason)}); reinstall Notepad"
+          raise "cannot read #{secret_file} (#{:file.format_error(reason)}); reinstall OSNotepad"
       end
 
   # Port 0 lets the OS pick a free port; the real port is reported to the window.

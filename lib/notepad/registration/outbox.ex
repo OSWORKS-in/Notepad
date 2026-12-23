@@ -1,13 +1,13 @@
 defmodule Notepad.Registration.Outbox do
   @moduledoc """
   Emails a recovery key whose email could not be sent (CR-C4), with no one
-  having to sign in: it tries when Notepad starts, then every 5 minutes while
-  Notepad is open, until the service has the key.
+  having to sign in: it tries when OSNotepad starts, then every 5 minutes while
+  OSNotepad is open, until the service has the key.
 
-  Each try first looks in Notepad's own database. While no key is waiting, the
+  Each try first looks in OSNotepad's own database. While no key is waiting, the
   service is not called, so this adds no network use.
 
-  A failed try never stops Notepad: it is logged without the key, and the
+  A failed try never stops OSNotepad: it is logged without the key, and the
   next try comes 5 minutes later.
   """
 

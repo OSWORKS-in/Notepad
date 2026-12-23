@@ -1,4 +1,4 @@
-//! `osnotepad-backend`: starts the Notepad backend with the
+//! `osnotepad-backend`: starts the OSNotepad backend with the
 //! `osnotepad` group.
 //!
 //! The database in `/var/lib/osnotepad` can only be opened by the
@@ -34,7 +34,7 @@ pub fn main() {
     let (uid, egid) = unsafe { (libc::getuid(), libc::getegid()) };
 
     if uid == 0 {
-        fail("Notepad must not be run as root. Sign in as a normal user.");
+        fail("OSNotepad must not be run as root. Sign in as a normal user.");
     }
 
     let Some(gid) = notepad_gid() else {
@@ -87,7 +87,7 @@ fn pass_on(command: &mut Command, name: &str, required: bool, valid: fn(&str) ->
         }
         Ok(_) => fail(&format!("{name} has an unexpected value")),
         Err(_) if required => fail(&format!(
-            "{name} is not set; start Notepad from its menu entry"
+            "{name} is not set; start OSNotepad from its menu entry"
         )),
         Err(_) => {}
     }

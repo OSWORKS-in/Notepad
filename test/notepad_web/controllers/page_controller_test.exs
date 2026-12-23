@@ -63,7 +63,8 @@ defmodule NotepadWeb.PageControllerTest do
         assert [] = doc |> LazyHTML.query("#doc-footer-back") |> Enum.to_list()
         refute doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Back to"
 
-        assert doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~ "Notepad by OSWORKS"
+        assert doc |> LazyHTML.query("#doc-footer") |> LazyHTML.text() =~
+                 "OSNotepad by OSWORKS.in"
       end
     end
 
@@ -96,7 +97,7 @@ defmodule NotepadWeb.PageControllerTest do
       assert [_] = doc |> LazyHTML.query("#doc") |> Enum.to_list()
       assert [] = doc |> LazyHTML.query("#doc-footer-back") |> Enum.to_list()
       assert [top] = doc |> LazyHTML.query("#doc-top-back[href='/']") |> Enum.to_list()
-      assert LazyHTML.text(top) =~ "Back to Notepad"
+      assert LazyHTML.text(top) =~ "Back to OSNotepad"
     end
 
     test "Back returns to the page that linked here, on this server only", %{conn: conn} do

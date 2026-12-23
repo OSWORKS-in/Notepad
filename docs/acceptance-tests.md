@@ -1,6 +1,9 @@
-# Notepad: Acceptance Test Results (AT-01 to AT-15)
+# OSNotepad: Acceptance Test Results (AT-01 to AT-15)
 
-**OS Works** · Draft, 16 Dec 2026
+> The rows below keep the names in use when each test was run. Since version 0.6.1 the app is **OSNotepad**, by
+> OSWORKS.in.
+
+**OSWORKS** · Draft, 16 Dec 2026
 
 ## Test machine
 
@@ -311,3 +314,19 @@ from 0.5.0 (notes moved), an update of 0.6.0 (notes kept) and an uninstall (note
 | UT-05 | Uninstall | Program, data, secret and group gone | `apt remove osnotepad`; `apt purge` after it; `apt purge` alone | **Pass.** Nothing was left in `/var/lib/osnotepad` or `/etc/osnotepad`. Installing again started empty with a new secret. |
 | UT-06 | Go back to 0.5.0 | Data deleted, as the README says | `apt install` of the 0.5.0 package over 0.6.0 | **Pass.** The old version started empty. |
 | UT-07 | Activity page | When, Who, What and Note only; one row per editing session | `admin_live_test.exs`; then in the browser at 1366 and 620 px wide, light, and 1184 px, dark | **Pass.** No title, file name or note text on the page; the stored entry still holds them. |
+
+## Version 0.6.1: OSNotepad by OSWORKS.in
+
+0.6.1 (23 December 2026) changes the displayed name only. The app is **OSNotepad** and its maker line reads
+**By OSWORKS.in**: in the window, menu, sign-in, dialogs, exported files, installers and documents. The command, package
+and folders stay `osnotepad`. The company is still OSWORKS in the legal pages and support texts.
+
+The Linux package was tested in Debian 13 containers (`debian:trixie-slim`). **Not tested:** the desktop window of 0.6.1,
+and the Windows and macOS installers.
+
+| # | Test | Pass when | How we ran it | Result |
+| --- | --- | --- | --- | --- |
+| NT-01 | The name in the app | "OSNotepad" and "By OSWORKS.in", each on one line; no earlier name | In the browser at 1184 and 1420 px wide, light and dark: sign-in, notes, Account → About, Activity, Privacy and the sign-out dialog | **Pass.** Nothing was cut off. Found here and fixed: the sign-in page's title showed the name twice. |
+| NT-02 | Update from 0.6.0 | Note and secret kept; one menu entry, called OSNotepad | 0.6.0 with a note, then `apt install` of 0.6.1, `--reinstall`, and the same package as 0.6.2 | **Pass.** |
+| NT-03 | Update from 0.5.0 | Note and secret moved; old command and folders gone | `osworks-notepad` 0.5.0 with a note, then `apt install` of 0.6.1, first with the old app open | **Pass.** Refused while it was open, with nothing moved; worked once it was closed. |
+| NT-04 | Uninstall | Program, data, secret and group gone | `apt remove osnotepad`, then `apt purge`, then a new install | **Pass.** The new install started empty. |

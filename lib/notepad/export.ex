@@ -50,7 +50,7 @@ defmodule Notepad.Export do
 
   def cast_format(_), do: :error
 
-  @doc "Whether PDF export works in this copy of Notepad (its tool is installed)."
+  @doc "Whether PDF export works in this copy of OSNotepad (its tool is installed)."
   @spec pdf_available?() :: boolean()
   def pdf_available?, do: Pdf.available?()
 
