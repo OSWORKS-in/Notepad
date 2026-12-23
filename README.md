@@ -85,7 +85,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Desktop app
 
 - Opens maximized above the panel or taskbar, and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
-- No animations: screens, menus and dialogs appear at once; only the loading spinners turn, and notes slide aside while you drag one (not with *reduce motion* on)
+- No animations: screens, menus and dialogs appear at once; only the loading spinners and the loading bar move, and notes slide aside while you drag one (not with *reduce motion* on)
 - Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osnotepad`)
 - **Terms of Service** and **Privacy Policy** (`/terms`, `/privacy`) explain what is stored, who can see it, how long it is kept and how to reach the Grievance Officer
 

@@ -346,6 +346,9 @@ and the Windows and macOS installers.
 - **Terms and Privacy Policy.** Both now describe the three points above, and three older statements were corrected. They
   are still drafts for legal review.
 
+- **After the first version of 0.7.0** (DT-18 to DT-21): no line around the page while a note is held over it, "Duplicate"
+  in blue, a loading bar that shows, and the registration address in the package job on GitHub.
+
 The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
 (`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
 apps. The names "Windows" and "macOS" were checked only with test data.
@@ -369,3 +372,7 @@ apps. The names "Windows" and "macOS" were checked only with test data.
 | DT-15 | A slow or lost connection, or a save, during a drag | The new order shows at once; the old one returns if it cannot be saved; the drag goes on through a save | In the browser, with the connection delayed and then cut | **Pass.** |
 | DT-16 | "Reduce motion" is on in the system | Dragging works, without sliding | In the browser, with the setting simulated | **Pass.** |
 | DT-17 | Terms and Privacy Policy | They describe own order, duplicates and the system, and nothing the app does not do | `page_controller_test.exs`; then read in the browser, light, dark and narrow | **Pass.** Corrected: the activity log cannot be exported, its page does not show the text of changes, and accounts are switched off, not removed. |
+| DT-18 | Hold a note over an empty new note | The page turns light blue, with no line around it; "Drop here to duplicate this note" is blue and never under the held note | In the browser, as a User and as an Admin, light and dark: in the middle, at the four edges and in a corner of the page | **Pass.** The text goes along under the note, and above it at the bottom of the page. It goes away at the drop; the page stays light blue until the duplicate is open. |
+| DT-19 | See that a note is a duplicate | "Duplicate" is blue above the title and in the list, and easy to read | In the browser, light and dark; contrast measured, at least 4.5 to 1 | **Pass.** Between 4.97 and 6.48 to 1, also on the selected note. |
+| DT-20 | A page that takes longer than 0.2 seconds | A blue bar at the top of the window until the page is there | In the browser, with the connection delayed, light, dark and after switching between them | **Pass.** Before, the bar never showed: it could not read the app's colour, and stopped with an error. |
+| DT-21 | The package job on GitHub has the registration address | The job builds the `.deb`; without the address it stops and says what is missing | The build settings, without the address and with an empty one, on our computer | **Partly.** The message is right in both cases. The job itself has not run yet; it needs the repository variable `NOTEPAD_REGISTRATION_URL`. |
