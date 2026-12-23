@@ -393,8 +393,8 @@ defmodule NotepadWeb.Layouts do
     <div class="auth-shell">
       <header class="auth-top">
         <span id="auth-brand" class="auth-brand">
-          <.app_logo id="auth-logo" class="app-logo size-8" />
-          <.brand_name class="auth-brand-name" />
+          <.app_logo id="auth-logo" class="app-logo size-7" />
+          <.brand_name />
         </span>
       </header>
 
@@ -516,11 +516,9 @@ defmodule NotepadWeb.Layouts do
   The app's name with its maker underneath: "OSNotepad" over "By OSWORKS.in".
   Used wherever the brand is shown (the side bar, sign-in, Terms and Privacy).
   """
-  attr :class, :any, default: nil
-
   def brand_name(assigns) do
     ~H"""
-    <span class={["brand-name", @class]}>
+    <span class="brand-name">
       <span class="brand-name-app">OSNotepad</span>
       <span class="brand-name-by">By OSWORKS.in</span>
     </span>
