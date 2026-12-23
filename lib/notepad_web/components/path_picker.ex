@@ -88,7 +88,9 @@ defmodule NotepadWeb.PathPicker do
           this.el.addEventListener("click", async () => {
             const kind = this.el.dataset.kind
             const options = {title: this.el.dataset.title, multiple: false, directory: kind === "folder"}
-            if (input.value) options.defaultPath = input.value
+            // Without the quotes of a pasted path, as typed_path/1 does.
+            const start = input.value.trim().replace(/^"(.*)"$/, "$1")
+            if (start) options.defaultPath = start
             if (kind === "file") options.filters = [{name: "OSNotepad backup", extensions: ["npbak"]}]
             try {
               const path = await openDialog(options)
@@ -105,5 +107,25 @@ defmodule NotepadWeb.PathPicker do
       }
     </script>
     """
+  end
+
+  @doc """
+  The path typed or pasted into the field, without the spaces around it and
+  without the quotes that "Copy as path" in Windows File Explorer puts around
+  it. A full path never starts with a quote, so no real name is changed.
+
+      iex> NotepadWeb.PathPicker.typed_path(~s( "E:\\\\My notes" ))
+      "E:\\\\My notes"
+      iex> NotepadWeb.PathPicker.typed_path(~s(/media/uma/5" disk))
+      ~s(/media/uma/5" disk)
+  """
+  @spec typed_path(String.t() | nil) :: String.t()
+  def typed_path(text) do
+    text = String.trim(text || "")
+
+    case Regex.run(~r/\A"(.*)"\z/su, text) do
+      [_, path] -> String.trim(path)
+      nil -> text
+    end
   end
 end

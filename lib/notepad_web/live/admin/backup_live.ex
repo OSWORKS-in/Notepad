@@ -280,7 +280,7 @@ defmodule NotepadWeb.Admin.BackupLive do
       {:noreply, socket}
     else
       user = socket.assigns.current_user
-      folder = String.trim(folder)
+      folder = typed_path(folder)
 
       {:noreply,
        socket
@@ -296,7 +296,7 @@ defmodule NotepadWeb.Admin.BackupLive do
   end
 
   def handle_event("check_file", %{"restore" => %{"file" => path}}, socket) do
-    check(socket, String.trim(path))
+    check(socket, typed_path(path))
   end
 
   def handle_event("pick_auto", %{"name" => name}, socket) do

@@ -289,6 +289,22 @@ defmodule NotepadWeb.AdminLiveTest do
       assert name =~ ~r/\.npbak$/
     end
 
+    # "Copy as path" in Windows File Explorer puts quotes around the path.
+    test "a folder and a file pasted with quotes work", %{conn: conn, dir: dir} do
+      {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      view |> form("#backup-form", backup: %{folder: ~s("#{dir}")}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#backup-done")
+      assert [name] = File.ls!(dir)
+
+      file = Path.join(dir, name)
+      view |> form("#restore-form", restore: %{file: ~s( "#{file}" )}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#restore-confirm")
+    end
+
     test "a missing folder gives a plain message", %{conn: conn, dir: dir} do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
       view |> form("#backup-form", backup: %{folder: Path.join(dir, "gone")}) |> render_submit()

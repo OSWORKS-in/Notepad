@@ -165,9 +165,12 @@ defmodule NotepadWeb.NotesLive.Editor do
                   <% end %>
                 </span>
               </p>
+              <%!-- phx-patch-focused: LiveView leaves the field with the cursor as it is,
+              so another note opened from the title would show this note's title. --%>
               <div id={"title-wrap-" <> @editor_key} class="title-wrap" phx-update="ignore">
                 <textarea
                   id="note_title"
+                  phx-patch-focused
                   name="note[title]"
                   class="editor-title"
                   rows="1"

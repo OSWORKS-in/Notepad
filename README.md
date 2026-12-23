@@ -108,11 +108,16 @@ Each file has a `.sha256` file next to it for checking the download, for example
 
 Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 
-**Install.** Give apt the full path of the `.deb` file, for example in Downloads (a bare file name is read as a package name):
+**Install.** Copy the downloaded file to `/tmp`, then install it from there. Give apt the full path (a bare file name is read as a package name):
 
 ```sh
-sudo apt install ~/Downloads/OSNotepad_0.7.0_amd64.deb
+install -m 644 ~/Downloads/OSNotepad_0.7.0_amd64.deb /tmp/
+sudo apt install /tmp/OSNotepad_0.7.0_amd64.deb
 ```
+
+> **Why the copy?** apt reads the file as its own limited user, `_apt`, which cannot look inside a private home folder. Installing
+> straight from Downloads works too, but apt then ends with "Notice: Download is performed unsandboxed as root … couldn't be
+> accessed by user '_apt'". That notice is not an error: the install still completes, and there is nothing to repeat.
 
 **Open.** Use **OSNotepad** in the applications menu (Office), or a terminal:
 
@@ -120,14 +125,16 @@ sudo apt install ~/Downloads/OSNotepad_0.7.0_amd64.deb
 osnotepad
 ```
 
-**Update.** Close OSNotepad, then install the newer `.deb` the same way. Notes, users, history and backups are kept:
+**Update.** Close OSNotepad, then copy and install the newer `.deb` the same way. Notes, users, history and backups are kept:
 
 ```sh
 # A newer version (for example 0.7.1 over 0.7.0)
-sudo apt install ~/Downloads/OSNotepad_0.7.1_amd64.deb
+install -m 644 ~/Downloads/OSNotepad_0.7.1_amd64.deb /tmp/
+sudo apt install /tmp/OSNotepad_0.7.1_amd64.deb
 
 # A rebuild with the same version number: apt skips it unless told to reinstall
-sudo apt install --reinstall ~/Downloads/OSNotepad_0.7.0_amd64.deb
+install -m 644 ~/Downloads/OSNotepad_0.7.0_amd64.deb /tmp/
+sudo apt install --reinstall /tmp/OSNotepad_0.7.0_amd64.deb
 
 # Check the installed version
 dpkg -s osnotepad | grep '^Version'
@@ -243,7 +250,7 @@ mix precommit
 
 ## License
 
-OSNotepad is licensed under the [Apache License 2.0](LICENSE).
+OSNotepad is licensed under the [Apache License 2.0](LICENSE). The Windows installer also includes Microsoft's Visual C++ runtime, which is under Microsoft's own terms.
 
 ---
 

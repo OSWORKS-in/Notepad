@@ -238,8 +238,10 @@ defmodule Notepad.Backup do
   end
 
   # Flush to the disk (or USB stick) before the file gets its real name.
+  # Windows flushes only a file opened for writing; with :read as well, opening
+  # it does not empty it.
   defp sync(path) do
-    {:ok, fd} = :file.open(path, [:read, :raw])
+    {:ok, fd} = :file.open(path, [:read, :write, :raw])
     :ok = :file.sync(fd)
     :file.close(fd)
   end
