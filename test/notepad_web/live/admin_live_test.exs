@@ -148,13 +148,13 @@ defmodule NotepadWeb.AdminLiveTest do
       Accounts.authenticate("dev", "wrong")
 
       {:ok, view, _html} = live(conn, ~p"/admin/activity")
-      assert has_element?(view, "#entries", "Logged")
-      assert has_element?(view, "#entries", "Sign in failed")
+      assert has_element?(view, "#entries .tag", "Note create")
+      assert has_element?(view, "#entries .tag", "Sign in failed")
 
       view |> form("#filter-form", filter: %{action: "note_create"}) |> render_change()
       assert_patch(view, ~p"/admin/activity?action=note_create")
       assert has_element?(view, "#entries", "##{note.id}")
-      refute has_element?(view, "#entries", "Sign in failed")
+      refute has_element?(view, "#entries .tag", "Sign in failed")
     end
 
     test "the filters, headings and pager sit outside the scrolling rows", %{conn: conn} do
@@ -165,16 +165,15 @@ defmodule NotepadWeb.AdminLiveTest do
       assert has_element?(view, "#activity-view > nav.pager")
     end
 
-    test "rows line up at the top and empty dates look empty", %{conn: conn} do
+    test "empty dates look empty", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/admin/activity")
-      assert has_element?(view, "table.dt-top tbody#entries")
       assert has_element?(view, "#filter_from.input-empty")
 
       view |> form("#filter-form", filter: %{from: "2026-12-01"}) |> render_change()
       refute has_element?(view, "#filter_from.input-empty")
     end
 
-    test "shows an autosave session's saves as one row with its times", %{conn: conn} do
+    test "shows an autosave session's saves as one row", %{conn: conn} do
       user = user_fixture()
       note = note_fixture(user, title: "Rent", body: "first")
 
@@ -184,11 +183,9 @@ defmodule NotepadWeb.AdminLiveTest do
       {:ok, _} = Notepad.Notes.autosave(user, note.id, %{"title" => "Rent Jan"}, n.lock_version)
 
       # Each save is already logged (FR-12), while the session is still open.
+      assert [_, _] = Notepad.Repo.all_by(Notepad.Audit.Entry, action: "note_update")
+
       {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
-      assert has_element?(view, "#entries .log-session", "Edit")
-      assert has_element?(view, "#entries .log-saves", "2 saves")
-      assert has_element?(view, "#entries", "Rent Jan")
-      refute has_element?(view, "#entries", "Rent Dec")
       assert has_element?(view, "#entry-count", "1 entry")
 
       assert view
@@ -198,61 +195,45 @@ defmodule NotepadWeb.AdminLiveTest do
              |> Enum.count() == 1
     end
 
-    test "shows which fields an edit changed, not the old and new text", %{conn: conn} do
+    test "shows the activity alone, not what changed", %{conn: conn} do
       user = user_fixture()
       note = note_fixture(user, title: "Rent", amount: "100", body: "old words")
 
       {:ok, _} =
         Notepad.Notes.update_note(user, note.id, %{"amount" => "150", "body" => "new words"})
 
-      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=note_update")
-      assert has_element?(view, "#entries .log-changed .log-field", "Amount")
-      assert has_element?(view, "#entries .log-changed .log-field", "Body")
-      refute has_element?(view, "#entries", "₹100.00")
-      refute has_element?(view, "#entries", "₹150.00")
-      refute has_element?(view, "#entries", "old words")
-      refute has_element?(view, "#entries", "new words")
-
-      # The stored entry still holds both (FR-13).
-      [entry] = Notepad.Repo.all_by(Notepad.Audit.Entry, action: "note_update")
-      assert %{"old" => _, "new" => _} = entry.details["body"]
-    end
-
-    test "shows profile and photo changes in plain words", %{conn: conn} do
-      user = user_fixture()
-
-      {:ok, user} =
-        Accounts.update_profile(user, %{"first_name" => "Asha", "display_as" => "full"})
-
-      {:ok, _} = Accounts.put_photo(user, Base.decode64!(@png))
-      {:ok, _} = Accounts.delete_photo(user)
-
-      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=profile_update")
-      assert has_element?(view, "#entries .log-changes dt", "first name")
-      assert has_element?(view, "#entries .log-changes dd", "Asha")
-      assert has_element?(view, "#entries .log-changes dt", "show name as")
-      assert has_element?(view, "#entries .log-changes dd", "first and last name")
-      refute render(view) =~ "%{"
-
-      {:ok, view, _html} = live(conn, ~p"/admin/activity?action=photo_change")
-      assert has_element?(view, "#entries", "Added a new photo (1 KB)")
-      assert has_element?(view, "#entries", "Removed the photo")
-      refute render(view) =~ "%{"
-    end
-
-    test "shows an import with the file it came from", %{conn: conn} do
-      user = user_fixture()
-      dir = tmp_folder("activity-import")
-      path = Path.join(dir, "people.csv")
+      path = Path.join(tmp_folder("activity-import"), "people.csv")
       File.write!(path, "Name,Age\r\nAsha,30\r\n")
-      {:ok, note, false} = Notepad.Import.import_file(user, %{path: path, name: "people.csv"})
+      {:ok, imported, false} = Notepad.Import.import_file(user, %{path: path, name: "people.csv"})
+
+      {:ok, user} = Accounts.update_profile(user, %{"first_name" => "Meena"})
+      {:ok, _} = Accounts.put_photo(user, Base.decode64!(@png))
 
       {:ok, view, _html} = live(conn, ~p"/admin/activity")
-      assert has_element?(view, "#filter_action option[value='note_import']", "Note import")
 
-      view |> form("#filter-form", filter: %{action: "note_import"}) |> render_change()
+      for action <- [
+            "Note create",
+            "Note update",
+            "Note import",
+            "Profile update",
+            "Photo change"
+          ],
+          do: assert(has_element?(view, "#entries .tag", action))
+
+      assert has_element?(view, "#entries", user.username)
       assert has_element?(view, "#entries", "##{note.id}")
-      assert has_element?(view, "#entries .log-note", "From people.csv")
+      assert has_element?(view, "#entries", "##{imported.id}")
+
+      refute has_element?(view, "#activity-view th", "Details")
+
+      for hidden <-
+            ["Rent", "₹100.00", "₹150.00", "old words", "new words", "people", "Asha"] ++
+              ["Meena", "first name", "photo (", "%{"],
+          do: refute(has_element?(view, "#entries", hidden))
+
+      # The stored entry still holds what changed (FR-13).
+      [entry] = Notepad.Repo.all_by(Notepad.Audit.Entry, action: "note_update")
+      assert %{"old" => _, "new" => _} = entry.details["body"]
     end
   end
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+# OSNOTEPAD for macOS, preinstall: stop while the app under its earlier name,
+# "OSWORKS Notepad", is open, because postinstall moves its notes.
+set -e
+
+if pgrep -f "^/Applications/OSWORKS Notepad.app/" >/dev/null 2>&1; then
+  echo "Notepad is open. Close it for every user of this Mac, then install again." >&2
+  exit 1
+fi
+
+exit 0

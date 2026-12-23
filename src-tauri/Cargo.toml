@@ -1,6 +1,6 @@
 [package]
-name = "osworks-notepad"
-version = "0.5.0"
+name = "osnotepad"
+version = "0.6.0"
 description = "Notepad by OSWORKS: desktop window for the Phoenix LiveView backend"
 authors = ["OSWORKS"]
 edition = "2021"

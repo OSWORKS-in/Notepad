@@ -1,7 +1,7 @@
 // Notepad: one note as a PDF (export, FR-18).
 //
 // Notepad writes the note to note.json, with its pictures beside it, and runs
-// osworks-notepad-pdf on this file. Everything below reads that JSON as data:
+// osnotepad-pdf on this file. Everything below reads that JSON as data:
 // the note's text is never read as Typst markup, so nothing in a note can
 // change this page or run code.
 //

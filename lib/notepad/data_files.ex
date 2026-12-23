@@ -2,7 +2,7 @@ defmodule Notepad.DataFiles do
   @moduledoc """
   Keeps the SQLite files writable by every OS user of the app (NFR-06, AT-12).
 
-  Each OS user's backend runs with the `osworks-notepad` group and umask 007, so the
+  Each OS user's backend runs with the `osnotepad` group and umask 007, so the
   files it makes should be group read-write. SQLite does not follow that: it
   creates a new database with mode 0644 (0640 after the umask), and its `-wal`
   and `-shm` files copy the database's mode. The first OS user to start the app

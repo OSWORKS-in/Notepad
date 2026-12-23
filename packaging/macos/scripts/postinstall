@@ -1,11 +1,25 @@
 #!/bin/sh
-# OSWORKS Notepad for macOS, postinstall: shared data folder and the secret.
+# OSNOTEPAD for macOS, postinstall: shared data folder and the secret.
 # macOS Installer runs this as root after copying the app to /Applications.
 # Safe to run again (reinstall, upgrade).
 set -e
 
-DATA="/Library/Application Support/OSWORKS Notepad"
+DATA="/Library/Application Support/OSNOTEPAD"
 SECRET="$DATA/secret_key_base"
+OLD_DATA="/Library/Application Support/OSWORKS Notepad"
+OLD_APP="/Applications/OSWORKS Notepad.app"
+
+# Coming from the app's earlier name: move its notes, backups and secret here,
+# and remove the old app and its command. preinstall made sure it is closed.
+if [ -d "$OLD_DATA" ]; then
+  if [ ! -e "$DATA" ]; then
+    mv "$OLD_DATA" "$DATA"
+  else
+    echo "OSNOTEPAD: $OLD_DATA was left as it is, because its new folder already exists." >&2
+  fi
+fi
+rm -rf "$OLD_APP"
+rm -f /usr/local/bin/osworks-notepad
 
 # The database lives here, shared by every person who signs in to this Mac:
 # they are all in the "staff" group, and others get nothing. On macOS a new
@@ -30,10 +44,10 @@ fi
 
 # The terminal command, which also holds the support recovery tool (OSWORKS
 # support only).
-APP="/Applications/OSWORKS Notepad.app"
-if [ -f "$APP/Contents/Resources/osworks-notepad" ]; then
+APP="/Applications/OSNOTEPAD.app"
+if [ -f "$APP/Contents/Resources/osnotepad" ]; then
   mkdir -p /usr/local/bin
-  install -m 0755 "$APP/Contents/Resources/osworks-notepad" /usr/local/bin/osworks-notepad
+  install -m 0755 "$APP/Contents/Resources/osnotepad" /usr/local/bin/osnotepad
 fi
 
 exit 0

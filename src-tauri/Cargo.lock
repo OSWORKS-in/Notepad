@@ -3113,8 +3113,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
-name = "osworks-notepad"
-version = "0.5.0"
+name = "osnotepad"
+version = "0.6.0"
 dependencies = [
  "elixirkit",
  "getrandom 0.3.4",
@@ -3127,14 +3127,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "osworks-notepad-backend"
+name = "osnotepad-backend"
 version = "0.1.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
-name = "osworks-notepad-pdf"
+name = "osnotepad-pdf"
 version = "0.1.0"
 dependencies = [
  "pdf-extract",

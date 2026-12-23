@@ -1,9 +1,9 @@
-//! `osworks-notepad-backend`: starts the Notepad backend with the
-//! `osworks-notepad` group.
+//! `osnotepad-backend`: starts the Notepad backend with the
+//! `osnotepad` group.
 //!
-//! The database in `/var/lib/osworks-notepad` can only be opened by the
-//! `osworks-notepad` group (NFR-06), so other OS users cannot read or copy it.
-//! This program is installed setgid `osworks-notepad` (mode 2755, see the
+//! The database in `/var/lib/osnotepad` can only be opened by the
+//! `osnotepad` group (NFR-06), so other OS users cannot read or copy it.
+//! This program is installed setgid `osnotepad` (mode 2755, see the
 //! package's postinst). The desktop window runs it; it then runs the Elixir
 //! release, and only that release can reach the data.
 //!
@@ -25,9 +25,9 @@ use std::ffi::CStr;
 use std::os::unix::process::CommandExt;
 use std::process::{exit, Command};
 
-const RELEASE: &str = "/usr/lib/osworks-notepad/rel/bin/notepad";
-const HOME: &str = "/usr/lib/osworks-notepad";
-const GROUP: &CStr = c"osworks-notepad";
+const RELEASE: &str = "/usr/lib/osnotepad/rel/bin/notepad";
+const HOME: &str = "/usr/lib/osnotepad";
+const GROUP: &CStr = c"osnotepad";
 
 pub fn main() {
     // SAFETY: plain libc calls without pointers we own.
@@ -38,21 +38,21 @@ pub fn main() {
     }
 
     let Some(gid) = notepad_gid() else {
-        fail("The \"osworks-notepad\" group is missing. Reinstall the osworks-notepad package.");
+        fail("The \"osnotepad\" group is missing. Reinstall the osnotepad package.");
     };
 
     if egid != gid {
         fail(
-            "osworks-notepad-backend is not installed setgid osworks-notepad. Reinstall the osworks-notepad package.",
+            "osnotepad-backend is not installed setgid osnotepad. Reinstall the osnotepad package.",
         );
     }
 
-    // Make the real and saved group ids `osworks-notepad` too. Debian's /bin/sh (dash),
+    // Make the real and saved group ids `osnotepad` too. Debian's /bin/sh (dash),
     // which the release's start script uses, drops a group that is only
     // effective, and the backend would then lose access to its own data.
     // SAFETY: plain libc call; gid is our current effective gid.
     if unsafe { libc::setresgid(gid, gid, gid) } != 0 {
-        fail("could not take on the osworks-notepad group");
+        fail("could not take on the osnotepad group");
     }
 
     // New files (the database, its WAL and backups) are for the group only.
@@ -130,7 +130,7 @@ fn notepad_gid() -> Option<libc::gid_t> {
 }
 
 fn fail(message: &str) -> ! {
-    eprintln!("osworks-notepad-backend: {message}");
+    eprintln!("osnotepad-backend: {message}");
     exit(1)
 }
 

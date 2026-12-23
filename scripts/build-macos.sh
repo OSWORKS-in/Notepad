@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the macOS installer of Notepad: "OSWORKS Notepad_<version>_<arch>.pkg".
+# Builds the macOS installer of Notepad: "OSNOTEPAD_<version>_<arch>.pkg".
 #
 # Run on a Mac, from any folder:
 #
@@ -7,7 +7,7 @@
 #     scripts/build-macos.sh --skip-clean # keep the previous assets and release
 #
 # It checks the tools, builds the Elixir release (signed ad hoc, see mix.exs)
-# and the Tauri window into "OSWORKS Notepad.app", wraps the app in an installer
+# and the Tauri window into "OSNOTEPAD.app", wraps the app in an installer
 # package that also creates the shared data folder (packaging/macos/scripts),
 # and puts the package in dist/. It stops at the first step that fails.
 #

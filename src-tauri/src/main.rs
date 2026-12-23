@@ -5,7 +5,7 @@
 //! 1. opens an ElixirKit PubSub channel on 127.0.0.1 (random port);
 //! 2. makes a one-time launch token (32 random bytes);
 //! 3. starts the backend: in a release build on Linux through the setgid
-//!    helper `osworks-notepad-backend`, on Windows and macOS the bundled release
+//!    helper `osnotepad-backend`, on Windows and macOS the bundled release
 //!    (`bin/notepad start`) directly, and in a debug build with
 //!    `mix phx.server`;
 //! 4. shows a "Starting…" page until the backend says "ready" with the port it
@@ -105,7 +105,7 @@ fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
     // The window first gets a size that fits the screen, for when the user
     // restores it, and then opens maximized over the desktop's free area.
     if let Err(e) = fit_to_screen(&window) {
-        eprintln!("osworks-notepad: could not fit the window to the screen: {e}");
+        eprintln!("osnotepad: could not fit the window to the screen: {e}");
     }
     window.maximize()?;
     scale_to_screen(&window);
@@ -165,7 +165,7 @@ fn scale_to_screen(window: &tauri::WebviewWindow) {
     if let Some(monitor) = monitor {
         let area = monitor.work_area().size.to_logical(monitor.scale_factor());
         if let Err(e) = window.set_zoom(zoom_for(area)) {
-            eprintln!("osworks-notepad: could not scale the page: {e}");
+            eprintln!("osnotepad: could not scale the page: {e}");
         }
     }
 }
@@ -227,12 +227,12 @@ fn start_backend(app: &AppHandle, shell: &Arc<Shell>) {
 /// first, and must not be able to point the window at its own server.
 fn on_ready(app: &AppHandle, shell: &Shell, payload: &[u8]) {
     let Ok(ready) = serde_json::from_slice::<Ready>(payload) else {
-        eprintln!("osworks-notepad: ignored a malformed \"ready\" message");
+        eprintln!("osnotepad: ignored a malformed \"ready\" message");
         return;
     };
 
     if ready.port == 0 || !same_secret(ready.token.as_bytes(), shell.token.as_bytes()) {
-        eprintln!("osworks-notepad: ignored a \"ready\" message without our launch token");
+        eprintln!("osnotepad: ignored a \"ready\" message without our launch token");
         return;
     }
 
@@ -250,7 +250,7 @@ fn on_ready(app: &AppHandle, shell: &Shell, payload: &[u8]) {
     );
     if let Some(window) = app.get_webview_window(WINDOW) {
         if let Err(error) = window.navigate(url.parse().expect("valid URL")) {
-            eprintln!("osworks-notepad: could not open the app page: {error}");
+            eprintln!("osnotepad: could not open the app page: {error}");
         }
     }
 }
@@ -300,7 +300,7 @@ fn watch_backend(app: &AppHandle, shell: &Shell) {
 /// Shows an error and closes the app. Never called on the main thread with a
 /// blocking dialog: the dialog runs on its own thread.
 fn fail(app: &AppHandle, shell: &Shell, message: String) {
-    eprintln!("osworks-notepad: {}", message.replace("\n\n", " "));
+    eprintln!("osnotepad: {}", message.replace("\n\n", " "));
     if shell.stopping.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -381,14 +381,14 @@ fn backend_command(app: &AppHandle) -> Command {
 }
 
 /// Linux: the setgid helper installed next to the bundled release. It starts
-/// the release with the `osworks-notepad` group, which alone can open the database.
+/// the release with the `osnotepad` group, which alone can open the database.
 #[cfg(target_os = "linux")]
 fn release_command(app: &AppHandle) -> Command {
     let dir = app
         .path()
         .resource_dir()
-        .unwrap_or_else(|_| "/usr/lib/osworks-notepad".into());
-    let mut command = Command::new(dir.join("osworks-notepad-backend"));
+        .unwrap_or_else(|_| "/usr/lib/osnotepad".into());
+    let mut command = Command::new(dir.join("osnotepad-backend"));
     // The helper clears the environment itself; clear it here too so
     // nothing of ours leaks into its error messages.
     command.env_clear();

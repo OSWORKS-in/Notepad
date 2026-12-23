@@ -1,7 +1,7 @@
 [package]
-name = "osworks-notepad-backend"
+name = "osnotepad-backend"
 version = "0.1.0"
-description = "Starts the Notepad backend with the osworks-notepad group (installed setgid)"
+description = "Starts the Notepad backend with the osnotepad group (installed setgid)"
 authors = ["OSWORKS"]
 edition = "2021"
 rust-version = "1.80"

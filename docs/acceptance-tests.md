@@ -283,3 +283,31 @@ PDF tool built from this branch. "Opened in LibreOffice" means LibreOffice in a 
 | RT-19 | A key whose email failed, with no one signing in | Emailed by itself once the service answers; no call while no key is held; the key never in the log | `registration/outbox_test.exs`; then against the local service | **Automated tests pass**: with the key email refused, the try is logged without the key and the next one is set 5 minutes later; once the service answers, the next try sends the key and empties the outbox; with no key held, the service gets no call. Not yet tried against the local service or in the installed app. |
 | AT-17 | The rebuilt 0.5.0 package exports | Installed, one note exports as a plain file and several as a `.zip`, also when Notepad is started without a UTF-8 locale | `scripts/build-deb.sh`; then the package installed in a Debian 13 container (`debian:trixie-slim`, `LANG` unset) and the export run as a member of `osworks-notepad` | **Pass.** One Tamil note saved `1 - மளிகை பட்டியல்.pdf` and `.xlsx` as plain files; all notes saved `notepad-notes-<time>-xlsx.zip` with 2 workbooks. Found here and fixed: with no UTF-8 locale the `.zip` failed ("could not be written (:badarg)") on the Tamil file name. The release now always treats file names as UTF-8 (`+fnu` in `rel/vm.args.eex`). |
 | AT-16 | Install the 0.5.0 package; make a PDF | The PDF tool ships in the package; Tamil and Hindi print with no Indian fonts installed | `scripts/build-deb.sh`; then the package installed in a Debian 13 container (`debian:trixie-slim`), its own tool run on a Tamil and Hindi note | **Pass.** The build's glibc check passed (every binary, the PDF tool included, runs on glibc 2.36). Installed, the tool made the PDF with Noto Sans Tamil and Devanagari embedded, and `pdftotext` read back the Tamil, the Hindi and `₹12,34,567.50`. Found here and fixed: with no Tamil font on the computer, the Tamil letters were left out of the PDF. Noto Sans Tamil and Noto Sans Devanagari (about 600 KB) now ship with Notepad. The package is about 12 MB bigger, almost all of it the PDF tool. |
+
+## Version 0.6.0: new name, uninstalling deletes the data, simpler Activity
+
+0.6.0 (23 December 2026) answers three requests from the review of 0.5.0.
+
+- **Name.** "OSWORKS Notepad" is now **OSNOTEPAD**, and the terminal command `osworks-notepad` is now `osnotepad`. The
+  package, its folders and its group use the new name too. Installing it replaces the old package and moves the notes,
+  users, backups and secret.
+- **Uninstalling deletes the data.** `apt remove` now deletes every note, user, log entry and daily backup on the computer,
+  as `apt purge` does. **This replaces the pass condition of AT-15 ("data kept until the documented removal step") and
+  changes NFR-04.** Updating and reinstalling keep the data. Going back to 0.5.0 or earlier deletes it.
+- **Activity.** The page shows when, who, what and which note. The *Details* column (titles, file names, old → new text)
+  is gone from the page, so the old → new values of AT-06 are no longer shown there. The log itself still stores them, and
+  still cannot be edited or deleted (FR-13).
+
+The package tests ran in Debian 13 containers (`debian:trixie-slim`), each starting from the 0.5.0 package with one user
+and one note. **Not tested:** the desktop window of 0.6.0, and the Windows and macOS installers. On Windows, try an update
+from 0.5.0 (notes moved), an update of 0.6.0 (notes kept) and an uninstall (notes deleted) before releasing.
+
+| # | Test | Pass when | How we ran it | Result |
+| --- | --- | --- | --- | --- |
+| UT-01 | Install over 0.5.0 | Notes and secret move across; old program, command and folders gone | `osworks-notepad` 0.5.0 with a note, then `apt install` of 0.6.0 | **Pass.** The note and the same secret were in the new folders, readable by group `osnotepad` only, and Notepad's own code read the note. `apt purge osworks-notepad` afterwards removed the old group and left the notes alone. |
+| UT-02 | Install over `notepad-poc` data | As UT-01 | The data and secret put in the `notepad-poc` folders, then `apt install` | **Pass.** With folders of both old names, the newer one was moved and the other was kept, with a warning. |
+| UT-03 | Install while the old app is open | Refused; nothing moved | A process running from `/usr/bin/osworks-notepad…`, then `apt install` | **Pass.** "Notepad is open…"; the note and secret were untouched. Once closed, the same command worked. |
+| UT-04 | Update and reinstall | Data kept | `apt install --reinstall`; then the same package as 0.6.1 | **Pass.** The note and the same secret were there after each. |
+| UT-05 | Uninstall | Program, data, secret and group gone | `apt remove osnotepad`; `apt purge` after it; `apt purge` alone | **Pass.** Nothing was left in `/var/lib/osnotepad` or `/etc/osnotepad`. Installing again started empty with a new secret. |
+| UT-06 | Go back to 0.5.0 | Data deleted, as the README says | `apt install` of the 0.5.0 package over 0.6.0 | **Pass.** The old version started empty. |
+| UT-07 | Activity page | When, Who, What and Note only; one row per editing session | `admin_live_test.exs`; then in the browser at 1366 and 620 px wide, light, and 1184 px, dark | **Pass.** No title, file name or note text on the page; the stored entry still holds them. |

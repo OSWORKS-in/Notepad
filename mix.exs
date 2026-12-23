@@ -4,7 +4,7 @@ defmodule Notepad.MixProject do
   def project do
     [
       app: :notepad,
-      version: "0.5.0",
+      version: "0.6.0",
       # ElixirKit needs Elixir 1.19 (the SRS minimum is 1.16).
       elixir: "~> 1.19",
       # The Repo adapter is chosen at compile time (NOTEPAD_DB), so each database
@@ -100,12 +100,12 @@ defmodule Notepad.MixProject do
   end
 
   # Copies the PDF export tool, built by `cargo build --release -p
-  # osworks-notepad-pdf`, into the release's bin/. Without it the release still
+  # osnotepad-pdf`, into the release's bin/. Without it the release still
   # works; only PDF export says it is not available.
   defp copy_pdf_tool(release) do
     exe = if match?({:win32, _}, :os.type()), do: ".exe", else: ""
-    source = Path.join(__DIR__, "src-tauri/target/release/osworks-notepad-pdf" <> exe)
-    target = Path.join([release.path, "bin", "osworks-notepad-pdf" <> exe])
+    source = Path.join(__DIR__, "src-tauri/target/release/osnotepad-pdf" <> exe)
+    target = Path.join([release.path, "bin", "osnotepad-pdf" <> exe])
 
     if File.exists?(source) do
       File.cp!(source, target)

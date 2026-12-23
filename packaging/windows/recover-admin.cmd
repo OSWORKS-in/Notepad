@@ -1,9 +1,9 @@
 @echo off
-rem OSWORKS Notepad Recovery: the support recovery tool for Windows.
+rem OSNOTEPAD Recovery: the support recovery tool for Windows.
 rem Gives an Admin a temporary password when no Admin can sign in, and signs
 rem everyone out. For OSWORKS technical support only.
 rem
-rem Opened from the Start menu (OSWORKS Notepad Recovery). See OSWORKS's
+rem Opened from the Start menu (OSNOTEPAD Recovery). See OSWORKS's
 rem internal support guide.
 setlocal
 
@@ -25,7 +25,7 @@ rem Ask Windows for administrator rights (the UAC prompt) and start again.
 set "RECOVERY_CMD=%~f0"
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath $env:RECOVERY_CMD -Verb RunAs -ErrorAction Stop } catch { exit 1 }"
 if errorlevel 1 (
-  echo OSWORKS Notepad Recovery needs administrator rights. Nothing was changed.
+  echo OSNOTEPAD Recovery needs administrator rights. Nothing was changed.
   pause
   exit /b 1
 )

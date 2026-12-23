@@ -1,5 +1,5 @@
 [package]
-name = "osworks-notepad-pdf"
+name = "osnotepad-pdf"
 version = "0.1.0"
 description = "Makes Notepad's PDF exports: a small, offline Typst runner"
 authors = ["OSWORKS"]
