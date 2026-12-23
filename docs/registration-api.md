@@ -1,26 +1,26 @@
-# Notepad: Registration service API (v1)
+# OSNotepad: Registration service API (v1)
 
 **OSWORKS** · For OSWORKS developers · Version 0.4.0, 21 Dec 2026
 
-The contract between Notepad (`Notepad.Registration.Client`) and the OSWORKS registration service. It covers parts B
+The contract between OSNotepad (`Notepad.Registration.Client`) and the OSWORKS registration service. It covers parts B
 and C of the change request of 19 Dec 2026 and the service requirements SV-01 to SV-08.
 
-- **Base URL:** `https://test.osworks.in`, OSWORKS's own domain. Notepad reads it from
+- **Base URL:** `https://test.osworks.in`, OSWORKS's own domain. OSNotepad reads it from
   `NOTEPAD_REGISTRATION_URL` in `.env` (see `.env.example`), and every build puts it into the installed app. Set in
   the shell, the same variable points a development run at a local service.
 - **Transport:** HTTPS. Bodies are JSON both ways (`Content-Type: application/json`).
-- **Timeouts and retries:** Notepad waits 5 s to connect and 10 s for an answer. It never retries by itself: an
+- **Timeouts and retries:** OSNotepad waits 5 s to connect and 10 s for an answer. It never retries by itself: an
   Admin presses the button again.
-- **When Notepad calls:** only for the calls below, and only when an Admin acts or a recovery key is waiting to be
-  emailed (at start and at an Admin's sign-in). Nothing else in Notepad uses the network (NFR-02, NFR-10, RT-17).
+- **When OSNotepad calls:** only for the calls below, and only when an Admin acts or a recovery key is waiting to be
+  emailed (at start and at an Admin's sign-in). Nothing else in OSNotepad uses the network (NFR-02, NFR-10, RT-17).
 
 ## Identifiers
 
 | Name | What it is |
 | --- | --- |
-| `install_id` | A random UUID that Notepad makes once per installation (stored in its `settings` table). It identifies the copy of Notepad, not the computer or a person. |
+| `install_id` | A random UUID that OSNotepad makes once per installation (stored in its `settings` table). It identifies the copy of OSNotepad, not the computer or a person. |
 | `app` | `"notepad"`. The service keeps registrations per app, so one service can serve more OSWORKS apps later. `install_id` is unique per `app`. |
-| `token` | 32 random bytes (URL-safe base64), issued once when the first code is verified. Notepad keeps it; the service keeps only its SHA-256 (SV-03). Sent as `Authorization: Bearer <token>`. |
+| `token` | 32 random bytes (URL-safe base64), issued once when the first code is verified. OSNotepad keeps it; the service keeps only its SHA-256 (SV-03). Sent as `Authorization: Bearer <token>`. |
 
 ## Calls
 
@@ -40,7 +40,7 @@ and C of the change request of 19 Dec 2026 and the service requirements SV-01 to
 `business_name` may be `null`. **202** `{"status": "code_sent"}`: a 6-digit code was emailed to `email`.
 
 Calling it again while the install is not yet verified replaces the details and the code. **Send a new code** in
-Notepad does exactly that. For an install that is already verified it answers **409** `already_registered`.
+OSNotepad does exactly that. For an install that is already verified it answers **409** `already_registered`.
 
 ### `POST /api/v1/registrations/verify`: check a code
 
@@ -48,10 +48,10 @@ Notepad does exactly that. For an install that is already verified it answers **
 { "install_id": "4b0f…", "code": "123456" }
 ```
 
-`app` may be added; when it is left out the service reads `"notepad"`. Notepad leaves it out.
+`app` may be added; when it is left out the service reads `"notepad"`. OSNotepad leaves it out.
 
 - **Without** a token, for the first registration: **200** `{"token": "…"}`. The registration is now verified, and
-  the service emails a short thank-you ("Thanks for registering Notepad"). That email is a best effort: if it fails,
+  the service emails a short thank-you ("Thanks for registering OSNotepad"). That email is a best effort: if it fails,
   the registration still stands.
 - **With** the bearer token, for an email change: **200** `{"status": "email_changed"}`. The new address replaces
   the old one.
@@ -66,13 +66,13 @@ A code lasts **10 minutes** and allows **5 wrong tries** (CR-B3). After that it 
 ```
 
 **202**: the key was handed to the mail provider. The service sends the email **synchronously**: no job queue and no
-database row, and it never logs the key (SV-02). Notepad sends a new key after the first verification, after each
+database row, and it never logs the key (SV-02). OSNotepad sends a new key after the first verification, after each
 email change, after each recovery, and when the registered Admin asks for one (**Account → Registration → Send a
 new recovery key**, for a key email that never came or was lost).
 
-If this call fails, Notepad holds the key on the computer (the "outbox") and shows it once on screen. It calls
-again by itself every 5 minutes while Notepad is open, at each start, and at each Admin sign-in, so no one has to sign
-in for the email to go out. While no key is held, these tries only look in Notepad's own database and call nothing.
+If this call fails, OSNotepad holds the key on the computer (the "outbox") and shows it once on screen. It calls
+again by itself every 5 minutes while OSNotepad is open, at each start, and at each Admin sign-in, so no one has to sign
+in for the email to go out. While no key is held, these tries only look in OSNotepad's own database and call nothing.
 It deletes the held key as soon as the answer is 202 (CR-C4), or
 `bad_token` / `not_found` (the registration is gone, so the email can never be sent).
 
@@ -88,13 +88,13 @@ sends a new code.
 ### `DELETE /api/v1/registrations`: unregister (bearer)
 
 **204**: the registration and its codes are deleted (SV-06). When support has deleted it first, the token no longer
-matches anything and the answer is `401 bad_token`; Notepad treats that, and `404 not_found`, as already done.
+matches anything and the answer is `401 bad_token`; OSNotepad treats that, and `404 not_found`, as already done.
 
 ## Errors
 
 Every failure has a JSON body `{"error": "<code>"}`.
 
-| Status | `error` | When | Notepad says |
+| Status | `error` | When | OSNotepad says |
 | --- | --- | --- | --- |
 | 401 | `bad_token` | Missing or wrong bearer token | "OSWORKS did not recognise this computer. Contact OSWORKS support." |
 | 404 | `not_found` | No such registration, or no code waiting | "There is nothing to confirm. Start again." |
@@ -106,7 +106,7 @@ Every failure has a JSON body `{"error": "<code>"}`.
 | 502 | `mail_failed` | The mail provider refused the email; nothing was saved | "The registration service is not answering. Try again later." |
 | 5xx | any | Service fault, or an unknown code | "The registration service is not answering. Try again later." |
 
-A connection that cannot be made, or a timeout, is **offline** to Notepad: "No internet connection. Try again
+A connection that cannot be made, or a timeout, is **offline** to OSNotepad: "No internet connection. Try again
 later." (CR-B7). Nothing changes on the computer.
 
 **Rate limits (SV-05):** per install, 10 calls an hour; per email address, 5 codes an hour; per IP address, 30 calls
@@ -118,9 +118,9 @@ an hour.
 | --- | --- |
 | Service: `registrations` | `install_id`, `app`, `app_version`, `email`, `business_name`, `consent_at`, `registered_at`, `last_contact_at`, `token_hash`, `verified_at` (SV-01) |
 | Service: `verification_codes` | `code_hash`, `purpose` (`register` or `change_email`), `new_email`, `expires_at`, `wrong_tries`; deleted when used or cancelled, and within 5 minutes of expiring. Registrations never verified are deleted after a day |
-| Notepad: `registration` | `status`, `email`, `pending_email`, `business_name`, `consent_at`, `token`, `key_hash` (SHA-256), `registered_at`, the registering Admin, and `outbox_key` **only** while a key email is owed |
+| OSNotepad: `registration` | `status`, `email`, `pending_email`, `business_name`, `consent_at`, `token`, `key_hash` (SHA-256), `registered_at`, the registering Admin, and `outbox_key` **only** while a key email is owed |
 
-The recovery key itself is stored nowhere except, for that short window, in Notepad's outbox (RT-08).
+The recovery key itself is stored nowhere except, for that short window, in OSNotepad's outbox (RT-08).
 
 ## The recovery key
 

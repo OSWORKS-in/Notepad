@@ -1,6 +1,8 @@
-# Notepad: Proposal
+# OSNotepad: Proposal
 
-**From:** OS Works
+> **OSNotepad** by OSWORKS.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
+
+**From:** OSWORKS
 **For:** the Notepad SRS of 14 December 2026
 **Status:** DRAFT for discussion. Sections marked [TBD] still need our input.
 
@@ -8,13 +10,13 @@
 
 ## 1. What we will deliver
 
-We will build Notepad as described in the SRS. It is a multi-user notepad desktop app for aBCOS (Debian 13, Xfce, amd64), built with Elixir, Phoenix LiveView and SQLite. It is packaged as one `.deb` file and launched from the Xfce menu.
+We will build OSNotepad as described in the SRS. It is a multi-user notepad desktop app for aBCOS (Debian 13, Xfce, amd64), built with Elixir, Phoenix LiveView and SQLite. It is packaged as one `.deb` file and launched from the Xfce menu.
 
-Notepad answers the five questions in the SRS. Each answer is backed by the acceptance tests AT-01 to AT-15 and by measurements on a 4 GB PC:
+OSNotepad answers the five questions in the SRS. Each answer is backed by the acceptance tests AT-01 to AT-15 and by measurements on a 4 GB PC:
 
-| SRS question | How Notepad answers it |
+| SRS question | How OSNotepad answers it |
 |---|---|
-| Can it be installed as a `.deb` and launched from the menu? | One `notepad-poc_0.1.0_amd64.deb` that bundles its own Erlang runtime; installs with `apt install`, with no internet needed (AT-01) |
+| Can it be installed as a `.deb` and launched from the menu? | One `.deb` file that bundles its own Erlang runtime; installs with `apt install`, with no internet needed (AT-01) |
 | Does it run well on a 4 GB PC? | Cold start, memory and 10,000-note list and search are measured on a 4 GB, 2-core Debian 13 Xfce machine (NFR-05, AT-13) |
 | Are permissions enforced by the backend for several users on one PC? | Every read and write goes through one permission module in the backend; forged requests are refused and logged (FR-07, FR-08, AT-04) |
 | Does the same code run on SQLite and PostgreSQL? | One codebase; the database is chosen by configuration. The full automated test suite runs on both in GitHub Actions (NFR-13, NFR-15, AT-14) |
@@ -38,9 +40,9 @@ NFR-12 asks us to evaluate Elixir Desktop against Tauri + ElixirKit. We propose 
 How it fits together:
 
 ```
-Xfce menu → Notepad (Tauri window, runs as the signed-in OS user)
+Xfce menu → OSNotepad (Tauri window, runs as the signed-in OS user)
    └─ starts the Elixir backend (Phoenix on 127.0.0.1, random port)
-         └─ SQLite database in /var/lib/notepad-poc/
+         └─ SQLite database in /var/lib/osnotepad/
    └─ opens its window on the backend with a one-time launch key
 ```
 
@@ -48,13 +50,13 @@ Xfce menu → Notepad (Tauri window, runs as the signed-in OS user)
 
 - **Passwords:** stored as bcrypt hashes (FR-02). No default users or passwords exist. The first Admin is created on first launch (FR-01, NFR-09).
 - **Sign-in protection:** after 5 wrong passwords the username is locked for 5 minutes (FR-03). Users are signed out after 15 minutes idle, and a sign-out button is on every screen (FR-04).
-- **Database is private to the app (NFR-06):** the database folder belongs to a dedicated `notepad` group, and other OS users cannot read it. The app reaches it through a small helper program that runs with that group. Other OS users can still *use* the app, but cannot copy the database file.
+- **Database is private to the app (NFR-06):** the database folder belongs to a dedicated `osnotepad` group, and other OS users cannot read it. The app reaches it through a small helper program that runs with that group. Other OS users can still *use* the app, but cannot copy the database file.
 - **Local only (NFR-08):** the backend listens on 127.0.0.1 only and accepts only its own window. It does this with a single-use launch key and an origin and host check. A browser pointed at the port gets "403 Forbidden".
 - **Secrets:** generated on the PC at install time and never shipped in the package (NFR-09).
 - **Money:** stored as whole paise (integers), so ₹0.10 + ₹0.20 is exactly ₹0.30 (FR-11).
 - **Audit:** every note change is saved together with its log entry in one transaction, and the log records old and new values. The app offers no way to change or delete log entries (FR-12 to FR-14).
 - **Crash safety:** SQLite runs in WAL mode with full sync, and we test it by killing the app and powering off the PC mid-save (NFR-07, AT-10).
-- **No telemetry; the network only for optional registration** (NFR-02, NFR-10, as changed by the change request of 19 Dec 2026). Notepad connects to the internet only when an Admin registers, verifies or changes the email, unregisters, or when a recovery key is emailed. Notes, users and passwords are never sent. Without registering, Notepad makes no network connections.
+- **No telemetry; the network only for optional registration** (NFR-02, NFR-10, as changed by the change request of 19 Dec 2026). OSNotepad connects to the internet only when an Admin registers, verifies or changes the email, unregisters, or when a recovery key is emailed. Notes, users and passwords are never sent. Without registering, OSNotepad makes no network connections.
 
 ## 4. Points we would like you to confirm
 

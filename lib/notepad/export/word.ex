@@ -432,7 +432,7 @@ defmodule Notepad.Export.Word do
       ~s(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n),
       ~s(<w:ftr #{@ns}>),
       ~s(<w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>),
-      runs("Notepad · " <> title, []),
+      runs("OSNotepad · " <> title, []),
       ~s(<w:r><w:tab/></w:r>),
       runs("Page ", []),
       field.("PAGE"),

@@ -110,7 +110,7 @@ defmodule NotepadWeb.Admin.BackupLive do
             <div id="restore-running" class="flex flex-col items-center py-8 text-center">
               <.icon name="hero-arrow-path" class="spin mb-3 size-8 text-brand" />
               <p class="font-medium text-ink">Restoring…</p>
-              <p class="text-ink-3">Please wait and do not close Notepad.</p>
+              <p class="text-ink-3">Please wait and do not close OSNotepad.</p>
             </div>
           <% else %>
             <.form

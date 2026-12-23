@@ -2,7 +2,7 @@ defmodule Notepad.Import.Layout do
   @moduledoc false
   # Turns rows of cells (from an Excel sheet or a CSV file) into a note.
   #
-  # Notepad's own Excel and CSV exports put the details first (Title, Owner,
+  # OSNotepad's own Excel and CSV exports put the details first (Title, Owner,
   # Amount, Created, Updated) and then the note line by line; those lines are
   # read back as headings, paragraphs, lists, checklists, quotes, code and
   # tables. Any other sheet becomes a table.
@@ -17,7 +17,7 @@ defmodule Notepad.Import.Layout do
   @indent "    "
   @max_level 5
 
-  @doc "Whether the rows start with Notepad's details block."
+  @doc "Whether the rows start with OSNotepad's details block."
   @spec notepad?([map()]) :: boolean()
   def notepad?(rows) do
     labels = rows |> Enum.take(5) |> Enum.map(&(&1.cells |> List.first("") |> String.trim()))
@@ -26,7 +26,7 @@ defmodule Notepad.Import.Layout do
       Enum.all?(Enum.zip(labels, @labels), fn {l, w} -> String.starts_with?(l, w) end)
   end
 
-  @doc "Reads Notepad's layout: `%{title, amount_paise, blocks}`."
+  @doc "Reads OSNotepad's layout: `%{title, amount_paise, blocks}`."
   @spec notepad([map()]) :: map()
   def notepad(rows) do
     {details, content} = Enum.split(rows, 5)

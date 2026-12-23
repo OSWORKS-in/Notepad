@@ -113,7 +113,7 @@ defmodule Notepad.BackupTest do
     test "a file that is not a backup is refused", %{admin: admin, dir: dir} do
       path = Path.join(dir, "holiday.npbak")
       File.write!(path, "just some text")
-      assert {:error, "This file is not a Notepad backup."} = Backup.inspect_file(path)
+      assert {:error, "This file is not an OSNotepad backup."} = Backup.inspect_file(path)
       assert {:error, _} = Backup.restore(admin, path)
     end
 

@@ -1,4 +1,4 @@
-//! The Notepad desktop window (Tauri v2 + ElixirKit).
+//! The OSNotepad desktop window (Tauri v2 + ElixirKit).
 //!
 //! On start it:
 //!
@@ -80,7 +80,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building the Notepad window");
+        .expect("error while building the OSNotepad window");
 
     app.run(move |_app, event| {
         if let RunEvent::Exit = event {
@@ -95,7 +95,7 @@ fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
     let allowed = shell.clone();
 
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-        .title("Notepad")
+        .title("OSNotepad")
         .inner_size(WIDTH, HEIGHT)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .visible(false)
@@ -208,7 +208,7 @@ fn start_backend(app: &AppHandle, shell: &Arc<Shell>) {
             fail(
                 app,
                 shell,
-                format!("The Notepad backend could not be started.\n\n{error}"),
+                format!("The OSNotepad backend could not be started.\n\n{error}"),
             );
             return;
         }
@@ -278,7 +278,7 @@ fn watch_backend(app: &AppHandle, shell: &Shell) {
             fail(
                 app,
                 shell,
-                format!("The Notepad backend stopped unexpectedly ({status}).\n\nPlease start Notepad again."),
+                format!("The OSNotepad backend stopped unexpectedly ({status}).\n\nPlease start OSNotepad again."),
             );
             return;
         }
@@ -288,7 +288,7 @@ fn watch_backend(app: &AppHandle, shell: &Shell) {
                 app,
                 shell,
                 format!(
-                    "The Notepad backend did not start within {} seconds.\n\nPlease start Notepad again.",
+                    "The OSNotepad backend did not start within {} seconds.\n\nPlease start OSNotepad again.",
                     STARTUP_TIMEOUT.as_secs()
                 ),
             );
@@ -310,7 +310,7 @@ fn fail(app: &AppHandle, shell: &Shell, message: String) {
     thread::spawn(move || {
         app.dialog()
             .message(message)
-            .title("Notepad")
+            .title("OSNotepad")
             .kind(MessageDialogKind::Error)
             .blocking_show();
         app.exit(1);

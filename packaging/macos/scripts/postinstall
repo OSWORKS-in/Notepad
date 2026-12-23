@@ -1,10 +1,10 @@
 #!/bin/sh
-# OSNOTEPAD for macOS, postinstall: shared data folder and the secret.
+# OSNotepad for macOS, postinstall: shared data folder and the secret.
 # macOS Installer runs this as root after copying the app to /Applications.
 # Safe to run again (reinstall, upgrade).
 set -e
 
-DATA="/Library/Application Support/OSNOTEPAD"
+DATA="/Library/Application Support/OSNotepad"
 SECRET="$DATA/secret_key_base"
 OLD_DATA="/Library/Application Support/OSWORKS Notepad"
 OLD_APP="/Applications/OSWORKS Notepad.app"
@@ -15,7 +15,7 @@ if [ -d "$OLD_DATA" ]; then
   if [ ! -e "$DATA" ]; then
     mv "$OLD_DATA" "$DATA"
   else
-    echo "OSNOTEPAD: $OLD_DATA was left as it is, because its new folder already exists." >&2
+    echo "OSNotepad: $OLD_DATA was left as it is, because its new folder already exists." >&2
   fi
 fi
 rm -rf "$OLD_APP"
@@ -44,7 +44,7 @@ fi
 
 # The terminal command, which also holds the support recovery tool (OSWORKS
 # support only).
-APP="/Applications/OSNOTEPAD.app"
+APP="/Applications/OSNotepad.app"
 if [ -f "$APP/Contents/Resources/osnotepad" ]; then
   mkdir -p /usr/local/bin
   install -m 0755 "$APP/Contents/Resources/osnotepad" /usr/local/bin/osnotepad

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets the version of Notepad in every file that holds it, for a new release.
+# Sets the version of OSNotepad in every file that holds it, for a new release.
 #
 #   scripts/set-version.sh 0.2.1
 #

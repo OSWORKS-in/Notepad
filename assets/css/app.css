@@ -1,4 +1,4 @@
-/* Notepad styles: Tailwind v4 plus the OSWORKS Model 2 kit.
+/* OSNotepad styles: Tailwind v4 plus the OSWORKS Model 2 kit.
 
    theme.css      the design tokens (light and dark through light-dark())
    osworks-ui.css the component kit in plain CSS (buttons, fields, tables...)
@@ -301,8 +301,8 @@
 /* Make LiveView wrapper divs transparent for layout */
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
-/* Notepad's own icons, used like the hero ones: <.icon name="np-pin" />.
-   Drawn for Notepad on the same 24px grid and 1.5px stroke as Heroicons
+/* OSNotepad's own icons, used like the hero ones: <.icon name="np-pin" />.
+   Drawn for OSNotepad on the same 24px grid and 1.5px stroke as Heroicons
    outline, and painted with currentColor through a mask.
 
    np-pin / np-pin-solid  a pushpin, tilted, so "Pin" does not read as a

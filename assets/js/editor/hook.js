@@ -452,7 +452,7 @@ export default {
         return false
       case "timeout":
         if (this.isOnline()) {
-          this.retryLater("retry", "Notepad is taking too long to reply – trying again…")
+          this.retryLater("retry", "OSNotepad is taking too long to reply – trying again…")
           return false
         }
         this.retryLater("offline", "Offline – will save when back")

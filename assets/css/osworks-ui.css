@@ -1,4 +1,4 @@
-/* The OSWORKS Model 2 kit for Notepad, in plain CSS (no @apply).
+/* The OSWORKS Model 2 kit for OSNotepad, in plain CSS (no @apply).
 
    Dense and flat: 13px text, 32px controls, 36px table rows, hairline borders.
    Shadows only on things that float. One accent colour (brand); green and red
@@ -94,7 +94,7 @@
     background: var(--color-canvas);
   }
 
-  /* "Notepad" over "By OSWORKS", beside the logo. */
+  /* "OSNotepad" over "By OSWORKS.in", beside the logo. */
   .brand-name {
     display: flex;
     flex-direction: column;
@@ -1925,7 +1925,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* Nothing in Notepad fades, slides or eases: a click shows its result at
+/* Nothing in OSNotepad fades, slides or eases: a click shows its result at
    once. This also covers Tailwind transition-* utilities. Only the loading
    spinners above turn, and the Verified tooltip fades in, as asked. */
 *,

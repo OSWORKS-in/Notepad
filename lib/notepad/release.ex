@@ -95,7 +95,7 @@ defmodule Notepad.Release do
   end
 
   defp not_set_up do
-    IO.puts("Notepad has not been set up yet. Open it and create the first Admin.")
+    IO.puts("OSNotepad has not been set up yet. Open it and create the first Admin.")
     1
   end
 

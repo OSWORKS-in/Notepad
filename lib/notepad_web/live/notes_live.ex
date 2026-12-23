@@ -251,7 +251,7 @@ defmodule NotepadWeb.NotesLive do
               :for={{format, name} <- export_formats()}
               for={"export-format-#{format}"}
               title={
-                if format == :pdf && !@pdf_available, do: "Not in this copy of Notepad", else: name
+                if format == :pdf && !@pdf_available, do: "Not in this copy of OSNotepad", else: name
               }
               class={[
                 "export-format",
@@ -272,7 +272,7 @@ defmodule NotepadWeb.NotesLive do
             </label>
           </fieldset>
           <p :if={!@pdf_available} id="export-pdf-off" class="export-off">
-            PDF is not available in this copy of Notepad.
+            PDF is not available in this copy of OSNotepad.
           </p>
           <p id="export-result" class="export-result">
             {result_text(@export_form[:format].value, @export_scope, @note_total)}
@@ -350,7 +350,7 @@ defmodule NotepadWeb.NotesLive do
             </ul>
             <p class="import-hint">
               Word and Excel files are read in the .docx and .xlsx formats. A file exported
-              from Notepad comes back exactly as it was, with its pictures.
+              from OSNotepad comes back exactly as it was, with its pictures.
             </p>
           </div>
         </.form>
@@ -1042,7 +1042,7 @@ defmodule NotepadWeb.NotesLive do
 
     message =
       case reasons do
-        [] -> "Not saved – Notepad could not check this change. Try typing again."
+        [] -> "Not saved – OSNotepad could not check this change. Try typing again."
         reasons -> "Not saved – " <> Enum.join(reasons, "; ")
       end
 
@@ -1253,7 +1253,7 @@ defmodule NotepadWeb.NotesLive do
   defp import_error_text(:too_large), do: "This file is too large to import (the limit is 20 MB)."
 
   defp import_error_text(:not_accepted),
-    do: "Notepad can import PDF, Word (.docx), Excel (.xlsx) and CSV files."
+    do: "OSNotepad can import PDF, Word (.docx), Excel (.xlsx) and CSV files."
 
   defp import_error_text(:too_many_files), do: "Import one file at a time."
   defp import_error_text(_), do: "The file could not be added. Please choose it again."

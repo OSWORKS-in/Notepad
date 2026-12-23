@@ -110,7 +110,7 @@ defmodule NotepadWeb.AdminLiveTest do
   end
 
   describe "users page summary" do
-    test "shows the Notepad logo, counts, notes per user and last sign-in", %{conn: conn} do
+    test "shows the OSNotepad logo, counts, notes per user and last sign-in", %{conn: conn} do
       anu = user_fixture(username: "anu")
       off = user_fixture(username: "kavi")
       {:ok, _} = Accounts.set_active(Repo.get_by!(User, role: :admin), off.id, false)
@@ -309,7 +309,7 @@ defmodule NotepadWeb.AdminLiveTest do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
       view |> form("#restore-form", restore: %{file: path}) |> render_submit()
 
-      assert render_async(view) =~ "not a Notepad backup"
+      assert render_async(view) =~ "not an OSNotepad backup"
       refute has_element?(view, "#restore-confirm")
     end
   end

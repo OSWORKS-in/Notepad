@@ -1,6 +1,8 @@
-# Notepad: Findings Report
+# OSNotepad: Findings Report
 
-**OS Works** · Draft, 16 Dec 2026 · For the TransAcct Desktop team
+> **OSNotepad** by OSWORKS.in was called "Notepad" until version 0.6.1. The SRS uses the earlier name.
+
+**OSWORKS** · Draft, 16 Dec 2026 · For the TransAcct Desktop team
 
 > Draft. The figures come from our acceptance run on a 4 GB, 2-CPU Debian 13 Xfce virtual
 > machine that stands in for aBCOS (`docs/acceptance-tests.md`). The client will repeat
@@ -18,7 +20,7 @@
 
 ## 2. Desktop shell: Tauri + ElixirKit compared with Elixir Desktop (NFR-12)
 
-We built Notepad with **Tauri v2 and ElixirKit**. We assessed Elixir Desktop from its
+We built OSNotepad with **Tauri v2 and ElixirKit**. We assessed Elixir Desktop from its
 documentation and source. We did not build the app twice.
 
 | | Tauri + ElixirKit (built) | Elixir Desktop (assessed) |
@@ -26,7 +28,7 @@ documentation and source. We did not build the app twice.
 | Window | System WebKitGTK. Its look matches other Xfce apps. | wxWidgets webview through Erlang's `wx`, which needs Erlang built with wx. |
 | Packaging | `cargo tauri build` makes the `.deb`, menu entry and icons. We added only `postinst` and `postrm`. | No `.deb` tooling. We would write the packaging ourselves. |
 | Native dialogs | `tauri-plugin-dialog`. The folder picker for USB drives was a few lines. | Possible through `wx`, with more code. |
-| Shell size | `/usr/bin/notepad-poc` is 6.0 MB and the setgid helper 0.3 MB. The Elixir release, with its own Erlang runtime, takes 33 MB on disk. | Similar release size, plus the wx libraries. |
+| Shell size | The window program is 6.0 MB and the setgid helper 0.3 MB. The Elixir release, with its own Erlang runtime, takes 33 MB on disk. | Similar release size, plus the wx libraries. |
 | Maturity | Tauri is widely used. ElixirKit is v0.1 (Livebook team); we pin a commit. | Older; used in production by a few apps. |
 | Windows and macOS | The same shell builds `.msi` and `.dmg` (§6). | Supported, with more work per platform. |
 
@@ -81,7 +83,7 @@ backend-and-data budget.
 2. **ElixirKit needs Elixir 1.19; Debian 13 ships 1.18 (Debian 12, 1.14).** The build container downloads
    Elixir 1.19.5 and checks its checksum. Nothing extra is installed on the PC, because
    the release carries its own runtime.
-3. **Debian's `/bin/sh` drops the `notepad` group.** The Elixir release starts through a
+3. **Debian's `/bin/sh` drops the `osnotepad` group.** The Elixir release starts through a
    shell script. On Debian, `dash` resets an effective group that differs from the real
    group, so the helper's setgid had no effect. *Fix:* the helper sets all three group ids
    before it starts the release.
@@ -97,7 +99,7 @@ backend-and-data budget.
    the change loses nothing. Lesson for TransAcct: run the packaged build on the target
    PC early, not only `mix test` and the dev shell.
 6. **SQLite made the database readable, not writable, by the other OS users.** The helper
-   sets umask 007 so that every file is shared with the `notepad` group. SQLite ignores
+   sets umask 007 so that every file is shared with the `osnotepad` group. SQLite ignores
    this for new databases: it uses mode 0644, which the umask turns into 0640, and its
    `-wal` and `-shm` files copy that mode. The first OS user to start the app would own
    a database that the next user could only read. *Fix:* before SQLite opens the
@@ -186,7 +188,7 @@ backend-and-data budget.
   the brief, but it has less polish than a mature editor library in edge cases such as
   pasting from word processors and editing inside tables. If TransAcct needs more, adopt
   TipTap (MIT) behind the same JSON format.
-- **Terms of Service and Privacy Policy are drafts.** They describe how Notepad
+- **Terms of Service and Privacy Policy are drafts.** They describe how OSNotepad
   stores data and who can see it. The client's legal team must review them before any
   release.
 - **Images are kept in the database** (5 MB each), so they go into every backup. Many
@@ -205,7 +207,7 @@ The Elixir code and the Tauri shell carry over unchanged. The platform work is:
 | Elixir release | Built on Windows, with its own ERTS | Built per CPU (Intel, Apple silicon) |
 | Keeping the database private (replaces the setgid helper) | A per-machine service account and folder permissions, or a Windows service | A privileged helper (`launchd`), or a per-user database |
 | Webview | WebView2 (included in Windows 10 and 11) | WKWebView (built in) |
-| Effort | **[TBD by OS Works]** | **[TBD by OS Works]** |
+| Effort | **[TBD by OSWORKS]** | **[TBD by OSWORKS]** |
 
 Keeping the database private is the main design work on each platform. The rest is build
 and signing work.

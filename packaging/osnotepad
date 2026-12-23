@@ -1,5 +1,5 @@
 #!/bin/sh
-# OSNOTEPAD from a terminal.
+# OSNotepad from a terminal.
 #
 #   osnotepad   opens the app
 #
@@ -24,8 +24,8 @@ if [ "$1" = "recover-admin" ]; then
   cd / || exit 1
 
   if [ "$(uname -s)" = Darwin ]; then
-    rel="/Applications/OSNOTEPAD.app/Contents/Resources/rel/bin/notepad"
-    [ -x "$rel" ] || { echo "OSNOTEPAD is not installed in /Applications." >&2; exit 1; }
+    rel="/Applications/OSNotepad.app/Contents/Resources/rel/bin/notepad"
+    [ -x "$rel" ] || { echo "OSNotepad is not installed in /Applications." >&2; exit 1; }
 
     # The data folder belongs to the group "staff"; new files take its group,
     # and this mask keeps them usable by the group, as the app does.
@@ -36,8 +36,8 @@ if [ "$1" = "recover-admin" ]; then
   fi
 
   rel=/usr/lib/osnotepad/rel/bin/notepad
-  [ -x "$rel" ] || { echo "Notepad is not installed: $rel is missing." >&2; exit 1; }
-  getent group osnotepad >/dev/null || { echo "The osnotepad group is missing: reinstall Notepad." >&2; exit 1; }
+  [ -x "$rel" ] || { echo "OSNotepad is not installed: $rel is missing." >&2; exit 1; }
+  getent group osnotepad >/dev/null || { echo "The osnotepad group is missing: reinstall OSNotepad." >&2; exit 1; }
 
   # Run as the person who used sudo, with the osnotepad group only, as
   # the setgid helper runs the app: files it makes in /var/lib/osnotepad stay
@@ -50,7 +50,7 @@ if [ "$1" = "recover-admin" ]; then
 fi
 
 if [ "$(uname -s)" = Darwin ]; then
-  exec open -a "OSNOTEPAD" --args "$@"
+  exec open -a "OSNotepad" --args "$@"
 fi
 
 exec /usr/bin/osnotepad-app "$@"

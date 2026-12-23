@@ -1,6 +1,6 @@
-//! `osnotepad-pdf`: makes the PDF files for Notepad's export.
+//! `osnotepad-pdf`: makes the PDF files for OSNotepad's export.
 //!
-//! A small, offline Typst runner. Notepad writes each note as `note.json`
+//! A small, offline Typst runner. OSNotepad writes each note as `note.json`
 //! (plus its pictures) into a folder of its own, then runs:
 //!
 //! ```text
@@ -20,9 +20,9 @@
 //! failed job on stderr.
 //!
 //! For importing, `osnotepad-pdf --read <pdf> --out <json>` writes what
-//! Notepad needs from a PDF (see `read.rs`).
+//! OSNotepad needs from a PDF (see `read.rs`).
 
-// On Windows, run without opening a console window; Notepad reads the
+// On Windows, run without opening a console window; OSNotepad reads the
 // output through pipes.
 #![windows_subsystem = "windows"]
 

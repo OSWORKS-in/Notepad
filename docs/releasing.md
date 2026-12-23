@@ -1,6 +1,6 @@
 # Making a release
 
-A release puts the Notepad installers on the
+A release puts the OSNotepad installers on the
 [Releases page](https://github.com/OSWORKS-in/Notepad/releases), where anyone can
 download them. Pushing a version tag starts the **Release** workflow
 ([`.github/workflows/release.yml`](../.github/workflows/release.yml)). It builds
@@ -10,10 +10,10 @@ every installer on GitHub and publishes them; no Windows PC or Mac is needed.
 
 | File | For |
 | --- | --- |
-| `OSNOTEPAD_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
-| `OSNOTEPAD_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
-| `OSNOTEPAD_<version>_aarch64.pkg` | Macs with Apple Silicon |
-| `OSNOTEPAD_<version>_x64.pkg` | Intel Macs |
+| `OSNotepad_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
+| `OSNotepad_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
+| `OSNotepad_<version>_aarch64.pkg` | Macs with Apple Silicon |
+| `OSNotepad_<version>_x64.pkg` | Intel Macs |
 
 Each file also gets a `.sha256` checksum file. GitHub adds the source code
 (zip and tar.gz) by itself. The release text comes from
@@ -84,5 +84,5 @@ The installers are not yet signed, so:
   Privacy & Security → Open Anyway**. Removing it needs an Apple Developer ID
   (Apple Developer Program) to sign and notarize the package.
 - **Linux** shows no warning. Updates are installed by downloading the newer
-  `.deb`; `apt upgrade` does not find them, because Notepad has no apt
+  `.deb`; `apt upgrade` does not find them, because OSNotepad has no apt
   repository yet.

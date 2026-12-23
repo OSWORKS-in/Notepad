@@ -1012,7 +1012,7 @@ defmodule NotepadWeb.CoreComponents do
 
   @doc """
   Renders a [Heroicon](https://heroicons.com), bundled at build time, or one
-  of Notepad's own icons (`np-` names, such as `np-pin`, in assets/css/app.css).
+  of OSNotepad's own icons (`np-` names, such as `np-pin`, in assets/css/app.css).
 
   ## Examples
 
@@ -1028,7 +1028,7 @@ defmodule NotepadWeb.CoreComponents do
     """
   end
 
-  # Notepad's own icons (assets/css/app.css), drawn the same way.
+  # OSNotepad's own icons (assets/css/app.css), drawn the same way.
   def icon(%{name: "np-" <> _} = assigns) do
     ~H"""
     <span class={[@name, @class]} aria-hidden="true" />

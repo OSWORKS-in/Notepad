@@ -18,7 +18,7 @@ defmodule NotepadWeb.PageController do
 
     label =
       cond do
-        signed_in? -> "Back to Notepad"
+        signed_in? -> "Back to OSNotepad"
         String.starts_with?(back, "/login") -> "Back to sign in"
         true -> "Back"
       end

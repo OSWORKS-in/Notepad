@@ -1,6 +1,6 @@
-// Notepad: one note as a PDF (export, FR-18).
+// OSNotepad: one note as a PDF (export, FR-18).
 //
-// Notepad writes the note to note.json, with its pictures beside it, and runs
+// OSNotepad writes the note to note.json, with its pictures beside it, and runs
 // osnotepad-pdf on this file. Everything below reads that JSON as data:
 // the note's text is never read as Typst markup, so nothing in a note can
 // change this page or run code.
@@ -9,10 +9,10 @@
 //   title     the note's title ("Untitled note" when it has none)
 //   meta      the grey line under the title: owner, dates, amount
 //   footer    the title, shortened, for the page footer
-//   content   the note's blocks, as Notepad stores them (Notepad.Notes.Content);
+//   content   the note's blocks, as OSNotepad stores them (Notepad.Notes.Content);
 //             a picture's "src" is a file beside note.json, with "width" in points
 //   restore   the name of a file beside note.json to attach to the PDF: the note
-//             as Notepad stores it, so the PDF can be imported back into Notepad
+//             as OSNotepad stores it, so the PDF can be imported back into OSNotepad
 
 #let note = json("note.json")
 
@@ -23,7 +23,7 @@
 #let head-fill = rgb("#eef2f8")
 #let brand = rgb("#2f54c8")
 
-// The note's fonts are bundled with Notepad, and so are Noto Sans Tamil and
+// The note's fonts are bundled with OSNotepad, and so are Noto Sans Tamil and
 // Noto Sans Devanagari, so Tamil and Hindi print on any computer. Other Indian
 // scripts use the computer's own fonts: Noto and Lohit on Linux, Nirmala UI on
 // Windows, the Sangam and Kohinoor fonts on macOS.
@@ -53,7 +53,7 @@
     note.restore,
     relationship: "source",
     mime-type: "application/json",
-    description: "This note, for importing into Notepad",
+    description: "This note, for importing into OSNotepad",
   )
 }
 #set page(
@@ -61,7 +61,7 @@
   margin: (x: 2cm, top: 2cm, bottom: 2.3cm),
   footer: context {
     set text(size: 8pt, fill: muted)
-    [Notepad · #note.footer]
+    [OSNotepad · #note.footer]
     h(1fr)
     [Page #counter(page).display() of #counter(page).final().first()]
   },
@@ -136,7 +136,7 @@
   },
 )
 
-// A block, or a list of blocks, as Notepad stores them.
+// A block, or a list of blocks, as OSNotepad stores them.
 #let render(node) = {
   if type(node) == array {
     for n in node { render(n) }

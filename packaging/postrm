@@ -1,7 +1,7 @@
 #!/bin/sh
 # osnotepad postrm.
 #
-# Uninstalling deletes everything Notepad kept on this computer: every note,
+# Uninstalling deletes everything OSNotepad kept on this computer: every note,
 # user, log and automatic backup, the secret and the group. `apt remove` and
 # `apt purge` do the same. Backups saved elsewhere are not touched.
 #

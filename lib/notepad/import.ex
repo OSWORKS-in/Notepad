@@ -2,7 +2,7 @@ defmodule Notepad.Import do
   @moduledoc """
   Imports one file (PDF, Word, Excel or CSV) as one new note.
 
-  A file Notepad exported carries the note itself, and gives it back as it
+  A file OSNotepad exported carries the note itself, and gives it back as it
   was: title, amount, formatting and pictures. Any other file is converted:
   its headings, paragraphs, lists, tables and pictures become the note's.
   What a file holds is checked from its first bytes, not from its name, and
@@ -167,7 +167,7 @@ defmodule Notepad.Import do
   end
 
   defp message(:unsupported, _),
-    do: "Notepad can import PDF, Word (.docx), Excel (.xlsx) and CSV files."
+    do: "OSNotepad can import PDF, Word (.docx), Excel (.xlsx) and CSV files."
 
   defp message(:empty, _), do: "This file is empty."
   defp message(:too_big, _), do: "This file is too large to import (the limit is 20 MB)."
@@ -197,7 +197,7 @@ defmodule Notepad.Import do
   defp message(:no_text, _),
     do: "This PDF has no text that can be read (it may be a scanned image)."
 
-  defp message(:no_pdf_tool, _), do: "PDF import is not available in this copy of Notepad."
+  defp message(:no_pdf_tool, _), do: "PDF import is not available in this copy of OSNotepad."
   defp message(:too_long, _), do: "Reading this file took too long."
   defp message(_, _), do: "This file could not be imported."
 

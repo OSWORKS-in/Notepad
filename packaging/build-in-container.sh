@@ -46,6 +46,6 @@ fi
 # Tauri names the file after the package (osnotepad_<version>_amd64.deb);
 # ship it under the same name as the other installers.
 name=$(basename "$deb")
-out="OSNOTEPAD_${name#osnotepad_}"
+out="OSNotepad_${name#osnotepad_}"
 cp "$deb" "/out/$out"
 echo "built: $out"

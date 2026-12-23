@@ -146,6 +146,9 @@ defmodule NotepadWeb.SessionControllerTest do
       assert LazyHTML.query(doc, "#login-agree") |> Enum.count() == 1
       assert LazyHTML.query(doc, "#theme-switch") |> Enum.count() == 0
       refute LazyHTML.text(doc) =~ "by OSWORKS"
+
+      # The app's name once, not "OSNotepad · OSNotepad".
+      assert doc |> LazyHTML.query("title") |> LazyHTML.text() |> String.trim() == "OSNotepad"
     end
 
     test "Remember me keeps only the username for next time", %{conn: conn} do

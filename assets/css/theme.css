@@ -1,4 +1,4 @@
-/* Notepad design tokens, after the OSWORKS Model 2 design system.
+/* OSNotepad design tokens, after the OSWORKS Model 2 design system.
 
    One set of tokens serves both themes: every colour is written as
    light-dark(<light>, <dark>), and the theme is chosen by `color-scheme` on
@@ -32,7 +32,7 @@
   --color-line-strong: light-dark(#d3d3da, #393942);
   --color-line-soft: light-dark(#efeff2, #212127);
 
-  /* The one accent: Notepad's ink blue. */
+  /* The one accent: OSNotepad's ink blue. */
   --color-brand: light-dark(oklch(49% 0.18 263), oklch(66% 0.15 263));
   --color-brand-hover: light-dark(
     color-mix(in oklab, oklch(49% 0.18 263) 86%, black),
