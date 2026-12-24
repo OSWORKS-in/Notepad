@@ -164,6 +164,12 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1
 
+      # Installs, updates and uninstalls OSNotepad on this PC while it is open.
+      - name: Test the installer
+        shell: pwsh
+        timeout-minutes: 15
+        run: ./scripts/test-windows-install.ps1
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows

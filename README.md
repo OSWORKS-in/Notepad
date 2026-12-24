@@ -200,7 +200,7 @@ scripts/build-deb.sh            # → dist/OSNotepad_0.7.0_amd64.deb
   powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.7.0_x64-setup.exe
   ```
 
-Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling deletes them, and OSNotepad's folder of every Windows user; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
+Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling closes OSNotepad and deletes them, and OSNotepad's folder of every Windows user; updating asks before it closes OSNotepad, and keeps them. See [docs/windows-build.md](docs/windows-build.md).
 
 ### macOS (`.pkg`)
 

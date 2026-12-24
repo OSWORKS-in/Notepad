@@ -38,7 +38,9 @@ Versions up to 0.5.0 were called "OSWORKS Notepad" (`osworks-notepad`). Installi
 
 Run `OSNotepad_{{VERSION}}_x64-setup.exe`. The installer is not yet code-signed, so Windows may show **"Windows protected your PC"**: choose **More info → Run anyway**.
 
-Uninstalling in **Settings → Apps** also deletes the notes, users and backups on that PC.
+To update later, run the newer setup file. If OSNotepad is open, it asks once, then saves and closes it. Notes, users and backups are kept.
+
+Uninstalling in **Settings → Apps** closes OSNotepad and also deletes the notes, users and backups on that PC.
 
 ### macOS
 
