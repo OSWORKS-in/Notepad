@@ -150,7 +150,7 @@ run pkgbuild \
   --root "$work/root" \
   --component-plist "$work/component.plist" \
   --scripts packaging/macos/scripts \
-  --identifier in.osworks.notepad \
+  --identifier in.osworks.osnotepad \
   --version "$version" \
   --install-location /Applications \
   "$out"

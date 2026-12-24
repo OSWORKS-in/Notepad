@@ -75,7 +75,8 @@ its data from `C:\ProgramData\OSWORKS Notepad` to `C:\ProgramData\OSNotepad`. If
 and stops, and the notes stay in the old folder.
 
 **To uninstall it:** **Settings → Apps → OSNotepad → Uninstall**. This also deletes `C:\ProgramData\OSNotepad`: every
-user's notes and account, the activity log and the daily backups. It cannot be undone, so first save a backup somewhere
+user's notes and account, the activity log and the daily backups. The `OSNotepad` folder in the local app data of every
+Windows user (theme, remembered sign-in name, cache and error log) goes too. It cannot be undone, so first save a backup somewhere
 else, such as a USB drive. (Running the setup file again and choosing to uninstall there keeps the data, because Windows
 cannot tell it apart from an update.)
 
@@ -86,6 +87,8 @@ cannot tell it apart from an update.)
 | Notes database, images, daily backups | `C:\ProgramData\OSNotepad` (shared by every Windows user of the PC) |
 | The app's secret (`secret_key_base`) | `C:\ProgramData\OSNotepad\secret_key_base`, made by the installer |
 | Error log (one per Windows user) | `%LOCALAPPDATA%\OSNotepad\logs\notepad.log` |
+| The window's own data: theme, remembered sign-in name, cache (one per Windows user) | `%LOCALAPPDATA%\OSNotepad` (`in.osworks.notepad` in earlier versions; the first start moves it) |
+| Working files during an export or import | `%TEMP%\OSNotepad-export-…`, deleted right after it |
 | The program | `C:\Program Files\OSNotepad` |
 
 The installer creates the data folder, lets every Windows user of the PC read and write in it, and makes the secret

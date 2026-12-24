@@ -2,8 +2,9 @@
 # osnotepad postrm.
 #
 # Uninstalling deletes everything OSNotepad kept on this computer: every note,
-# user, log and automatic backup, the secret and the group. `apt remove` and
-# `apt purge` do the same. Backups saved elsewhere are not touched.
+# user, log and automatic backup, the secret, the group, and the window's own
+# folder in each user's home. `apt remove` and `apt purge` do the same. Backups
+# and exports that people saved themselves are not touched.
 #
 # An update or a reinstall calls this with "upgrade", never "remove", and must
 # keep the data. If the package is ever renamed again, the new one has to take
@@ -13,12 +14,47 @@ set -e
 GROUP=osnotepad
 HELPER=/usr/lib/osnotepad/osnotepad-backend
 
+# The window's folder (src-tauri/src/folders.rs), its names in earlier versions,
+# and a folder for the error log that earlier versions could have made. Run with
+# the user's own rights, so that a link in a home folder can never make root
+# delete something else. A home folder that cannot be reached is left.
+clean_home() {
+  uid=$1 home=$2
+  timeout 30 setpriv --reuid="$uid" --regid=65534 --clear-groups \
+    rm -rf -- \
+    "$home/.local/share/OSNotepad" \
+    "$home/.local/share/in.osworks.notepad" \
+    "$home/.local/share/in.osworks.notepad-poc" \
+    "$home/.local/state/osnotepad" </dev/null ||
+    echo "osnotepad: could not delete OSNotepad's folders in $home" >&2
+}
+
+clean_homes() {
+  # The people of this computer: from the user list, and the owners of the
+  # folders in /home, for accounts the list does not show.
+  {
+    getent passwd | while IFS=: read -r _ _ uid _ _ home _; do
+      echo "$uid $home"
+    done
+    for home in /home/*; do
+      if [ -d "$home" ]; then stat -c '%u %n' "$home"; fi
+    done
+  } | sort -u | while read -r uid home; do
+    if [ "$uid" -ge 1000 ] && [ "$uid" -ne 65534 ] && [ -n "$home" ]; then
+      clean_home "$uid" "$home"
+    fi
+  done
+}
+
 case "$1" in
   remove|purge)
     if dpkg-statoverride --list "$HELPER" >/dev/null 2>&1; then
       dpkg-statoverride --remove "$HELPER"
     fi
     rm -rf /var/lib/osnotepad /etc/osnotepad
+    clean_homes || true
+    # Working files of an export or import that a crash left behind.
+    rm -rf /tmp/OSNotepad-export-* /tmp/notepad-export-[0-9]*
     if getent group "$GROUP" >/dev/null; then
       groupdel "$GROUP" || true
     fi

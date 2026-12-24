@@ -22,15 +22,19 @@ Open **OSNotepad** from the applications menu, or run `osnotepad` in a terminal.
 
 Versions up to 0.5.0 were called "OSWORKS Notepad" (`osworks-notepad`). Installing this one replaces them and moves the notes across.
 
-**Uninstalling also deletes the notes, users and backups on that computer.** Save a backup to a USB drive first if you want to keep them.
+**Uninstalling (`sudo apt remove osnotepad`) also deletes the notes, users and backups on that computer**, and OSNotepad's folder in every user's home. Save a backup to a USB drive first if you want to keep them.
 
 ### Windows
 
 Run `OSNotepad_{{VERSION}}_x64-setup.exe`. The installer is not yet code-signed, so Windows may show **"Windows protected your PC"**: choose **More info → Run anyway**.
 
+Uninstalling in **Settings → Apps** also deletes the notes, users and backups on that PC.
+
 ### macOS
 
 Open the `.pkg` file. The package is not yet signed with an Apple Developer ID, so the first time macOS says it cannot verify it: open **System Settings → Privacy & Security**, choose **Open Anyway**, then open the `.pkg` again.
+
+To uninstall, run `sudo osnotepad uninstall` in Terminal. It asks first, then deletes the app with the notes, users and backups on that Mac. Dragging the app to the Bin leaves the data.
 
 ### Check the download (optional)
 

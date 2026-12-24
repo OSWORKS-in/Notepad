@@ -3,7 +3,7 @@
   "productName": "osnotepad",
   "mainBinaryName": "osnotepad-app",
   "version": "0.7.0",
-  "identifier": "in.osworks.notepad",
+  "identifier": "in.osworks.osnotepad",
   "build": {
     "frontendDist": "splash",
     "beforeDevCommand": "mkdir -p src-tauri/target/rel",
@@ -60,6 +60,7 @@
         ],
         "preInstallScript": "../packaging/preinst",
         "postInstallScript": "../packaging/postinst",
+        "preRemoveScript": "../packaging/prerm",
         "postRemoveScript": "../packaging/postrm",
         "desktopTemplate": "../packaging/osnotepad.desktop"
       }

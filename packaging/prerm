@@ -1,0 +1,53 @@
+#!/bin/sh
+# osnotepad prerm.
+#
+# Uninstalling deletes all of OSNotepad's data (see postrm). An app still open,
+# for any user of the computer, would go on writing to its folders and leave some
+# of them behind, so it is closed first. An update calls this with "upgrade" and
+# leaves it open.
+set -e
+
+# The process ids of the window and the backend.
+running() {
+  for proc in /proc/[0-9]*; do
+    # The program's path; where that cannot be read (no ptrace rights, as in
+    # a container), the first word of its command line.
+    prog=$(readlink "$proc/exe" 2>/dev/null || true)
+    if [ -z "$prog" ]; then
+      prog=$(tr '\0' '\n' < "$proc/cmdline" 2>/dev/null | head -n 1 || true)
+    fi
+    case $prog in
+      /usr/lib/osnotepad/* | /usr/bin/osnotepad-app*) echo "${proc#/proc/}" ;;
+    esac
+  done
+}
+
+stop_app() {
+  [ -n "$(running)" ] || return 0
+  echo "Closing OSNotepad."
+  for signal in TERM KILL; do
+    for try in 1 2 3 4 5; do
+      pids=$(running)
+      if [ -z "$pids" ]; then
+        # The web view's own processes end just after the window.
+        sleep 1
+        return 0
+      fi
+      # shellcheck disable=SC2086
+      kill -s "$signal" $pids 2>/dev/null || true
+      sleep 1
+    done
+  done
+  echo "osnotepad: OSNotepad could not be closed; some of its files may stay." >&2
+}
+
+case "$1" in
+  remove)
+    stop_app
+    ;;
+
+  upgrade|deconfigure|failed-upgrade)
+    ;;
+esac
+
+exit 0

@@ -16,7 +16,8 @@
 ;      for administrator rights itself. Uninstalling removes the shortcut.
 ;
 ; Uninstalling deletes the data folder with every note, user and automatic
-; backup in it, like the Linux package. Updating must not, and Tauri's installer
+; backup in it, and OSNotepad's own folder in the local app data of every Windows
+; user, like the Linux package. Updating must not, and Tauri's installer
 ; updates by running the old uninstaller first, without /UPDATE. It then runs
 ; uninstall.exe where it is, while an uninstall that a person starts runs from a
 ; renamed copy in the temp folder. So the data is deleted only from such a copy.
@@ -97,15 +98,86 @@
   Delete "$SMPROGRAMS\OSNotepad Recovery.lnk"
 !macroend
 
+; Deletes a folder. "rd" removes a link inside it, never what the link points to.
+; The web view may hold its files for a moment after the app closed: try again.
+!macro OSN_DELETE_FOLDER PATH
+  ${For} $R5 1 5
+    ${IfNot} ${FileExists} "${PATH}\*.*"
+      ${ExitFor}
+    ${EndIf}
+    ${If} $R5 > 1
+      Sleep 1000
+    ${EndIf}
+    nsExec::Exec '"$SYSDIR\cmd.exe" /d /c rd /s /q "${PATH}"'
+    Pop $R4
+  ${Next}
+!macroend
+
+; Deletes working folders that a crash left in a user's temp folder.
+!macro OSN_DELETE_TEMP PATTERN
+  FindFirst $R3 $R2 "$R6\Temp\${PATTERN}"
+  ${DoWhile} $R2 != ""
+    !insertmacro OSN_DELETE_FOLDER "$R6\Temp\$R2"
+    FindNext $R3 $R2
+  ${Loop}
+  FindClose $R3
+!macroend
+
+!define OSN_PROFILES "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"
+
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
   ${AndIf} $EXEFILE != "uninstall.exe"
   ${AndIf} $EXEDIR != $INSTDIR
     Push $R9
+    Push $R8
+    Push $R7
+    Push $R6
+    Push $R5
+    Push $R4
+    Push $R3
+    Push $R2
+
     ReadEnvStr $R9 ProgramData
     StrCmp $R9 "" 0 +2
       StrCpy $R9 "C:\ProgramData"
     RMDir /r "$R9\OSNotepad"
+
+    ; Every Windows user: the window's data and the error log (OSNotepad), and
+    ; the window's data under its names in earlier versions.
+    SetRegView 64
+    StrCpy $R8 0
+    ${Do}
+      EnumRegKey $R7 HKLM "${OSN_PROFILES}" $R8
+      ${If} $R7 == ""
+        ${ExitDo}
+      ${EndIf}
+      IntOp $R8 $R8 + 1
+      ReadRegStr $R6 HKLM "${OSN_PROFILES}\$R7" "ProfileImagePath"
+      ${If} $R6 != ""
+        ExpandEnvStrings $R6 "$R6\AppData\Local"
+        !insertmacro OSN_DELETE_FOLDER "$R6\OSNotepad"
+        !insertmacro OSN_DELETE_FOLDER "$R6\in.osworks.notepad"
+        !insertmacro OSN_DELETE_FOLDER "$R6\in.osworks.notepad-poc"
+        !insertmacro OSN_DELETE_TEMP "OSNotepad-export-*"
+        !insertmacro OSN_DELETE_TEMP "notepad-export-*"
+      ${EndIf}
+    ${Loop}
+
+    ; What the installer remembered: the install folder and the language.
+    SetShellVarContext all
+    DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty SHCTX "${MANUKEY}"
+    DeleteRegKey HKCU "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty HKCU "${MANUKEY}"
+
+    Pop $R2
+    Pop $R3
+    Pop $R4
+    Pop $R5
+    Pop $R6
+    Pop $R7
+    Pop $R8
     Pop $R9
   ${EndIf}
 !macroend

@@ -67,11 +67,17 @@ defmodule Notepad.Export.Files do
     end
   end
 
-  @doc "A new private folder for an export's working files."
+  @doc """
+  A new private folder for the working files of an export or import. The caller
+  deletes it. Uninstalling deletes any left by a crash, by the start of the name
+  (packaging/postrm, packaging/windows/hooks.nsh, packaging/osnotepad).
+  """
   @spec temp_dir() :: String.t()
   def temp_dir do
-    dir = Path.join(System.tmp_dir!(), "notepad-export-#{System.unique_integer([:positive])}")
-    File.mkdir_p!(dir)
+    # Random, because every user of the computer shares /tmp on Linux.
+    suffix = Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
+    dir = Path.join(System.tmp_dir!(), "OSNotepad-export-#{suffix}")
+    File.mkdir!(dir)
     File.chmod(dir, 0o700)
     dir
   end
