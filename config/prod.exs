@@ -16,7 +16,8 @@ case System.get_env("NOTEPAD_REGISTRATION_URL") do
 
   # GitHub passes a repository variable that is not set as an empty value.
   missing when missing in [nil, ""] ->
-    raise "NOTEPAD_REGISTRATION_URL is missing. Set it in .env (see .env.example) before building."
+    raise "NOTEPAD_REGISTRATION_URL is missing. Set it in .env (see .env.example) before building, " <>
+            "or on GitHub as the repository variable of the same name."
 
   other ->
     raise "NOTEPAD_REGISTRATION_URL must start with https:// for a build, got: #{other}"

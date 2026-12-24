@@ -14,8 +14,9 @@ every installer on GitHub and publishes them; no Windows PC or Mac is needed.
 | `OSNotepad_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
 | `OSNotepad_<version>_aarch64.pkg` | Macs with Apple Silicon |
 | `OSNotepad_<version>_x64.pkg` | Intel Macs |
+| `install.sh` | Linux: one command that downloads, checks and installs the `.deb` ([`scripts/install.sh`](../scripts/install.sh)) |
 
-Each file also gets a `.sha256` checksum file. GitHub adds the source code
+Each installer also gets a `.sha256` checksum file. GitHub adds the source code
 (zip and tar.gz) by itself. The release text comes from
 [`.github/release-notes.md`](../.github/release-notes.md), followed by the list of
 pull requests merged since the last release.
@@ -24,8 +25,9 @@ pull requests merged since the last release.
 
 The installers are built with the registration service's address in them. Set it once on GitHub: **Settings →
 Secrets and variables → Actions → Variables → New repository variable**, name `NOTEPAD_REGISTRATION_URL`, value the
-service's `https://` address. Without it, every build stops with "NOTEPAD_REGISTRATION_URL is missing". Local
-builds read it from `.env` instead (see `.env.example`).
+service's `https://` address. The Linux, Windows and macOS builds all read this one variable. Without it, each of them
+stops at its first step, "Check the registration address". Local builds read it from `.env` instead (see
+`.env.example`).
 
 ## Steps
 
@@ -83,13 +85,10 @@ The Windows and macOS installers are not yet signed, so:
 - **macOS** says it cannot verify the package the first time: **System Settings →
   Privacy & Security → Open Anyway**. Removing it needs an Apple Developer ID
   (Apple Developer Program) to sign and notarize the package.
-- **Linux** shows no warning when the `.deb` is installed from `/tmp`, as the
-  README and the release text say. Installed straight from a private home folder,
-  apt ends with "Download is performed unsandboxed as root … couldn't be accessed
-  by user '_apt'". That is not an error, and the install still completes: apt
-  read the file as root, because its own user may not enter that folder. apt
-  decides this before it opens the package, so nothing in the `.deb` can
-  prevent it.
+- **Linux** shows no warning with the install command in the README and the release text, or when the `.deb` is
+  installed from `/tmp`. Only `apt install` straight from a private home folder ends with "Download is performed
+  unsandboxed as root". The install is complete then too, but people read it as an error, so give them the
+  command. apt decides this before it opens the package, so nothing in the `.deb` can prevent it.
 
-  Updates are installed by downloading the newer `.deb`; `apt upgrade` does not
+  Updates are installed by running the command again; `apt upgrade` does not
   find them, because OSNotepad has no apt repository yet.

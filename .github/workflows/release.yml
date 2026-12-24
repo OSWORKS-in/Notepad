@@ -1,7 +1,8 @@
 name: Release
 
 # Publishes a GitHub release of OSNotepad with the installers for Linux, Windows
-# and macOS (Apple Silicon and Intel), each with a .sha256 checksum file.
+# and macOS (Apple Silicon and Intel), each with a .sha256 checksum file, and
+# install.sh, which downloads and installs the .deb on Linux.
 #
 # Starts when a version tag such as v0.2.1 is pushed to OSWORKS-in/Notepad:
 #
@@ -45,6 +46,18 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # Without the address the build would only stop after several minutes.
+      - name: Check the registration address
+        shell: bash
+        run: |
+          case "$NOTEPAD_REGISTRATION_URL" in
+            https://?*) ;;
+            *)
+              echo "::error::The repository variable NOTEPAD_REGISTRATION_URL is missing or does not start with https://. Set it in Settings → Secrets and variables → Actions → Variables."
+              exit 1
+              ;;
+          esac
+
       - name: Check the tag name
         run: |
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -254,6 +267,10 @@ jobs:
             fi
             sha256sum "$f" > "$f.sha256"
           done
+          # The one-command install for Linux, for exactly this version.
+          sed "s/{{VERSION}}/$VERSION/g" ../scripts/install.sh > install.sh
+          grep -qx "VERSION=\"$VERSION\"" install.sh
+          bash -n install.sh
           ls -l
 
       - name: Write the release notes
