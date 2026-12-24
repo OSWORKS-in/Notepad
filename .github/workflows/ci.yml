@@ -118,6 +118,18 @@ jobs:
       # variable NOTEPAD_REGISTRATION_URL (Settings → Secrets and variables → Actions).
       NOTEPAD_REGISTRATION_URL: ${{ vars.NOTEPAD_REGISTRATION_URL }}
     steps:
+      # Without the address the build would only stop after several minutes.
+      - name: Check the registration address
+        shell: bash
+        run: |
+          case "$NOTEPAD_REGISTRATION_URL" in
+            https://?*) ;;
+            *)
+              echo "::error::The repository variable NOTEPAD_REGISTRATION_URL is missing or does not start with https://. Set it in Settings → Secrets and variables → Actions → Variables."
+              exit 1
+              ;;
+          esac
+
       - uses: actions/checkout@v4
       - name: Build the .deb in a Debian 12 container
         run: scripts/build-deb.sh

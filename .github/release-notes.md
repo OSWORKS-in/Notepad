@@ -11,14 +11,24 @@ Choose the file for your computer under **Assets** below.
 
 ### Linux
 
+Open a terminal and run this command. It downloads OSNotepad, checks the download and installs it:
+
+```sh
+wget -qO- https://github.com/OSWORKS-in/Notepad/releases/download/v{{VERSION}}/install.sh | bash
+```
+
+If nothing appears, the computer could not reach GitHub: check the internet connection and run it again.
+
+Or download the `.deb` below and install it yourself:
+
 ```sh
 install -m 644 ~/Downloads/OSNotepad_{{VERSION}}_amd64.deb /tmp/
 sudo apt install /tmp/OSNotepad_{{VERSION}}_amd64.deb
 ```
 
-The first line copies the file to where apt can read it. Installing straight from Downloads works too, but apt then shows the notice "Download is performed unsandboxed as root". That is not an error: the install still completes.
+The first line puts the file where apt can read it.
 
-Open **OSNotepad** from the applications menu, or run `osnotepad` in a terminal. To update later, close OSNotepad and install the newer `.deb` the same way. Notes, users, history and backups are kept.
+Open **OSNotepad** from the applications menu, or run `osnotepad` in a terminal. To update later, close OSNotepad and install the newer version the same way. Notes, users, history and backups are kept.
 
 Versions up to 0.5.0 were called "OSWORKS Notepad" (`osworks-notepad`). Installing this one replaces them and moves the notes across.
 

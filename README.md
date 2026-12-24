@@ -108,16 +108,28 @@ Each file has a `.sha256` file next to it for checking the download, for example
 
 Built for aBCOS (Debian 13, Xfce) and tested on Debian 12.
 
-**Install.** Copy the downloaded file to `/tmp`, then install it from there. Give apt the full path (a bare file name is read as a package name):
+**Install.** Open a terminal and run this command. It downloads the latest release, checks the download, installs it and deletes
+the downloaded file:
+
+```sh
+wget -qO- https://github.com/OSWORKS-in/Notepad/releases/latest/download/install.sh | bash
+```
+
+If nothing appears, the computer could not reach GitHub: check the internet connection and run it again.
+
+With a `.deb` that is already on the computer, for example one you built, run the same script from this folder:
+
+```sh
+bash scripts/install.sh dist/OSNotepad_0.7.0_amd64.deb
+```
+
+Or use apt yourself. The first line puts the file where apt can read it; give apt the full path, because a bare file name is
+read as a package name:
 
 ```sh
 install -m 644 ~/Downloads/OSNotepad_0.7.0_amd64.deb /tmp/
 sudo apt install /tmp/OSNotepad_0.7.0_amd64.deb
 ```
-
-> **Why the copy?** apt reads the file as its own limited user, `_apt`, which cannot look inside a private home folder. Installing
-> straight from Downloads works too, but apt then ends with "Notice: Download is performed unsandboxed as root … couldn't be
-> accessed by user '_apt'". That notice is not an error: the install still completes, and there is nothing to repeat.
 
 **Open.** Use **OSNotepad** in the applications menu (Office), or a terminal:
 
@@ -125,18 +137,11 @@ sudo apt install /tmp/OSNotepad_0.7.0_amd64.deb
 osnotepad
 ```
 
-**Update.** Close OSNotepad, then copy and install the newer `.deb` the same way. Notes, users, history and backups are kept:
+**Update.** Close OSNotepad, then install the newer version the same way, with the same command. Notes, users, history and
+backups are kept. The script also installs a rebuild with the same version number (with apt, add `--reinstall`), and refuses an
+older version than the one installed. To see the installed version:
 
 ```sh
-# A newer version (for example 0.7.1 over 0.7.0)
-install -m 644 ~/Downloads/OSNotepad_0.7.1_amd64.deb /tmp/
-sudo apt install /tmp/OSNotepad_0.7.1_amd64.deb
-
-# A rebuild with the same version number: apt skips it unless told to reinstall
-install -m 644 ~/Downloads/OSNotepad_0.7.0_amd64.deb /tmp/
-sudo apt install --reinstall /tmp/OSNotepad_0.7.0_amd64.deb
-
-# Check the installed version
 dpkg -s osnotepad | grep '^Version'
 ```
 

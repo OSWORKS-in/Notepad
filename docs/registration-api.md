@@ -5,8 +5,9 @@
 The contract between OSNotepad (`Notepad.Registration.Client`) and the OSWORKS registration service. It covers parts B
 and C of the change request of 19 Dec 2026 and the service requirements SV-01 to SV-08.
 
-- **Base URL:** `https://test.osworks.in`, OSWORKS's own domain. OSNotepad reads it from
-  `NOTEPAD_REGISTRATION_URL` in `.env` (see `.env.example`), and every build puts it into the installed app. Set in
+- **Base URL:** the service's `https://` address. OSNotepad reads it from `NOTEPAD_REGISTRATION_URL`: in `.env` on a
+  developer's computer (see `.env.example`), and as the repository variable of that name on GitHub (see
+  [releasing.md](releasing.md)). Every build puts it into the installed app. Set in
   the shell, the same variable points a development run at a local service.
 - **Transport:** HTTPS. Bodies are JSON both ways (`Content-Type: application/json`).
 - **Timeouts and retries:** OSNotepad waits 5 s to connect and 10 s for an answer. It never retries by itself: an
