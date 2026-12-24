@@ -324,6 +324,19 @@ defmodule Notepad.ExportTest do
       assert {:error, _} = export(user, :csv, :all, "relative/path")
     end
 
+    test "the working folder has OSNotepad's name, is private, and is never shared" do
+      dirs = [first, second] = [Files.temp_dir(), Files.temp_dir()]
+      on_exit(fn -> Enum.each(dirs, &File.rm_rf!/1) end)
+
+      # Uninstalling finds folders left by a crash by this name.
+      assert Path.basename(first) =~ ~r/\AOSNotepad-export-[0-9a-f]{16}\z/
+      assert first != second
+
+      if match?({:unix, _}, :os.type()) do
+        assert Bitwise.band(File.stat!(first).mode, 0o777) == 0o700
+      end
+    end
+
     test "file names are safe on every system" do
       assert Files.note_name(4, "a/b\\c:d*e?f\"g<h>i|j", "pdf") == "4 - a-b-cdefghi-j.pdf"
       assert Files.note_name(5, "\u202Eevil\u0007", "txt") == "5 - evil.txt"

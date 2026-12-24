@@ -17,6 +17,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folders;
+
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
@@ -94,13 +96,16 @@ fn main() {
 fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
     let allowed = shell.clone();
 
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("OSNotepad")
         .inner_size(WIDTH, HEIGHT)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .visible(false)
-        .on_navigation(move |url| allowed_url(url, allowed.port.load(Ordering::SeqCst)))
-        .build()?;
+        .on_navigation(move |url| allowed_url(url, allowed.port.load(Ordering::SeqCst)));
+    if let Some(folder) = folders::window_data(app) {
+        builder = builder.data_directory(folder);
+    }
+    let window = builder.build()?;
 
     // The window first gets a size that fits the screen, for when the user
     // restores it, and then opens maximized over the desktop's free area.
@@ -409,7 +414,8 @@ fn release_command(app: &AppHandle) -> Command {
             .unwrap_or_default()
     });
     // The install folder is not writable for a normal user, so anything the
-    // release writes at run time (and a crash dump) goes to the user's temp.
+    // release writes at run time goes to the user's temp. A crash dump is never
+    // written: it would hold the text of notes, and stay there for good.
     let temp = std::env::temp_dir();
     let mut command = elixirkit::release(dir.join("rel"), "notepad");
     command
@@ -419,6 +425,7 @@ fn release_command(app: &AppHandle) -> Command {
         // when unset; a fresh random value is simpler and never shared.
         .env("RELEASE_COOKIE", launch_token())
         .env("RELEASE_TMP", &temp)
+        .env("ERL_CRASH_DUMP_SECONDS", "0")
         .current_dir(&temp);
 
     #[cfg(windows)]

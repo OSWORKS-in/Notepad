@@ -150,9 +150,9 @@ its old group); your notes are not touched:
 sudo apt purge osworks-notepad   # or notepad-poc, from 0.3.0 or earlier
 ```
 
-**Uninstall.** This also deletes the data: every user's notes and account, the activity log, the daily backups and the
-secret. **It cannot be undone**, so first save a backup somewhere else, such as a USB drive (Backup page), if you want to keep
-anything:
+**Uninstall.** This also deletes the data: every user's notes and account, the activity log, the error log, the daily
+backups, the secret, and OSNotepad's folder in each user's home. **It cannot be undone**, so first save a backup somewhere
+else, such as a USB drive (Backup page), if you want to keep anything:
 
 ```sh
 sudo apt remove osnotepad
@@ -162,8 +162,19 @@ sudo apt remove osnotepad
 - Going back to 0.5.0 or earlier does: apt removes `osnotepad` first. Save a backup, install the old version, then restore it.
 - If OSNotepad is registered (Account → Registration), unregister first: uninstalling does not remove the registration from the
   OSWORKS service.
-- Two small folders stay in each user's home, with no notes in them: the error log in `~/.local/state/osnotepad` and the
-  window's cache in `~/.local/share/in.osworks.notepad`.
+- If OSNotepad is open, for any user of the computer, uninstalling closes it.
+- Backups and exports you saved yourself, on a USB drive or in Documents for example, are not deleted.
+- A home folder that cannot be reached at that moment (locked by encryption, or on a network) keeps its small OSNotepad
+  folder. It holds the theme, the remembered sign-in name and a cache, no notes.
+
+**The folders OSNotepad makes:**
+
+| Folder | What is in it |
+|---|---|
+| `/var/lib/osnotepad` | The notes database with its pictures and users, the daily backups, and the error log (`logs/notepad.log`) |
+| `/etc/osnotepad` | The secret made for this computer |
+| `~/.local/share/OSNotepad` | The window's own data for each user: theme, remembered sign-in name, cache. No notes. Earlier versions called it `in.osworks.notepad`; the first start moves it |
+| `/tmp/OSNotepad-export-…` | Working files during an export or import, deleted right after it |
 
 **Build it yourself** (needs Docker):
 
@@ -184,7 +195,7 @@ scripts/build-deb.sh            # → dist/OSNotepad_0.7.0_amd64.deb
   powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.7.0_x64-setup.exe
   ```
 
-Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling deletes them; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
+Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling deletes them, and OSNotepad's folder of every Windows user; updating keeps them. See [docs/windows-build.md](docs/windows-build.md).
 
 ### macOS (`.pkg`)
 
@@ -199,7 +210,7 @@ Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of th
   scripts/build-macos.sh   # → dist/OSNotepad_0.7.0_aarch64.pkg
   ```
 
-The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, shared by every user of the Mac. Dragging the app to the Bin leaves them; [docs/macos-build.md](docs/macos-build.md#2-install) has the command that removes everything. See [docs/macos-build.md](docs/macos-build.md).
+The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, shared by every user of the Mac. **To uninstall it,** run `sudo osnotepad uninstall` in Terminal: it asks first, then deletes the app and all of its data. Dragging the app to the Bin leaves the data. See [docs/macos-build.md](docs/macos-build.md).
 
 ## Forgot your password?
 

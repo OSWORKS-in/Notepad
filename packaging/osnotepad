@@ -1,7 +1,9 @@
 #!/bin/sh
 # OSNotepad from a terminal.
 #
-#   osnotepad   opens the app
+#   osnotepad             opens the app
+#   osnotepad uninstall   macOS, with sudo: deletes the app and all of its data
+#                         (on Linux: apt remove osnotepad)
 #
 # It also holds the support recovery tool, for OSWORKS technical support only
 # (see OSWORKS's internal support guide).
@@ -47,6 +49,89 @@ if [ "$1" = "recover-admin" ]; then
     env -i PATH=/usr/bin:/bin HOME=/usr/lib/osnotepad LANG=C.UTF-8 \
     RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
     "$rel" eval "$eval_expr" "$@"
+fi
+
+# macOS has no uninstaller, and tells an app nothing when it is dragged to the
+# Bin. This deletes what the Linux package's prerm and postrm delete.
+if [ "$1" = "uninstall" ]; then
+  if [ "$(uname -s)" != Darwin ]; then
+    echo "To uninstall OSNotepad and delete all of its data: sudo apt remove osnotepad" >&2
+    exit 1
+  fi
+  if [ "$(id -u)" != 0 ]; then
+    echo "Run it with administrator rights: sudo osnotepad uninstall" >&2
+    exit 1
+  fi
+
+  cat <<'TEXT'
+This deletes OSNotepad from this Mac, together with ALL of its data: every
+person's notes, pictures and account, the activity log and the daily backups.
+It cannot be undone. To keep anything, first save a backup on a USB drive
+(Backup page). Backups and exports you saved yourself are not deleted.
+
+TEXT
+  printf 'Type "delete" to go on: '
+  read -r answer || answer=
+  if [ "$answer" != "delete" ]; then
+    echo "Nothing was deleted."
+    exit 1
+  fi
+  cd / || exit 1
+
+  # Close it for every user, so that nothing is written again afterwards.
+  for signal in TERM TERM TERM KILL KILL; do
+    pkill -"$signal" -f "^/Applications/OSNotepad.app/" || break
+    sleep 1
+  done
+
+  left=0
+  gone() {
+    for path in "$@"; do
+      if [ -e "$path" ]; then
+        echo "Could not delete: $path" >&2
+        left=1
+      fi
+    done
+  }
+
+  data="/Library/Application Support/OSNotepad"
+  rm -rf "$data" /Applications/OSNotepad.app
+  gone "$data" /Applications/OSNotepad.app
+
+  # Each person's own folders, with that person's rights: a link in a home
+  # folder can then never make the administrator delete something else.
+  for home in /Users/*; do
+    [ -d "$home/Library" ] || continue
+    uid=$(ls -ldn "$home" | awk '{print $3}')
+    [ "$uid" -ge 500 ] || continue
+    lib="$home/Library"
+    set -- "$lib/Logs/OSNotepad"
+    # The identifier, and those of earlier versions: macOS names folders by it.
+    for id in in.osworks.osnotepad in.osworks.notepad in.osworks.notepad-poc; do
+      set -- "$@" "$lib/WebKit/$id" "$lib/Caches/$id" "$lib/HTTPStorages/$id" \
+        "$lib/HTTPStorages/$id.binarycookies" "$lib/Cookies/$id.binarycookies" \
+        "$lib/Saved Application State/$id.savedState" "$lib/Preferences/$id.plist"
+    done
+    sudo -u "#$uid" rm -rf "$@" </dev/null
+    gone "$@"
+  done
+
+  # Working files of an export or import that a crash left behind.
+  rm -rf /private/var/folders/*/*/T/OSNotepad-export-* \
+    /private/var/folders/*/*/T/notepad-export-[0-9]*
+
+  for id in in.osworks.osnotepad in.osworks.notepad; do
+    pkgutil --forget "$id" >/dev/null 2>&1
+  done
+  rm -f /usr/local/bin/osnotepad
+
+  if [ "$left" = 1 ]; then
+    echo "OSNotepad was deleted, except for the folders above. macOS may protect them:" >&2
+    echo "delete them in the Finder, signed in as their owner." >&2
+    exit 1
+  fi
+  echo "OSNotepad and all of its data were deleted."
+  exit 0
 fi
 
 if [ "$(uname -s)" = Darwin ]; then

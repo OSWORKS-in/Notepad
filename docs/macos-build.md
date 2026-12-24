@@ -75,15 +75,17 @@ give to other people, build on GitHub, or install Erlang/OTP from <https://githu
 `/Library/Application Support/OSNotepad`, then removes the old app and its `osworks-notepad` command. It stops if the old
 app is open.
 
-**To uninstall it.** macOS has no uninstaller, and dragging the app to the Bin leaves its data on the Mac. To remove the
-app **and every user's notes, accounts, activity log and daily backups**, close OSNotepad and run this in Terminal. It cannot
-be undone, so first save a backup somewhere else, such as a USB drive:
+**To uninstall it,** run this in Terminal. It deletes the app **and every user's notes, accounts, activity log and daily
+backups**, and OSNotepad's folders in each user's Library. It cannot be undone, so it asks first; save a backup somewhere
+else, such as a USB drive, to keep anything:
 
 ```sh
-sudo rm -rf "/Applications/OSNotepad.app" "/Library/Application Support/OSNotepad"
-sudo rm -f /usr/local/bin/osnotepad
-sudo pkgutil --forget in.osworks.notepad
+sudo osnotepad uninstall
 ```
+
+macOS has no uninstaller of its own, and dragging the app to the Bin leaves the data on the Mac. If that was already done,
+the command above still works. If macOS does not let the command delete a folder in another person's Library, it names the
+folder.
 
 ## 3. Where the data is
 
@@ -92,6 +94,8 @@ sudo pkgutil --forget in.osworks.notepad
 | Notes database, images, daily backups | `/Library/Application Support/OSNotepad` (shared by every user of the Mac) |
 | The app's secret (`secret_key_base`) | `/Library/Application Support/OSNotepad/secret_key_base`, made by the installer |
 | Error log (one per macOS user) | `~/Library/Logs/OSNotepad/notepad.log` |
+| The window's own data: theme, remembered sign-in name, cache (one per macOS user) | `in.osworks.osnotepad` in the WebKit, Caches and HTTPStorages folders of `~/Library`. macOS names these after the app's identifier (`in.osworks.notepad` in earlier versions; the first start moves them) |
+| Working files during an export or import | `OSNotepad-export-…` in the user's temporary folder, deleted right after it |
 | The program | `/Applications/OSNotepad.app` |
 
 The installer creates the data folder for the `staff` group, which every person who signs in to a Mac belongs to,
@@ -102,7 +106,7 @@ with the `NOTEPAD_DATA_DIR`, `NOTEPAD_SECRET_FILE` and `NOTEPAD_LOG_DIR` environ
 **Backups and CSV export:** drives mounted under `/Volumes` (USB sticks, SD cards, other disks) are offered with one
 click, and the folder field starts in the user's own folder (`/Users/<name>`).
 
-To start again from nothing (for a test), uninstall it with the commands in section 2, and install again.
+To start again from nothing (for a test), uninstall it as in section 2, and install again.
 
 ## 4. How macOS differs from the Linux package
 

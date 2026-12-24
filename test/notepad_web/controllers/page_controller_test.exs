@@ -115,6 +115,10 @@ defmodule NotepadWeb.PageControllerTest do
       assert stored =~ "your own order"
       assert stored =~ "Windows, Linux or macOS"
 
+      security = section.(~p"/privacy", "privacy-security")
+      assert security =~ "error log is stored with OSNotepad's data on Linux"
+      refute security =~ ".local/state"
+
       visible = section.(~p"/privacy", "privacy-visible")
       assert visible =~ "an Admin can duplicate any note, including yours"
       assert visible =~ "is not visible to you"

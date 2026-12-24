@@ -87,12 +87,13 @@ if config_env() == :prod do
         pool_size: String.to_integer(System.get_env("POOL_SIZE", "10"))
   end
 
-  # Warnings and errors (a save that failed, and why) go to a small log file
-  # of the OS user running the app, so there is something to read when a
-  # problem is reported: $XDG_STATE_HOME/osnotepad/notepad.log, else
-  # ~/.local/state/osnotepad/notepad.log. At most 3 files of 1 MB; it never
-  # holds the text of a note. On Windows: %LOCALAPPDATA%\OSNotepad\logs;
-  # on macOS: ~/Library/Logs/OSNotepad.
+  # Warnings and errors (a save that failed, and why) go to a small log file, so
+  # there is something to read when a problem is reported. At most 3 files of
+  # 1 MB; it never holds the text of a note. On Linux it is in the data folder,
+  # the only place the backend (with the `osnotepad` group and no home folder of
+  # its own) can always write: /var/lib/osnotepad/logs/notepad.log, one for the
+  # computer. Elsewhere each OS user has one: %LOCALAPPDATA%\OSNotepad\logs on
+  # Windows, ~/Library/Logs/OSNotepad on macOS.
   log_dir =
     cond do
       dir = System.get_env("NOTEPAD_LOG_DIR") ->
@@ -109,11 +110,7 @@ if config_env() == :prod do
         ])
 
       true ->
-        Path.join(
-          System.get_env("XDG_STATE_HOME") ||
-            Path.join(System.user_home() || "/tmp", ".local/state"),
-          "osnotepad"
-        )
+        Path.join(data_dir, "logs")
     end
 
   if File.mkdir_p(log_dir) == :ok do

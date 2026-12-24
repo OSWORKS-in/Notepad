@@ -20,6 +20,8 @@ if [ -d "$OLD_DATA" ]; then
 fi
 rm -rf "$OLD_APP"
 rm -f /usr/local/bin/osworks-notepad
+# The installer's record under the identifier used before 0.7.0.
+pkgutil --forget in.osworks.notepad >/dev/null 2>&1 || true
 
 # The database lives here, shared by every person who signs in to this Mac:
 # they are all in the "staff" group, and others get nothing. On macOS a new
