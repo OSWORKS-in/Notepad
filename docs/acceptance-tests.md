@@ -356,6 +356,9 @@ and the Windows and macOS installers.
   real Windows PC or Mac.
 - **Installing and building** (24 December 2026, DT-37 to DT-40): one command installs OSNotepad on Linux without the apt
   notice, the builds on GitHub check the registration address first, and the tests wait longer for background work.
+- **Uninstalling on Windows while OSNotepad is open** (24 December 2026, DT-41 to DT-45): it failed on a real laptop. The
+  installer and the uninstaller now close OSNotepad themselves. The new steps ran in Wine; the test on a real Windows PC
+  runs with the next build on GitHub.
 
 The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
 (`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
@@ -403,3 +406,8 @@ apps. The names "Windows" and "macOS" were checked only with test data.
 | DT-38 | The one command when something is wrong | A clear message, and nothing is changed | The same containers: wrong checksum, damaged or missing file, another package, an older version, no administrator rights, OSNotepad open | **Pass.** |
 | DT-39 | The package job on GitHub has the registration address (DT-21) | The job checks the address first, and the `.deb` contains it | The job on GitHub with `NOTEPAD_REGISTRATION_URL` set; then the `.deb` was unpacked and searched | **Pass.** The address is in the release's settings, and the old one is nowhere in the package. The package was not installed. |
 | DT-40 | Automated tests on a slow computer | A test waits for a backup, export or import to finish | The admin page tests with a wait of 1 ms, then of 5 seconds; then all tests on SQLite and PostgreSQL 17 | **Pass.** With 1 ms they failed as they had once on GitHub, where the wait was 100 ms. With 5 seconds: 407 tests on each, no failures, one skipped on PostgreSQL. |
+| DT-41 | Uninstall on a real Windows laptop with OSNotepad open | OSNotepad closes and is removed | The 0.7.0 setup file of 24 December 2026, before the change below | **Fail.** The uninstaller asked "OSNotepad is running! Click OK to kill it", then stopped with "Failed to kill OSNotepad". The program and the notes stayed; the "OSNotepad Recovery" shortcut was already gone. Windows' reason for the failure is not known. |
+| DT-42 | Uninstall on Windows with OSNotepad open, after the change | No question; OSNotepad closes, and everything of it is deleted | The real setup file's steps with stand-in programs, in Wine: OSNotepad not open, closing normally, not reacting, and with only its backend left; several Windows users | **Pass in Wine.** Another app's `erl.exe` kept running, and other apps' folders and saved backups were not touched. To confirm on Windows. |
+| DT-43 | OSNotepad cannot be closed | A clear message with Retry and Cancel; nothing is deleted before it is closed | As DT-42, with the program file held open by another program | **Pass in Wine.** After Cancel, and without questions (`/S`), the program, notes, shortcuts and the entry in Settings → Apps were still there. Retry finished once the file was free. |
+| DT-44 | Install or update on Windows with OSNotepad open | One question; OK saves, closes and goes on, Cancel changes nothing; the notes are kept | As DT-42 | **Pass in Wine.** With `/S` there is no question. To confirm on Windows. |
+| DT-45 | The same on a real Windows PC, with every build | Installing, updating and uninstalling work while OSNotepad is open, and nothing is left | `scripts/test-windows-install.ps1`, in the Windows jobs on GitHub | **Not run yet.** It runs with the next Windows build. |

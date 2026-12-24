@@ -17,7 +17,9 @@ There are two ways to build it. Both give the same file.
    **notepad-windows** under *Artifacts*. It is a zip that holds the setup `.exe`.
 
 The workflow (`.github/workflows/windows.yml`) only runs when started this way. It runs the same script as below on a
-GitHub-hosted Windows Server 2022 machine.
+GitHub-hosted Windows Server 2022 machine. It then tests the installer there (`scripts/test-windows-install.ps1`): it
+installs, updates and uninstalls OSNotepad while it is open. If a check fails, the run fails and gives no setup file. The
+test deletes OSNotepad's data, so it refuses to run on any other PC.
 
 ### On a Windows PC
 
@@ -67,14 +69,17 @@ runtime, and the installer changes nothing else on the PC. If the files are not 
 Windows SmartScreen may warn that the installer is from an unknown publisher, because the installer is not yet
 code-signed. Choose **More info → Run anyway**.
 
-**Updating.** Close OSNotepad and run the newer installer. The notes, users and backups are kept, whichever choice the
-installer offers about the version already there.
+**Updating.** Run the newer installer. If OSNotepad is open, the installer asks once, then saves and closes it. The notes,
+users and backups are kept, whichever choice the installer offers about the version already there. If someone else is
+signed in to Windows on the same PC with OSNotepad open, ask them to close it first: the installer can only end their
+window, and what they typed last may be lost.
 
 **From 0.5.0 or earlier.** Those versions were called "OSWORKS Notepad". The installer removes the old program and moves
 its data from `C:\ProgramData\OSWORKS Notepad` to `C:\ProgramData\OSNotepad`. If the data cannot be moved, it says so
 and stops, and the notes stay in the old folder.
 
-**To uninstall it:** **Settings → Apps → OSNotepad → Uninstall**. This also deletes `C:\ProgramData\OSNotepad`: every
+**To uninstall it:** **Settings → Apps → OSNotepad → Uninstall**. OSNotepad closes by itself if it is open. If it cannot
+be closed, the uninstaller says so and offers to try again; until then nothing is deleted. Uninstalling also deletes `C:\ProgramData\OSNotepad`: every
 user's notes and account, the activity log and the daily backups. The `OSNotepad` folder in the local app data of every
 Windows user (theme, remembered sign-in name, cache and error log) goes too. It cannot be undone, so first save a backup somewhere
 else, such as a USB drive. (Running the setup file again and choosing to uninstall there keeps the data, because Windows

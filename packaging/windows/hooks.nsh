@@ -1,5 +1,10 @@
 ; Installer hooks for the Windows build (Tauri NSIS, see src-tauri/tauri.windows.conf.json).
 ;
+; Before anything is changed, by the installer and by the uninstaller: if
+; OSNotepad is open, close it (see OSN_CLOSE_APP). Tauri's own check comes after
+; this and then finds nothing to close. It asked "Click OK to kill it", tried only
+; once, and stopped the uninstall when Windows reported any error.
+;
 ; Before the files are copied: if this PC has the app under its earlier name,
 ; "OSWORKS Notepad", uninstall that one (it keeps its data) and move its data
 ; folder to the new name. If the folder cannot be moved, the install stops, so
@@ -25,7 +30,114 @@
 ; Known limit: unlike the Linux "osnotepad" group, any Windows user of
 ; the PC can copy the database file itself. See docs/windows-build.md.
 
+; 1 to ask before OSNotepad is closed, 0 to close it without a question.
+Var OsnAsk
+
+; Sets $R9 to 1 if the program is running, for any Windows user of this PC:
+; Windows does not let the file of a running program be opened for writing.
+!macro OSN_CHECK_FILE PATH
+  ${If} ${FileExists} "${PATH}"
+    ClearErrors
+    FileOpen $R8 "${PATH}" a
+    ${If} ${Errors}
+      StrCpy $R9 1
+    ${Else}
+      FileClose $R8
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Waits until neither the window nor its backend is running, for at most TRIES
+; half seconds. Sets $R9 to 0 if they are closed, to 1 if not.
+!macro OSN_WAIT_CLOSED TRIES
+  ${For} $R7 1 ${TRIES}
+    StrCpy $R9 0
+    !insertmacro OSN_CHECK_FILE "$INSTDIR\osnotepad.exe"
+    !insertmacro OSN_CHECK_FILE "$INSTDIR\rel\bin\osnotepad-pdf.exe"
+    FindFirst $R6 $R5 "$INSTDIR\rel\erts-*"
+    ${DoWhile} $R5 != ""
+      !insertmacro OSN_CHECK_FILE "$INSTDIR\rel\$R5\bin\erl.exe"
+      !insertmacro OSN_CHECK_FILE "$INSTDIR\rel\$R5\bin\inet_gethost.exe"
+      FindNext $R6 $R5
+    ${Loop}
+    FindClose $R6
+    ${If} $R9 = 0
+      ${ExitFor}
+    ${EndIf}
+    Sleep 500
+  ${Next}
+!macroend
+
+; Closes OSNotepad for every Windows user of this PC, or stops with nothing
+; changed. Does nothing if it is not open.
+;   1. Ask the window to close, like its X button: it then saves, and closes the
+;      database. The app gives its backend 5 seconds for that (SHUTDOWN_GRACE in
+;      src-tauri/src/main.rs), so wait up to 10.
+;   2. If that was not enough, end it with everything it started. This also
+;      reaches the windows of other Windows users, which step 1 cannot.
+;   3. End what still runs from the install folder, such as a backend whose
+;      window is gone. By folder, not by name: another program may have its own
+;      erl.exe. Never uninstall.exe, which may be this very program.
+!macro OSN_CLOSE_APP
+  Push $R9
+  Push $R8
+  Push $R7
+  Push $R6
+  Push $R5
+
+  ; More than one try: a virus scanner may hold the file for a moment.
+  !insertmacro OSN_WAIT_CLOSED 3
+  ${If} $R9 = 1
+    ${If} $OsnAsk = 1
+    ${AndIf} $PassiveMode <> 1
+    ${AndIf} $UpdateMode <> 1
+      ${IfNot} ${Cmd} `MessageBox MB_OKCANCEL|MB_ICONINFORMATION "OSNotepad is open. Click OK to save and close it, then continue." /SD IDOK IDOK`
+        Abort "OSNotepad is still open. Nothing was changed."
+      ${EndIf}
+    ${EndIf}
+
+    DetailPrint "Closing OSNotepad"
+    ${Do}
+      nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /IM osnotepad.exe'
+      Pop $R8
+      !insertmacro OSN_WAIT_CLOSED 20
+
+      ${If} $R9 = 1
+        nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /F /T /IM osnotepad.exe'
+        Pop $R8
+        System::Call 'kernel32::SetEnvironmentVariable(t "OSN_DIR", t "$INSTDIR\")'
+        nsExec::Exec /TIMEOUT=30000 `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.Name -ne 'uninstall.exe' -and $$_.ExecutablePath.StartsWith($$env:OSN_DIR, 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
+        Pop $R8
+        !insertmacro OSN_WAIT_CLOSED 10
+      ${EndIf}
+
+      ${If} $R9 = 0
+        ${ExitDo}
+      ${EndIf}
+      ${IfNot} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "OSNotepad could not be closed. Close it, or restart the PC, then try again." /SD IDCANCEL IDRETRY`
+        Abort "OSNotepad could not be closed. Nothing was changed."
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
+
+  Pop $R5
+  Pop $R6
+  Pop $R7
+  Pop $R8
+  Pop $R9
+!macroend
+
+; Once OSNotepad is closed. Tauri's check, which comes next, stops for any program
+; that has this file open, also a file manager or a virus scanner. The file is
+; about to be deleted or replaced anyway; without it that check has nothing to find.
+!macro OSN_DELETE_PROGRAM
+  Delete "$INSTDIR\osnotepad.exe"
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
+  StrCpy $OsnAsk 1
+  !insertmacro OSN_CLOSE_APP
+
   Push $R9
   Push $R8
   Push $R7
@@ -62,6 +174,8 @@
     ${EndIf}
   ${EndIf}
 
+  !insertmacro OSN_DELETE_PROGRAM
+
   Pop $R7
   Pop $R8
   Pop $R9
@@ -94,6 +208,16 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; A person who chose Uninstall has already answered. Run by the installer as
+  ; part of an update, the notes are kept and the person may still be typing: ask.
+  StrCpy $OsnAsk 0
+  ${If} $EXEFILE == "uninstall.exe"
+  ${OrIf} $EXEDIR == $INSTDIR
+    StrCpy $OsnAsk 1
+  ${EndIf}
+  !insertmacro OSN_CLOSE_APP
+  !insertmacro OSN_DELETE_PROGRAM
+
   SetShellVarContext all
   Delete "$SMPROGRAMS\OSNotepad Recovery.lnk"
 !macroend
