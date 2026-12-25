@@ -3,7 +3,7 @@
   "productName": "OSNotepad",
   "mainBinaryName": "osnotepad",
   "build": {
-    "beforeBuildCommand": "cargo build --release --manifest-path src-tauri/Cargo.toml -p osnotepad-pdf && set MIX_ENV=prod&& mix do compile + assets.deploy + release --overwrite --path src-tauri/target/rel"
+    "beforeBuildCommand": "cargo build --release --manifest-path src-tauri/Cargo.toml -p osnotepad-pdf -p osnotepad-service && set MIX_ENV=prod&& mix do compile + assets.deploy + release --overwrite --path src-tauri/target/rel"
   },
   "bundle": {
     "targets": [
@@ -11,6 +11,7 @@
     ],
     "resources": {
       "target/rel": "rel",
+      "target/release/osnotepad-service.exe": "osnotepad-service.exe",
       "../packaging/windows/recover-admin.cmd": "recover-admin.cmd"
     },
     "icon": [

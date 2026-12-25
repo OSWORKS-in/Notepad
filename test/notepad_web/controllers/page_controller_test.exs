@@ -116,7 +116,7 @@ defmodule NotepadWeb.PageControllerTest do
       assert stored =~ "Windows, Linux or macOS"
 
       security = section.(~p"/privacy", "privacy-security")
-      assert security =~ "error log is stored with OSNotepad's data on Linux"
+      assert security =~ "error log is stored with OSNotepad's data."
       refute security =~ ".local/state"
 
       visible = section.(~p"/privacy", "privacy-visible")

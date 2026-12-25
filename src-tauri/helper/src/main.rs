@@ -1,20 +1,19 @@
-//! `osnotepad-backend`: starts the OSNotepad backend with the `osnotepad` group
-//! on Linux. See `unix.rs`.
+//! `osnotepad-backend`: starts the OSNotepad backend with OSNotepad's own group on
+//! Linux and macOS. See `unix.rs`.
 //!
-//! Only Linux uses it. On Windows and macOS the desktop window starts the
-//! Elixir release itself, and this program only says so if it is run. (It
-//! needs `setresgid`, which macOS does not have.)
+//! Windows has no such programs. There the OSNotepad service starts the backend
+//! (../../service), and this program only says so if it is run.
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod unix;
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 fn main() {
     unix::main()
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(unix))]
 fn main() {
-    eprintln!("osnotepad-backend is only used on Linux; start OSNotepad from its app icon.");
+    eprintln!("osnotepad-backend is not used on Windows; start OSNotepad from the Start menu.");
     std::process::exit(1)
 }

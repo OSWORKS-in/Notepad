@@ -84,8 +84,9 @@ defmodule Notepad.Notes.PicturesTest do
   end
 
   test "the limit for all notes is said in GB", %{user: user, note: note} do
-    {:ok, _} = add(user, note)
-    Repo.update_all(Asset, set: [byte_size: 2048 * @mb])
+    # Two pictures of 1 GB: PostgreSQL has no room for 2 GB in one row of this column.
+    for _ <- 1..2, do: {:ok, _} = add(user, note)
+    Repo.update_all(Asset, set: [byte_size: 1024 * @mb])
 
     assert {:error, "All notes together can hold at most 2 GB of pictures." <> _} =
              add(user, note_fixture(user))

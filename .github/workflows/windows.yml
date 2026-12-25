@@ -76,10 +76,21 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1
 
-      # Installs, updates and uninstalls OSNotepad on this PC while it is open.
+      # The tests of the background service, which only run on Windows.
+      - name: Test the background service
+        working-directory: src-tauri
+        shell: pwsh
+        run: cargo test --locked -p osnotepad-service
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Installs, updates and uninstalls OSNotepad on this PC while it is open, and
+      # uses it as a second Windows user, who must not be able to open its data.
       - name: Test the installer
         shell: pwsh
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: ./scripts/test-windows-install.ps1
 
       - uses: actions/upload-artifact@v4

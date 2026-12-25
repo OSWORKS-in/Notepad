@@ -33,7 +33,7 @@ defmodule Notepad.Backup do
 
   import Ecto.Query
   require Logger
-  alias Notepad.{Accounts, Audit, Authz, LocalTime, Registration, Repo}
+  alias Notepad.{Accounts, Audit, Authz, LocalTime, Registration, Repo, UserFiles}
   alias Notepad.Accounts.{LoginAttempt, Photo, Session, User}
   alias Notepad.Audit.Entry
   alias Notepad.Backup.Crypt
@@ -93,6 +93,10 @@ defmodule Notepad.Backup do
   def pre_restore_dir, do: Path.join([data_dir(), "backups", "pre-restore"])
 
   defp data_dir, do: Application.fetch_env!(:notepad, :data_dir)
+
+  # Whether the backups in `dir` are the app's own. It opens those itself; every
+  # other folder is the person's (`Notepad.UserFiles`).
+  defp own_dir?(dir), do: Path.expand(dir) in [auto_dir(), pre_restore_dir()]
 
   # For files that are only needed while a backup is made or read.
   defp work_dir, do: Path.join([data_dir(), "backups", "work"])
@@ -194,39 +198,30 @@ defmodule Notepad.Backup do
   defp authorize(:system, _action), do: :ok
   defp authorize(actor, action), do: Authz.authorize(actor, action)
 
-  @doc false
-  def check_folder(dir) do
-    cond do
-      not is_binary(dir) or dir == "" -> {:error, "Choose a folder first."}
-      Path.type(dir) != :absolute -> {:error, "Choose a folder first."}
-      not File.dir?(dir) -> {:error, "That folder does not exist. Is the USB drive plugged in?"}
-      true -> :ok
-    end
+  defp check_folder(dir) do
+    if is_binary(dir) and own_dir?(dir) and File.dir?(dir),
+      do: :ok,
+      else: UserFiles.check_folder(dir)
   end
 
   # The file gets its real name only when it is complete and on the disk.
   defp write_backup(dir, password \\ nil) do
-    path = Path.join(dir, "notepad-backup-#{LocalTime.file_stamp()}#{@extension}")
-    path = unique_path(path)
-    part = path <> ".part"
+    name = "notepad-backup-#{LocalTime.file_stamp()}#{@extension}"
+    save = if own_dir?(dir), do: &UserFiles.save_here/3, else: &UserFiles.save/3
 
-    try do
-      with {:ok, counts} <- write_part(part, password) do
-        File.rename!(part, path)
-        _ = File.chmod(path, 0o640)
-        {:ok, %{path: path, counts: counts}}
-      end
-    rescue
-      e ->
-        File.rm(part)
-        Logger.error("backup failed: " <> Exception.message(e))
-        {:error, file_error(error_reason(e))}
+    with {:ok, path, counts} <- save.(dir, name, &write_part(&1, password)) do
+      {:ok, %{path: path, counts: counts}}
     end
+  rescue
+    e ->
+      Logger.error("backup failed: " <> Exception.message(e))
+      {:error, file_error(error_reason(e))}
   end
 
   defp write_part(part, nil) do
     counts = write_file(part)
     sync(part)
+    _ = File.chmod(part, 0o640)
     {:ok, counts}
   end
 
@@ -236,8 +231,12 @@ defmodule Notepad.Backup do
       counts = write_file(plain)
 
       case Crypt.encrypt(plain, part, password) do
-        :ok -> {:ok, counts}
-        {:error, reason} -> {:error, file_error(reason)}
+        :ok ->
+          _ = File.chmod(part, 0o640)
+          {:ok, counts}
+
+        {:error, reason} ->
+          {:error, file_error(reason)}
       end
     end)
   end
@@ -268,14 +267,6 @@ defmodule Notepad.Backup do
   defp error_reason(%File.Error{reason: reason}), do: reason
   defp error_reason(%MatchError{term: {:error, reason}}), do: reason
   defp error_reason(_), do: :unknown
-
-  defp unique_path(path) do
-    if File.exists?(path) do
-      unique_path(String.replace_suffix(path, @extension, "-1" <> @extension))
-    else
-      path
-    end
-  end
 
   defp write_rows(io) do
     counts = table_counts()
@@ -346,24 +337,32 @@ defmodule Notepad.Backup do
   @spec inspect_file(String.t(), String.t() | nil) ::
           {:ok, info()} | {:error, :password_needed | String.t()}
   def inspect_file(path, password \\ nil) do
-    opened(path, password, fn plain ->
-      case read_file(plain, fn _table, _row, _size, acc -> acc end, nil) do
-        {:ok, header, _} -> {:ok, to_info(path, header)}
-        {:error, _} = error -> error
-      end
-    end)
+    opened(path, password, &check_plain(&1, path))
+  end
+
+  defp check_plain(plain, path) do
+    case read_file(plain, fn _table, _row, _size, acc -> acc end, nil) do
+      {:ok, header, _} -> {:ok, to_info(path, header)}
+      {:error, _} = error -> error
+    end
   end
 
   # Calls fun with the path of the readable backup: the file itself, or for a
   # file with a password a copy that lives only as long as fun runs.
+  defp opened(path, _password, _fun) when not is_binary(path) or path == "",
+    do: {:error, "Choose a backup file first."}
+
   defp opened(path, password, fun) do
+    open = if own_dir?(Path.dirname(path)), do: &UserFiles.open_here/2, else: &UserFiles.open/2
+
+    case open.(path, &readable(&1, password, fun)) do
+      {:ok, result} -> result
+      {:error, reason} -> {:error, open_error(reason)}
+    end
+  end
+
+  defp readable(path, password, fun) do
     cond do
-      not is_binary(path) or path == "" ->
-        {:error, "Choose a backup file first."}
-
-      not File.regular?(path) ->
-        {:error, "That file does not exist."}
-
       gzip?(path) ->
         fun.(path)
 
@@ -385,6 +384,8 @@ defmodule Notepad.Backup do
 
   defp open_error(:wrong_password), do: "That password does not open this backup."
   defp open_error(:damaged), do: "The backup file is incomplete or damaged."
+  defp open_error(:enoent), do: "That file does not exist."
+  defp open_error(:eacces), do: "You do not have permission to open that file."
   defp open_error(:enospc), do: "This computer's drive is full."
   defp open_error(_reason), do: "That file could not be read."
 
@@ -528,7 +529,7 @@ defmodule Notepad.Backup do
   end
 
   defp restore_opened(actor, path, plain) do
-    with {:ok, info} <- inspect_file(plain),
+    with {:ok, info} <- check_plain(plain, path),
          :ok <- File.mkdir_p(pre_restore_dir()) |> folder_result(),
          {:ok, pre} <- write_backup(pre_restore_dir()),
          sign_out = Accounts.prepare_sign_out_everyone(),

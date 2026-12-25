@@ -18,7 +18,7 @@ defmodule Notepad.Export do
   """
 
   import Ecto.Query
-  alias Notepad.{Audit, Authz, Backup, LocalTime, Notes, Repo}
+  alias Notepad.{Audit, Authz, LocalTime, Notes, Repo, UserFiles}
   alias Notepad.Export.{CsvFile, Excel, Files, Item, Pdf, Word}
   alias Notepad.Notes.{Asset, Note}
 
@@ -64,16 +64,15 @@ defmodule Notepad.Export do
   def export(actor, %{format: format, scope: scope, folder: folder}) do
     with :ok <- Authz.authorize(actor, :export_notes),
          {:ok, format} <- check_format(format),
-         :ok <- Backup.check_folder(folder),
+         :ok <- UserFiles.check_folder(folder),
          {:ok, ids} <- note_ids(actor, scope) do
       single = single(scope, ids)
-      path = Files.unique_path(Path.join(folder, file_name(format, single)))
-      part = path <> ".part"
+      name = file_name(format, single)
       work = Files.temp_dir()
 
       try do
-        with {:ok, count} <- write(format, single, ids, part, work) do
-          File.rename!(part, path)
+        with {:ok, path, count} <-
+               UserFiles.save(folder, name, &write(format, single, ids, &1, work)) do
           audit(actor, format, single, count, path, folder)
           {:ok, %{path: path, count: count, format: format}}
         end
@@ -81,7 +80,6 @@ defmodule Notepad.Export do
         e in File.Error ->
           {:error, "The file could not be written (#{:file.format_error(e.reason)})."}
       after
-        File.rm(part)
         File.rm_rf(work)
       end
     end

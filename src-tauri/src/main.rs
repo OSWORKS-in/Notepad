@@ -4,10 +4,9 @@
 //!
 //! 1. opens an ElixirKit PubSub channel on 127.0.0.1 (random port);
 //! 2. makes a one-time launch token (32 random bytes);
-//! 3. starts the backend: in a release build on Linux through the setgid
-//!    helper `osnotepad-backend`, on Windows and macOS the bundled release
-//!    (`bin/notepad start`) directly, and in a debug build with
-//!    `mix phx.server`;
+//! 3. starts the backend: in a release build on Linux and macOS through the
+//!    setgid helper `osnotepad-backend`, on Windows through the OSNotepad
+//!    service, and in a debug build with `mix phx.server` (backend.rs);
 //! 4. shows a "Starting…" page until the backend says "ready" with the port it
 //!    listens on and our token (so no other program can redirect the window);
 //! 5. opens `http://127.0.0.1:<port>/desktop/auth?t=<token>`.
@@ -15,13 +14,18 @@
 //! Closing the window first waits until the open note is saved (closing.rs).
 //! Then it asks the backend to stop ("shutdown"), waits a few seconds, and only
 //! then kills it.
+//!
+//! On Windows the window also saves and opens files in the person's own folders
+//! for the backend, which cannot open those itself (files.rs).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backend;
 mod closing;
+#[cfg(any(windows, test))]
+mod files;
 mod folders;
 
-use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -31,6 +35,8 @@ use serde::Deserialize;
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+use backend::Backend;
+
 const WINDOW: &str = "main";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
@@ -39,7 +45,7 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 struct Shell {
     pubsub: elixirkit::PubSub,
     token: String,
-    backend: Mutex<Option<Child>>,
+    backend: Mutex<Option<Backend>>,
     /// The backend's port once it said "ready" (0 before).
     port: AtomicU16,
     stopping: AtomicBool,
@@ -244,29 +250,69 @@ fn start_backend(app: &AppHandle, shell: &Arc<Shell>) {
             .subscribe("ready", move |payload| on_ready(&app, &shell_ref, payload));
     }
 
-    let mut command = backend_command(app);
-    command
-        .env("ELIXIRKIT_PUBSUB", shell.pubsub.url())
-        .env("NOTEPAD_LAUNCH_TOKEN", &shell.token);
-
-    match command.spawn() {
-        Ok(child) => *shell.backend.lock().unwrap() = Some(child),
-        Err(error) => {
-            fail(
-                app,
-                shell,
-                format!("The OSNotepad backend could not be started.\n\n{error}"),
-            );
-            return;
-        }
+    #[cfg(windows)]
+    {
+        let shell_ref = shell.clone();
+        shell
+            .pubsub
+            .subscribe("files", move |payload| on_files(&shell_ref, payload));
     }
 
     let app = app.clone();
     let shell = shell.clone();
     thread::Builder::new()
         .name("backend-watch".into())
-        .spawn(move || watch_backend(&app, &shell))
+        .spawn(move || {
+            if launch(&app, &shell) {
+                watch_backend(&app, &shell);
+            }
+        })
         .expect("cannot start the watcher thread");
+}
+
+/// Starts the backend. Returns false when it did not start, or when the window was
+/// closed while it was starting.
+fn launch(app: &AppHandle, shell: &Shell) -> bool {
+    match Backend::start(app, shell.pubsub.url(), &shell.token) {
+        Ok(backend) => {
+            let mut guard = shell.backend.lock().unwrap();
+            // Looked at while `backend` is locked, so either `stop_backend` finds
+            // the backend there, or it is ended here.
+            if shell.stopping.load(Ordering::SeqCst) {
+                backend.kill();
+                return false;
+            }
+            *guard = Some(backend);
+            true
+        }
+        Err(error) => {
+            fail(
+                app,
+                shell,
+                format!("The OSNotepad backend could not be started.\n\n{error}"),
+            );
+            false
+        }
+    }
+}
+
+/// The backend needs a file or folder of the person at the window. Only answered
+/// once "ready" has proved that it is our backend.
+#[cfg(windows)]
+fn on_files(shell: &Arc<Shell>, payload: &[u8]) {
+    if shell.port.load(Ordering::SeqCst) == 0 {
+        eprintln!("osnotepad: ignored a \"files\" message before \"ready\"");
+        return;
+    }
+    let (shell, payload) = (shell.clone(), payload.to_vec());
+    // On its own thread: copying a backup takes a while, and other messages must
+    // not wait for it.
+    thread::spawn(move || match files::answer(&payload) {
+        Some(answer) => {
+            let _ = shell.pubsub.broadcast("files-done", &answer);
+        }
+        None => eprintln!("osnotepad: ignored a malformed \"files\" message"),
+    });
 }
 
 /// The backend says it listens on `port`. Only believed when it also carries
@@ -313,15 +359,14 @@ fn watch_backend(app: &AppHandle, shell: &Shell) {
             return;
         }
 
-        let status = {
-            let mut guard = shell.backend.lock().unwrap();
-            match guard.as_mut().map(Child::try_wait) {
-                Some(Ok(Some(status))) => Some(status),
-                _ => None,
-            }
-        };
+        let ended = shell
+            .backend
+            .lock()
+            .unwrap()
+            .as_mut()
+            .and_then(Backend::ended);
 
-        if let Some(status) = status {
+        if let Some(status) = ended {
             fail(
                 app,
                 shell,
@@ -377,12 +422,12 @@ fn stop_backend(shell: &Shell) {
     let deadline = Instant::now() + SHUTDOWN_GRACE;
     while Instant::now() < deadline {
         let mut guard = shell.backend.lock().unwrap();
-        match guard.as_mut().map(Child::try_wait) {
-            None | Some(Ok(Some(_))) | Some(Err(_)) => {
-                *guard = None;
-                return;
-            }
-            Some(Ok(None)) => {}
+        if guard
+            .as_mut()
+            .is_none_or(|backend| backend.ended().is_some())
+        {
+            *guard = None;
+            return;
         }
         drop(guard);
         thread::sleep(Duration::from_millis(100));
@@ -392,98 +437,9 @@ fn stop_backend(shell: &Shell) {
 }
 
 fn kill_backend(shell: &Shell) {
-    if let Some(mut child) = shell.backend.lock().unwrap().take() {
-        // On Windows the child is cmd.exe running notepad.bat; killing it
-        // alone would leave erl.exe running, so end the whole process tree.
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = Command::new("taskkill")
-                .args(["/PID", &child.id().to_string(), "/T", "/F"])
-                .creation_flags(CREATE_NO_WINDOW)
-                .status();
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+    if let Some(backend) = shell.backend.lock().unwrap().take() {
+        backend.kill();
     }
-}
-
-/// Windows: start a console program without flashing a console window.
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-/// In a release build: the bundled release (on Linux through the setgid
-/// helper). In a debug build (`cargo tauri dev`): `mix phx.server` in the
-/// Phoenix project, using the developer's database.
-fn backend_command(app: &AppHandle) -> Command {
-    if cfg!(debug_assertions) {
-        let mut command = elixirkit::mix("phx.server", &[]);
-        command
-            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
-            .env("PORT", "0");
-        command
-    } else {
-        release_command(app)
-    }
-}
-
-/// Linux: the setgid helper installed next to the bundled release. It starts
-/// the release with the `osnotepad` group, which alone can open the database.
-#[cfg(target_os = "linux")]
-fn release_command(app: &AppHandle) -> Command {
-    let dir = app
-        .path()
-        .resource_dir()
-        .unwrap_or_else(|_| "/usr/lib/osnotepad".into());
-    let mut command = Command::new(dir.join("osnotepad-backend"));
-    // The helper clears the environment itself; clear it here too so
-    // nothing of ours leaks into its error messages.
-    command.env_clear();
-    command
-}
-
-/// Windows and macOS: the bundled release's `bin/notepad start` (on Windows
-/// `bin\notepad.bat`, with no console window). The data folder is the shared
-/// one the installer made: in ProgramData on Windows, in
-/// `/Library/Application Support` on macOS (see config/runtime.exs,
-/// docs/windows-build.md and docs/macos-build.md).
-#[cfg(not(target_os = "linux"))]
-fn release_command(app: &AppHandle) -> Command {
-    let dir = app.path().resource_dir().unwrap_or_else(|_| {
-        std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(Into::into))
-            .unwrap_or_default()
-    });
-    // The install folder is not writable for a normal user, so anything the
-    // release writes at run time goes to the user's temp. A crash dump is never
-    // written: it would hold the text of notes, and stay there for good.
-    let temp = std::env::temp_dir();
-    let mut command = elixirkit::release(dir.join("rel"), "notepad");
-    command
-        .env("PHX_SERVER", "true")
-        .env("RELEASE_DISTRIBUTION", "none")
-        // Unused without distribution, but the script reads a file for it
-        // when unset; a fresh random value is simpler and never shared.
-        .env("RELEASE_COOKIE", launch_token())
-        .env("RELEASE_TMP", &temp)
-        .env("ERL_CRASH_DUMP_SECONDS", "0")
-        .current_dir(&temp);
-
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    // An app opened from the Finder gets no LANG; without one the VM warns
-    // that it runs with latin1 as its default encoding.
-    #[cfg(target_os = "macos")]
-    if std::env::var_os("LANG").is_none() {
-        command.env("LANG", "en_US.UTF-8");
-    }
-
-    command
 }
 
 /// 32 random bytes from the OS, as 64 lowercase hex characters.

@@ -1,13 +1,15 @@
 #!/bin/sh
-# OSNotepad for macOS, postinstall: shared data folder and the secret.
-# macOS Installer runs this as root after copying the app to /Applications.
-# Safe to run again (reinstall, upgrade).
+# OSNotepad for macOS, postinstall: OSNotepad's own group, the data folder and
+# the secret. macOS Installer runs this as root after copying the app to
+# /Applications. Safe to run again (reinstall, upgrade).
 set -e
 
+GROUP=_osnotepad
 DATA="/Library/Application Support/OSNotepad"
 SECRET="$DATA/secret_key_base"
 OLD_DATA="/Library/Application Support/OSWORKS Notepad"
 OLD_APP="/Applications/OSWORKS Notepad.app"
+RESOURCES="/Applications/OSNotepad.app/Contents/Resources"
 
 # Coming from the app's earlier name: move its notes, backups and secret here,
 # and remove the old app and its command. preinstall made sure it is closed.
@@ -23,33 +25,71 @@ rm -f /usr/local/bin/osworks-notepad
 # The installer's record under the identifier used before 0.7.0.
 pkgutil --forget in.osworks.notepad >/dev/null 2>&1 || true
 
-# The database lives here, shared by every person who signs in to this Mac:
-# they are all in the "staff" group, and others get nothing. On macOS a new
-# file always takes its folder's group, and the app keeps new files usable by
-# the group (umask 007, rel/env.sh.eex), so the next person can open them.
-mkdir -p "$DATA"
-chown root:staff "$DATA"
-chmod 0770 "$DATA"
-# Files left by an earlier version: make sure the group can use them.
-find "$DATA" -mindepth 1 ! -name secret_key_base \
-  \( -type d -exec chgrp staff {} + -exec chmod g+rwx,o-rwx {} + \) \
-  -o \( -type f -exec chgrp staff {} + -exec chmod g+rw,o-rwx {} + \)
+# A group with no members. Only the app's backend gets it, from the helper below.
+# macOS hides groups with such a name and an id under 500.
+if ! dscl . -read "/Groups/$GROUP" PrimaryGroupID >/dev/null 2>&1; then
+  used=$(dscl . -list /Groups PrimaryGroupID | awk '{print $2}')
+  id=499
+  while printf '%s\n' "$used" | grep -qx "$id"; do
+    id=$((id - 1))
+    if [ "$id" -lt 400 ]; then
+      echo "OSNotepad: there is no free id for its group." >&2
+      exit 1
+    fi
+  done
+  dseditgroup -o create -i "$id" -r "OSNotepad" "$GROUP"
+  dscl . -create "/Groups/$GROUP" Password '*'
+fi
 
-# A secret made on this Mac at install time, never shipped (NFR-09). Readable
-# by the group, changeable by an administrator only.
-if [ ! -s "$SECRET" ]; then
+# The database lives in the data folder, shared by every person who uses this Mac.
+# Only that group can open it, so they reach the notes only through OSNotepad. On
+# macOS a new file always takes its folder's group.
+#
+# Before, everyone in "staff", which is every person of this Mac, could change the
+# folder and read the secret. Then nothing in it is trusted: it is closed to all
+# but root first, and gets a new secret; sign-ins made with the old one stop
+# working. The group gets the folder last. If this is cut off halfway, it is still
+# "not closed", and the next install does it all again.
+if [ "$(stat -f '%Su:%Sg:%Lp' "$DATA" 2>/dev/null)" != "root:$GROUP:770" ] || [ ! -f "$SECRET" ] || [ ! -s "$SECRET" ]; then
+  mkdir -p "$DATA"
+  chown root:wheel "$DATA"
+  chmod 0700 "$DATA"
+  # Marks and access lists that a file's owner can add, and that would stay.
+  chflags -R nouchg,nouappnd "$DATA"
+  chmod -R -N "$DATA"
+  find "$DATA" -mindepth 1 -type d -exec chown root:wheel {} + -exec chmod 0700 {} +
+
+  # OSNotepad makes no links. A file that also has a name elsewhere is replaced by
+  # a copy, so that nothing outside this folder is changed.
+  find "$DATA" -type l -exec rm -f {} +
+  find "$DATA" -type f -links +1 -exec sh -c \
+    'for file do cp "$file" "$file.copy" && mv -f "$file.copy" "$file" || exit 1; done' sh {} +
+
+  find "$DATA" -type f -exec chown "root:$GROUP" {} + -exec chmod 0660 {} +
+  find "$DATA" -mindepth 1 -type d -exec chown "root:$GROUP" {} + -exec chmod 0770 {} +
+
+  # A secret made on this Mac at install time, never shipped (NFR-09). Readable
+  # by the group, changeable by an administrator only.
+  rm -rf "$SECRET.new"
+  [ -f "$SECRET" ] || rm -rf "$SECRET"
   ( umask 077 && head -c 64 /dev/urandom | base64 | tr -d '\n' > "$SECRET.new" )
-  chown root:staff "$SECRET.new"
+  chown "root:$GROUP" "$SECRET.new"
   chmod 0640 "$SECRET.new"
   mv -f "$SECRET.new" "$SECRET"
+
+  chmod 0770 "$DATA"
+  chown "root:$GROUP" "$DATA"
 fi
+
+# The helper starts the app's backend with that group (src-tauri/helper).
+chown "root:$GROUP" "$RESOURCES/osnotepad-backend"
+chmod 2755 "$RESOURCES/osnotepad-backend"
 
 # The terminal command, which also holds the support recovery tool (OSWORKS
 # support only).
-APP="/Applications/OSNotepad.app"
-if [ -f "$APP/Contents/Resources/osnotepad" ]; then
+if [ -f "$RESOURCES/osnotepad" ]; then
   mkdir -p /usr/local/bin
-  install -m 0755 "$APP/Contents/Resources/osnotepad" /usr/local/bin/osnotepad
+  install -m 0755 "$RESOURCES/osnotepad" /usr/local/bin/osnotepad
 fi
 
 exit 0

@@ -29,8 +29,8 @@ if [ "$1" = "recover-admin" ]; then
     rel="/Applications/OSNotepad.app/Contents/Resources/rel/bin/notepad"
     [ -x "$rel" ] || { echo "OSNotepad is not installed in /Applications." >&2; exit 1; }
 
-    # The data folder belongs to the group "staff"; new files take its group,
-    # and this mask keeps them usable by the group, as the app does.
+    # Only OSNotepad's own group can open the data folder. New files take its
+    # group, and this mask keeps them usable by the group, as the app does.
     umask 0007
     exec env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/var/root LANG=en_US.UTF-8 \
       RELEASE_DISTRIBUTION=none RELEASE_TMP=/tmp SUDO_USER="$who" \
@@ -117,12 +117,13 @@ TEXT
   done
 
   # Working files of an export or import that a crash left behind.
-  rm -rf /private/var/folders/*/*/T/OSNotepad-export-* \
+  rm -rf /private/tmp/OSNotepad-export-* /private/var/folders/*/*/T/OSNotepad-export-* \
     /private/var/folders/*/*/T/notepad-export-[0-9]*
 
   for id in in.osworks.osnotepad in.osworks.notepad; do
     pkgutil --forget "$id" >/dev/null 2>&1
   done
+  dseditgroup -o delete _osnotepad >/dev/null 2>&1
   rm -f /usr/local/bin/osnotepad
 
   if [ "$left" = 1 ]; then
