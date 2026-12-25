@@ -9,6 +9,9 @@ defmodule Notepad.Registration.Client do
   which carry the email address, codes and keys, are never logged.
   """
 
+  @timeout :timer.seconds(10)
+  @key_timeout :timer.minutes(2)
+
   @type error ::
           :offline
           | :bad_token
@@ -43,10 +46,16 @@ defmodule Notepad.Registration.Client do
     end
   end
 
-  @doc "Asks the service to email the recovery key; it does not keep it (SV-02)."
+  @doc """
+  Asks the service to email the recovery key; it does not keep it (SV-02).
+
+  The service answers only once the mail server has taken the email, which can
+  be slow, so this waits up to 2 minutes. Giving up sooner would send the same
+  key a second time. Call it outside any screen's own process.
+  """
   @spec send_key(String.t(), String.t()) :: :ok | {:error, error()}
   def send_key(token, key),
-    do: request(:post, "/api/v1/registrations/key", %{key: key}, token) |> to_ok()
+    do: request(:post, "/api/v1/registrations/key", %{key: key}, token, @key_timeout) |> to_ok()
 
   @doc "Starts an email change: the service emails a code to the new address (CR-B6)."
   @spec change_email(String.t(), String.t()) :: :ok | {:error, error()}
@@ -60,13 +69,13 @@ defmodule Notepad.Registration.Client do
   defp to_ok({:ok, _}), do: :ok
   defp to_ok(error), do: error
 
-  defp request(method, path, body, token) do
+  defp request(method, path, body, token, timeout \\ @timeout) do
     options =
       [
         method: method,
         base_url: Application.fetch_env!(:notepad, :registration_url),
         url: path,
-        receive_timeout: 10_000,
+        receive_timeout: timeout,
         connect_options: [timeout: 5_000],
         retry: false
       ]

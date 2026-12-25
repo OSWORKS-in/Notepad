@@ -116,6 +116,35 @@ defmodule NotepadWeb.RegistrationLiveTest do
     assert has_element?(view, "#recovery-key-panel #recovery-key")
   end
 
+  test "a double click on Send new key makes one key", %{conn: conn, service: service} do
+    view = open(conn)
+    register(view)
+
+    view |> element("#registration-new-key") |> render_click()
+    render_click(view, "reg_new_key")
+    render_click(view, "reg_new_key")
+    assert [_first, _new] = RegistrationStub.keys(service)
+  end
+
+  test "a slow key email: the key is shown, and one email goes out",
+       %{conn: conn, service: service} do
+    view = open(conn)
+    register(view)
+    RegistrationStub.set(service, :key_held_by, self())
+    Application.put_env(:notepad, :registration_key_wait, 20)
+    on_exit(fn -> Application.delete_env(:notepad, :registration_key_wait) end)
+
+    view |> element("#registration-new-key") |> render_click()
+    view |> element("#new-key-confirm") |> render_click()
+    assert has_element?(view, "#recovery-key-panel #recovery-key")
+    assert_receive {:key_email, email}, 5_000
+
+    RegistrationStub.release(email)
+    assert :nothing = Registration.flush_outbox()
+    assert has_element?(view, "#registration-done")
+    assert [_first, _new] = RegistrationStub.keys(service)
+  end
+
   test "another Admin sees no new-key button", %{conn: conn} do
     register(open(conn))
 

@@ -10,10 +10,12 @@ and C of the change request of 19 Dec 2026 and the service requirements SV-01 to
   [releasing.md](releasing.md)). Every build puts it into the installed app. Set in
   the shell, the same variable points a development run at a local service.
 - **Transport:** HTTPS. Bodies are JSON both ways (`Content-Type: application/json`).
-- **Timeouts and retries:** OSNotepad waits 5 s to connect and 10 s for an answer. It never retries by itself: an
-  Admin presses the button again.
+- **Timeouts and retries:** OSNotepad waits 5 s to connect and 10 s for an answer, and up to 2 minutes for the answer to
+  a key email, because the service sends that email before it answers. Only the key email is retried by itself (see
+  `/registrations/key`); for everything else an Admin presses the button again.
 - **When OSNotepad calls:** only for the calls below, and only when an Admin acts or a recovery key is waiting to be
-  emailed (at start and at an Admin's sign-in). Nothing else in OSNotepad uses the network (NFR-02, NFR-10, RT-17).
+  emailed (every 5 minutes while OSNotepad is open, at start and at an Admin's sign-in). Nothing else in OSNotepad uses the
+  network (NFR-02, NFR-10, RT-17).
 
 ## Identifiers
 
@@ -76,6 +78,17 @@ again by itself every 5 minutes while OSNotepad is open, at each start, and at e
 in for the email to go out. While no key is held, these tries only look in OSNotepad's own database and call nothing.
 It deletes the held key as soon as the answer is 202 (CR-C4), or
 `bad_token` / `not_found` (the registration is gone, so the email can never be sent).
+
+**One key, one email.** OSNotepad never runs two of these calls at the same time. Its screen waits 10 s at most; after that
+it shows the key once, and the same call goes on in the background. When a call ends without an answer, OSNotepad cannot
+know whether the email went out, so it sends **the same key again** later. The service must expect this:
+
+- A key it has already emailed to the registered address is answered **202**, without a second email.
+- While the first email is still being sent, the answer is **429** `rate_limited`, and OSNotepad tries later.
+- When the email fails, the same key can be sent again at once.
+
+The service keeps only a SHA-256 of the key for this, in memory, for 24 hours; a restart forgets it (SV-02). A
+service without this change (made on 25 December 2026) emails such a key twice.
 
 ### `POST /api/v1/registrations/email`: change the email (bearer)
 

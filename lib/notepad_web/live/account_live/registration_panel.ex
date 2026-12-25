@@ -4,7 +4,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
 
   Not registered: what is sent and why, then email, business name and consent.
   Pending: the 6-digit code. Registered: who and when, Change email and
-  Unregister. A recovery key whose email could not be sent is shown once in
+  Unregister. A recovery key whose email is not confirmed is shown once in
   `#recovery-key-panel` (CR-C4). After setup the tab opens with a welcome
   (`?welcome=1`, CR-B1) offering Register or Skip for now.
 
@@ -64,7 +64,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
 
         message =
           if held,
-            do: "Registered. Save your recovery key now: it could not be emailed yet.",
+            do: "Registered. Save your recovery key now: its email is not confirmed yet.",
             else: "Done. Your recovery key is on its way to #{email}. Keep that email safe."
 
         {:noreply,
@@ -162,6 +162,11 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
   def handle_event("reg_cancel_new_key", _params, socket),
     do: {:noreply, assign(socket, :reg_confirm_new_key, false)}
 
+  # One answer, one key: a second click that arrives after the first was handled
+  # finds the question closed, and must not make another key.
+  def handle_event("reg_new_key", _params, %{assigns: %{reg_confirm_new_key: false}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("reg_new_key", _params, socket) do
     case Registration.send_new_key(socket.assigns.current_user) do
       {:ok, held} ->
@@ -169,7 +174,7 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
 
         message =
           if held,
-            do: "New recovery key made. Save it now: it could not be emailed yet.",
+            do: "New recovery key made. Save it now: its email is not confirmed yet.",
             else:
               "A new recovery key is on its way to #{email}. The old key no longer works. " <>
                 "Not there in a few minutes? Look in Junk or Spam."
@@ -580,8 +585,8 @@ defmodule NotepadWeb.AccountLive.RegistrationPanel do
     ~H"""
     <.sheet id="recovery-key-panel" title="Your recovery key" on_close="reg_key_done">
       <:desc>
-        It could not be emailed just now; OSNotepad will send it when the internet is back.
-        Save it now as well: it won't be shown again.
+        Its email is not confirmed yet. It may still arrive; if it can't be sent now, OSNotepad
+        tries again by itself. Save the key now as well: it won't be shown again.
       </:desc>
       <.key_box key={@key} />
       <:footer>

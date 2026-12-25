@@ -53,6 +53,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Rich-text notes
 
 - Formatting toolbar and a `/` command menu: headings, bold, italic, underline, strikethrough, inline code, quote, code block, colours, alignment, lists, checklists, tables, dividers and images up to 5 MB
+- To leave a quote or a code block, press `Enter` on an empty last line: twice after your text. In a code block, `Shift+Enter` adds an empty line without leaving
 - The toolbar always stays on one row. On a narrow editor its buttons get smaller, then the less used ones move into a **More** (`⋯`) menu
 - Eight bundled, OFL-licensed fonts: Noto Sans, Noto Serif, Noto Sans Mono, Lato, Quicksand, Carlito, Caladea and Liberation Serif
 - Saves automatically about 1.2 s after you stop typing (`Ctrl+S` saves at once), retries when offline, and resolves edit conflicts
@@ -227,7 +228,7 @@ Click **Forgot password?** on the sign-in page for these steps:
 
 Keep a second Admin, or register, so you never need OSWORKS support for this. The Users page warns while only one Admin can sign in, and a banner invites Admins to register (it can be hidden for 30 days).
 
-Registration needs the internet; nothing else in OSNotepad does. If the key email cannot be sent, for example offline, OSNotepad shows the key once and emails it by itself as soon as it can: it tries again every 5 minutes while OSNotepad is open, and when it starts, with no one needing to sign in. See [docs/registration-api.md](docs/registration-api.md).
+Registration needs the internet; nothing else in OSNotepad does. If the key email cannot be sent, for example offline, OSNotepad shows the key once and emails it by itself as soon as it can: it tries again every 5 minutes while OSNotepad is open, and when it starts, with no one needing to sign in. An email that takes longer than 10 seconds is not started again: OSNotepad shows the key once, and the email still arrives. See [docs/registration-api.md](docs/registration-api.md).
 
 ---
 
