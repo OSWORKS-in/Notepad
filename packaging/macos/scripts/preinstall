@@ -1,11 +1,21 @@
 #!/bin/sh
-# OSNotepad for macOS, preinstall: stop while the app under its earlier name,
-# "OSWORKS Notepad", is open, because postinstall moves its notes.
+# OSNotepad for macOS, preinstall: stop while OSNotepad is open for any user of
+# this Mac, also under its earlier name, "OSWORKS Notepad". postinstall moves or
+# closes the folder with its notes, and an open app would still be writing there.
 set -e
 
-if pgrep -f "^/Applications/OSWORKS Notepad.app/" >/dev/null 2>&1; then
-  echo "OSNotepad is open. Close it for every user of this Mac, then install again." >&2
-  exit 1
-fi
+is_open() { pgrep -f "^/Applications/(OSNotepad|OSWORKS Notepad)\.app/" >/dev/null 2>&1; }
+
+while is_open; do
+  # Ask in a window, but not when the package is installed from a terminal.
+  if [ -n "$COMMAND_LINE_INSTALL" ] || ! osascript >/dev/null 2>&1 <<'TEXT'
+display dialog "OSNotepad is open. Close it for every user of this Mac, then click Continue." with title "OSNotepad" buttons {"Cancel", "Continue"} default button "Continue" cancel button "Cancel" with icon caution giving up after 300
+if gave up of result then error number -128
+TEXT
+  then
+    echo "OSNotepad is open. Close it for every user of this Mac, then install again." >&2
+    exit 1
+  fi
+done
 
 exit 0

@@ -2,9 +2,9 @@
 //! remembered sign-in name and the web view's cache. It holds no notes.
 //!
 //! It is called OSNotepad: `~/.local/share/OSNotepad` on Linux and
-//! `%LOCALAPPDATA%\OSNotepad` on Windows, next to the error log. macOS does not
-//! let an app choose: it names these folders in `~/Library` after the app's
-//! identifier, `in.osworks.osnotepad`.
+//! `%LOCALAPPDATA%\OSNotepad` on Windows. macOS does not let an app choose: it
+//! names these folders in `~/Library` after the app's identifier,
+//! `in.osworks.osnotepad`.
 //!
 //! Earlier versions named it after their identifiers, `in.osworks.notepad` and,
 //! before that, `in.osworks.notepad-poc`. `take_over` moves what is in those to

@@ -26,6 +26,8 @@ defmodule Notepad.Application do
       # Talks to the Tauri shell when started from it; does nothing otherwise.
       {ElixirKit.PubSub,
        connect: System.get_env("ELIXIRKIT_PUBSUB") || :ignore, on_exit: fn -> System.stop() end},
+      # Asks the window for the person's files on Windows; not needed elsewhere.
+      Notepad.UserFiles.Window,
       NotepadWeb.Endpoint,
       # Last, so the endpoint is already listening when the shell hears "ready".
       Notepad.Desktop

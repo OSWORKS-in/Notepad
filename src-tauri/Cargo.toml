@@ -4,11 +4,11 @@ version = "0.7.0"
 description = "OSNotepad by osworks.in: desktop window for the Phoenix LiveView backend"
 authors = ["OSWORKS"]
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.83"
 publish = false
 
 [workspace]
-members = ["helper", "pdf"]
+members = ["helper", "pdf", "service"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -26,6 +26,10 @@ elixirkit = { path = "../deps/elixirkit/elixirkit_rs" }
 # WebKit's cache model on Linux. MIT.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3.1"
+
+# The window's side of the pipe to the Windows service.
+[target.'cfg(windows)'.dependencies]
+osnotepad-service = { path = "service" }
 
 [profile.release]
 codegen-units = 1

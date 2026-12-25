@@ -17,9 +17,11 @@ There are two ways to build it. Both give the same file.
    **notepad-windows** under *Artifacts*. It is a zip that holds the setup `.exe`.
 
 The workflow (`.github/workflows/windows.yml`) only runs when started this way. It runs the same script as below on a
-GitHub-hosted Windows Server 2022 machine. It then tests the installer there (`scripts/test-windows-install.ps1`): it
-installs, updates and uninstalls OSNotepad while it is open. If a check fails, the run fails and gives no setup file. The
-test deletes OSNotepad's data, so it refuses to run on any other PC.
+GitHub-hosted Windows Server 2022 machine. It then runs the tests of the background service (section 4) and tests the
+installer (`scripts/test-windows-install.ps1`): it installs, updates and uninstalls OSNotepad while it is open. It also adds
+a second Windows user, who must not be able to open the data folder, but must be able to use the app, save a backup and
+restore it. If a check fails, the run fails and gives no setup file. The test deletes OSNotepad's data, so it refuses to run
+on any other PC.
 
 ### On a Windows PC
 
@@ -46,7 +48,7 @@ The script (`scripts/build-windows.ps1`):
    has the Visual C++ runtime described below);
 3. removes the previous build's assets and release, then fetches the Elixir dependencies (`MIX_ENV=prod`, SQLite);
 4. runs `cargo tauri build --bundles nsis`. Tauri first builds the Elixir release
-   (`src-tauri/tauri.windows.conf.json`), then the window, then the installer;
+   and the background service (`src-tauri/tauri.windows.conf.json`), then the window, then the installer;
 5. copies the installer to `dist\` and prints its path and size.
 
 It stops at the first step that fails. Add `-SkipClean` to keep the previous build's files for a faster rebuild.
@@ -74,35 +76,39 @@ users and backups are kept, whichever choice the installer offers about the vers
 signed in to Windows on the same PC with OSNotepad open, ask them to close it first: the installer can only end their
 window, and what they typed last may be lost.
 
+The first update from a version without the background service (section 4) also closes the data folder to other programs
+and makes a new secret. Everyone then signs in once more. If a new recovery key was still waiting to be emailed, an Admin
+sends a new one.
+
 **From 0.5.0 or earlier.** Those versions were called "OSWORKS Notepad". The installer removes the old program and moves
 its data from `C:\ProgramData\OSWORKS Notepad` to `C:\ProgramData\OSNotepad`. If the data cannot be moved, it says so
 and stops, and the notes stay in the old folder.
 
 **To uninstall it:** **Settings → Apps → OSNotepad → Uninstall**. OSNotepad closes by itself if it is open. If it cannot
-be closed, the uninstaller says so and offers to try again; until then nothing is deleted. Uninstalling also deletes `C:\ProgramData\OSNotepad`: every
-user's notes and account, the activity log and the daily backups. The `OSNotepad` folder in the local app data of every
-Windows user (theme, remembered sign-in name, cache and error log) goes too. It cannot be undone, so first save a backup somewhere
-else, such as a USB drive. (Running the setup file again and choosing to uninstall there keeps the data, because Windows
+be closed, the uninstaller says so and offers to try again; until then nothing is deleted. Uninstalling removes the
+background service and deletes `C:\ProgramData\OSNotepad`: every user's notes and account, the activity log, the daily
+backups and the error logs. The `OSNotepad` folder in the local app data of every Windows user (theme, remembered sign-in
+name and cache) goes too. It cannot be undone, so first save a backup somewhere else, such as a USB drive. (Running the setup file again and choosing to uninstall there keeps the data, because Windows
 cannot tell it apart from an update.)
 
 ## 3. Where the data is
 
 | What | Where |
 |---|---|
-| Notes database, images, daily backups | `C:\ProgramData\OSNotepad` (shared by every Windows user of the PC) |
+| Notes database, images, daily backups | `C:\ProgramData\OSNotepad` (one for the PC; only OSNotepad's service, Windows itself and administrators can open it) |
 | The app's secret (`secret_key_base`) | `C:\ProgramData\OSNotepad\secret_key_base`, made by the installer |
-| Error log (one per Windows user) | `%LOCALAPPDATA%\OSNotepad\logs\notepad.log` |
+| Error logs (one for the PC) | `C:\ProgramData\OSNotepad\logs`: `notepad.log` for the app, `service.log` for the background service. An administrator can open them |
 | The window's own data: theme, remembered sign-in name, cache (one per Windows user) | `%LOCALAPPDATA%\OSNotepad` (`in.osworks.notepad` in earlier versions; the first start moves it) |
-| Working files during an export or import | `%TEMP%\OSNotepad-export-…`, deleted right after it |
+| Working files | `temp` and `handover` in `C:\ProgramData\OSNotepad`, one private folder for each open window, deleted when it closes |
 | The program | `C:\Program Files\OSNotepad` |
 
-The installer creates the data folder, lets every Windows user of the PC read and write in it, and makes the secret
-once (64 random bytes). Every user can read the secret, but only administrators can change it. As on Linux, an
-administrator can point the app elsewhere with the `NOTEPAD_DATA_DIR`, `NOTEPAD_SECRET_FILE` and `NOTEPAD_LOG_DIR`
-environment variables.
+The installer creates the data folder, closes it to everyone but OSNotepad's service, Windows and administrators, and makes
+the secret once (64 random bytes). An update keeps both. If the folder is open to others, for example from an earlier
+version, the installer closes it and makes a new secret.
 
 **Backups and CSV export:** drives D: to Z: that are plugged in (USB sticks, SD cards, second disks) are offered with
-one click, and the folder field starts in the user's own folder (`C:\Users\<name>`).
+one click, and the folder field starts in the user's own folder (`C:\Users\<name>`). The window reads and writes these files
+with the user's own rights, so a backup can be saved only where that user may save files.
 
 To start again from nothing (for a test), uninstall and install again.
 
@@ -110,19 +116,26 @@ To start again from nothing (for a test), uninstall and install again.
 
 | | Linux (`.deb`) | Windows (`.exe`) |
 |---|---|---|
-| Who can open the database file | Only the backend, through the `osnotepad` group (setgid helper `osnotepad-backend`) | Every Windows user of the PC |
-| Starting the backend | Through the setgid helper | The window starts the bundled release (`rel\bin\notepad.bat`) directly, with no console window |
+| Who can open the database file | Only the backend, through the `osnotepad` group (setgid helper `osnotepad-backend`), and root | Only the backend, through the service's own account, Windows itself and administrators |
+| Starting the backend | Through the setgid helper | Through the background service, **OSNotepad** (`osnotepad-service.exe`) |
+| The user's own folders | The backend opens them | The window opens them, because the service cannot |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 
-**Known limit.** Windows has no equivalent of a setgid program that a normal user can run, so the data
-folder is shared with every Windows user of the PC. OSNotepad's own sign-in, roles and Activity log still apply inside
-the app, but a Windows user who opens `C:\ProgramData\OSNotepad` in File Explorer could copy the database file
-itself. The Linux package does not have this limit (NFR-06). To close this gap, a later version could run the
-backend as a Windows service under its own account, and give only that account the data folder.
+**The background service.** It starts with Windows and runs under its own account, `NT SERVICE\OSNotepad`, which has no
+administrator rights. When someone opens OSNotepad, the window asks the service for a backend. The service gets that
+person's name from Windows, starts one backend for that window, and stops it when the window closes. A person can have up to
+8 windows open, and the PC 32. Its code is in `src-tauri/service`.
+
+If OSNotepad says that its service does not answer, restart the PC, or start **OSNotepad** in the Windows **Services** app.
+If that does not help, run the setup file again; the notes are kept.
+
+**Limits.** Administrators of the PC can open the data, as root can on Linux. Versions before the service shared the folder
+with every Windows user of the PC; copies of the database that someone made then cannot be protected afterwards.
 
 ## 5. Status
 
-The Windows build is new in this round. Its Rust code is type-checked for Windows on every change, and the Elixir
-code paths for Windows (drive letters, data and log folders) have unit tests. The full installer is proven only by
-running the GitHub workflow, or the script on a Windows PC, and then installing it. The acceptance tests in
-`docs/acceptance-tests.md` were run on Debian, except DT-25 and DT-27 to DT-29, which were run on Windows 11.
+The checks on GitHub that run with every change use Linux only. They format-check the Windows code and test the Elixir code
+paths for Windows (drive letters, data folder, handing files over). The background service is new. Its tests ran in Wine,
+which cannot show who may open a folder. That, and the whole installer, is proven only by running the GitHub workflow and
+then installing OSNotepad on a real PC. The acceptance tests in `docs/acceptance-tests.md` were run on Debian, except DT-25
+and DT-27 to DT-29, which were run on Windows 11.

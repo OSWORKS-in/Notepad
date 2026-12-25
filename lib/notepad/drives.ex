@@ -9,15 +9,26 @@ defmodule Notepad.Drives do
   and `/etc/passwd`. Returns `[]` on systems without these files.
 
   On Windows, every drive letter from D: to Z: that is ready is offered (not the
-  system drive): USB sticks, SD cards and second disks.
+  system drive): USB sticks, SD cards and second disks. The installed app asks the
+  window for them, because the OSNotepad service does not see the person's own
+  network drives (`Notepad.UserFiles`).
 
   On macOS, every volume mounted under `/Volumes` is offered, except the
   startup disk (a link to `/` there) and the system's hidden volumes.
   """
 
+  alias Notepad.UserFiles
+
   @doc "Lists mounted removable drives as `%{name: label, path: absolute_path}`."
   @spec list() :: [%{name: String.t(), path: String.t()}]
   def list do
+    case UserFiles.places() do
+      :here -> list_here()
+      %{drives: drives} -> drives
+    end
+  end
+
+  defp list_here do
     case os() do
       :windows -> windows_drives(System.get_env("SystemDrive", "C:"), &File.dir?/1)
       :macos -> mac_volumes("/Volumes")
@@ -99,14 +110,17 @@ defmodule Notepad.Drives do
     end
   end
 
-  @doc "The name of the OS user running the app (real user id), or nil."
+  @doc """
+  The name of the OS user at the window, or nil. On Windows and macOS the program
+  that starts the backend finds it out from the system and passes it on
+  (src-tauri/service, src-tauri/helper); without one, as in development, it is in
+  the environment. On Linux it belongs to the backend's own user id.
+  """
   @spec os_user() :: String.t() | nil
   def os_user do
     case os() do
-      :windows -> System.get_env("USERNAME")
-      # macOS has no /proc; the backend runs as the signed-in user with their
-      # own environment.
-      :macos -> System.get_env("USER")
+      :windows -> System.get_env("NOTEPAD_OS_USER") || System.get_env("USERNAME")
+      :macos -> System.get_env("NOTEPAD_OS_USER") || System.get_env("USER")
       :linux -> unix_user()
     end
   end
@@ -130,13 +144,20 @@ defmodule Notepad.Drives do
 
   @doc """
   The OS user's home folder, or nil. A starting point for the folder field;
-  the backend's own HOME is the data folder, so it is looked up here.
+  the backend's own HOME is not the person's, so it is looked up here.
   """
   @spec home() :: String.t() | nil
   def home do
+    case UserFiles.places() do
+      :here -> home_here()
+      %{home: home} -> home
+    end
+  end
+
+  defp home_here do
     case os() do
       :windows -> env_dir("USERPROFILE")
-      :macos -> env_dir("HOME")
+      :macos -> env_dir("NOTEPAD_USER_HOME") || env_dir("HOME")
       :linux -> unix_home()
     end
   end

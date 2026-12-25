@@ -46,11 +46,11 @@ The script (`scripts/build-macos.sh`):
 
 1. checks every tool above and says what to install if one is missing;
 2. removes the previous build's assets and release, then fetches the Elixir dependencies (`MIX_ENV=prod`, SQLite);
-3. runs `cargo tauri build --bundles app`. Tauri first builds the Elixir release (`src-tauri/tauri.macos.conf.json`),
-   whose native files (the Erlang VM, the password hashing and SQLite libraries) are signed by the release step in
+3. runs `cargo tauri build --bundles app`. Tauri first builds the helper that starts the backend (section 4) and the Elixir
+   release (`src-tauri/tauri.macos.conf.json`), whose native files (the Erlang VM, the password hashing and SQLite libraries) are signed by the release step in
    `mix.exs`; then it builds the window and signs the app;
-4. wraps `OSNotepad.app` in an installer package with `pkgbuild`, with the script that creates the data folder
-   (`packaging/macos/scripts/postinstall`);
+4. wraps `OSNotepad.app` in an installer package with `pkgbuild`, with the scripts that check that the app is closed and
+   create OSNotepad's group and the data folder (`packaging/macos/scripts`);
 5. copies the package to `dist/` and prints its path and size.
 
 It stops at the first step that fails. Add `--skip-clean` to keep the previous build's files for a faster rebuild.
@@ -69,7 +69,12 @@ give to other people, build on GitHub, or install Erlang/OTP from <https://githu
 3. Start **OSNotepad** from Launchpad or the Applications folder. The first person to open it creates the Admin
    account, exactly as on Linux.
 
-**Updating.** Close OSNotepad and open the newer `.pkg`. The notes, users and backups are kept.
+**Updating.** Close OSNotepad for every user of the Mac and open the newer `.pkg`. If OSNotepad is still open, the installer
+asks for this first. The notes, users and backups are kept.
+
+The first update from a version that shared the data folder (section 4) also closes that folder to other programs and makes a
+new secret. Everyone then signs in once more. If a new recovery key was still waiting to be emailed, an Admin sends a new
+one.
 
 **From 0.5.0 or earlier.** Those versions were called "OSWORKS Notepad". The installer moves their data to
 `/Library/Application Support/OSNotepad`, then removes the old app and its `osworks-notepad` command. It stops if the old
@@ -91,17 +96,16 @@ folder.
 
 | What | Where |
 |---|---|
-| Notes database, images, daily backups | `/Library/Application Support/OSNotepad` (shared by every user of the Mac) |
+| Notes database, images, daily backups | `/Library/Application Support/OSNotepad` (one for the Mac; only OSNotepad and administrators can open it) |
 | The app's secret (`secret_key_base`) | `/Library/Application Support/OSNotepad/secret_key_base`, made by the installer |
-| Error log (one per macOS user) | `~/Library/Logs/OSNotepad/notepad.log` |
+| Error log (one for the Mac) | `/Library/Application Support/OSNotepad/logs/notepad.log`. An administrator can open it with `sudo` |
 | The window's own data: theme, remembered sign-in name, cache (one per macOS user) | `in.osworks.osnotepad` in the WebKit, Caches and HTTPStorages folders of `~/Library`. macOS names these after the app's identifier (`in.osworks.notepad` in earlier versions; the first start moves them) |
-| Working files during an export or import | `OSNotepad-export-…` in the user's temporary folder, deleted right after it |
+| Working files during an export or import | `/tmp/OSNotepad-export-…`, deleted right after it |
 | The program | `/Applications/OSNotepad.app` |
 
-The installer creates the data folder for the `staff` group, which every person who signs in to a Mac belongs to,
-and makes the secret once (64 random bytes). Every user can read the secret, but only administrators can change it.
-Other accounts (guests, sharing-only users) get no access. As on Linux, an administrator can point the app elsewhere
-with the `NOTEPAD_DATA_DIR`, `NOTEPAD_SECRET_FILE` and `NOTEPAD_LOG_DIR` environment variables.
+The installer makes a hidden group, `_osnotepad`, that no person belongs to. It gives only that group the data folder, and
+makes the secret once (64 random bytes), which the group can read but not change. An update keeps both. If the folder is
+open to others, for example from an earlier version, the installer closes it and makes a new secret.
 
 **Backups and CSV export:** drives mounted under `/Volumes` (USB sticks, SD cards, other disks) are offered with one
 click, and the folder field starts in the user's own folder (`/Users/<name>`).
@@ -112,15 +116,15 @@ To start again from nothing (for a test), uninstall it as in section 2, and inst
 
 | | Linux (`.deb`) | macOS (`.pkg`) |
 |---|---|---|
-| Who can open the database file | Only the backend, through the `osnotepad` group (setgid helper `osnotepad-backend`) | Every person who signs in to the Mac (group `staff`) |
-| Starting the backend | Through the setgid helper | The window starts the bundled release (`Contents/Resources/rel/bin/notepad`) directly |
+| Who can open the database file | Only the backend, through the `osnotepad` group (setgid helper `osnotepad-backend`), and root | The same, with the group `_osnotepad` |
+| Starting the backend | Through the setgid helper | The same (`Contents/Resources/osnotepad-backend`) |
 | Rights needed to install | `sudo apt install` | Administrator, once |
 
-**Known limit.** The macOS build does not use the setgid helper, so the data folder is shared with every person who
-signs in to the Mac, as on Windows. OSNotepad's own sign-in, roles and Activity log still apply inside the app, but a
-macOS user who opens `/Library/Application Support/OSNotepad` in the Finder could copy the database file itself.
-The Linux package does not have this limit (NFR-06). To close this gap, a later version could run the backend as a
-macOS launch daemon under its own account, and give only that account the data folder.
+The helper and what it does are the same as on Linux (`src-tauri/helper`). It takes the user's name and home folder from the
+Mac's list of users.
+
+**Limits.** Administrators of the Mac can open the data, as root can on Linux. Versions before the helper shared the folder
+with every person who signs in to the Mac; copies of the database that someone made then cannot be protected afterwards.
 
 ## 5. Signing
 
@@ -140,7 +144,8 @@ On GitHub, the certificate and passwords go into repository secrets. This is not
 
 ## 6. Status
 
-The macOS build is new in this round and has not been run on a Mac yet. The Elixir code paths for macOS (volumes,
-data and log folders) have unit tests, and the Rust code compiles for Linux and Windows with the macOS changes in
-place. The full package is proven only by running the GitHub workflow, or the script on a Mac, and then installing it.
-The acceptance tests in `docs/acceptance-tests.md` were run on Debian, not on macOS.
+The macOS package has not been installed on a Mac yet. The Elixir code paths for macOS (volumes, data folder) have unit
+tests, and the Rust code is type-checked for macOS. The installer's scripts ran in a Linux container, with stand-ins for the
+commands that only a Mac has. The full package is proven only by running the GitHub workflow, or the script on a Mac, and
+then installing it. Before a release, check on a Mac with two users that the second user can use the app but cannot open the
+data folder. The acceptance tests in `docs/acceptance-tests.md` were run on Debian, not on macOS.

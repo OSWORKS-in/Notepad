@@ -11,27 +11,28 @@
 ; that OSNotepad never opens empty while the notes are still in the old folder.
 ;
 ; After the files are copied, as the administrator who installs:
-;   1. make the shared data folder %ProgramData%\OSNotepad;
-;   2. let every Windows user of this PC (BUILTIN\Users, given by its SID so it
-;      also works on non-English Windows) read and write the notes database in it;
-;   3. make the app's secret (secret_key_base, 64 random bytes in base64) once,
-;      readable by those users but changeable only by administrators;
-;   4. add the Start-menu shortcut "OSNotepad Recovery", the support
+;   1. set up OSNotepad's background service (osnotepad-service.exe install, see
+;      src-tauri/service). It runs under its own account, NT SERVICE\OSNotepad,
+;      and is the only program that opens the notes. It makes the data folder
+;      %ProgramData%\OSNotepad and closes it: only that account, Windows itself
+;      and administrators can open it. It also makes the app's secret, once. A
+;      folder from before the service is closed too, and gets a new secret;
+;   2. add the Start-menu shortcut "OSNotepad Recovery", the support
 ;      recovery tool (recover-admin.cmd, for OSWORKS support). It asks
 ;      for administrator rights itself. Uninstalling removes the shortcut.
 ;
-; Uninstalling deletes the data folder with every note, user and automatic
-; backup in it, and OSNotepad's own folder in the local app data of every Windows
-; user, like the Linux package. Updating must not, and Tauri's installer
-; updates by running the old uninstaller first, without /UPDATE. It then runs
-; uninstall.exe where it is, while an uninstall that a person starts runs from a
-; renamed copy in the temp folder. So the data is deleted only from such a copy.
-;
-; Known limit: unlike the Linux "osnotepad" group, any Windows user of
-; the PC can copy the database file itself. See docs/windows-build.md.
+; Uninstalling removes the service and deletes the data folder with every note,
+; user and automatic backup in it, and OSNotepad's own folder in the local app data
+; of every Windows user, like the Linux package. Updating must not, and Tauri's
+; installer updates by running the old uninstaller first, without /UPDATE. It then
+; runs uninstall.exe where it is, while an uninstall that a person starts runs from
+; a renamed copy in the temp folder. So the data is deleted only from such a copy.
+; An update only stops the service; the new version then sets it up again.
 
 ; 1 to ask before OSNotepad is closed, 0 to close it without a question.
 Var OsnAsk
+; 1 if OSNotepad goes for good, 0 if this uninstall is a part of an update.
+Var OsnForGood
 
 ; Sets $R9 to 1 if the program is running, for any Windows user of this PC:
 ; Windows does not let the file of a running program be opened for writing.
@@ -47,13 +48,17 @@ Var OsnAsk
   ${EndIf}
 !macroend
 
-; Waits until neither the window nor its backend is running, for at most TRIES
-; half seconds. Sets $R9 to 0 if they are closed, to 1 if not.
-!macro OSN_WAIT_CLOSED TRIES
+; Waits until OSNotepad is closed, for at most TRIES half seconds. WHAT is "app"
+; for the window and its backend, or "all" for the background service too, which
+; always runs. Sets $R9 to 0 if they are closed, to 1 if not.
+!macro OSN_WAIT_CLOSED WHAT TRIES
   ${For} $R7 1 ${TRIES}
     StrCpy $R9 0
     !insertmacro OSN_CHECK_FILE "$INSTDIR\osnotepad.exe"
     !insertmacro OSN_CHECK_FILE "$INSTDIR\rel\bin\osnotepad-pdf.exe"
+    !if "${WHAT}" == "all"
+      !insertmacro OSN_CHECK_FILE "$INSTDIR\osnotepad-service.exe"
+    !endif
     FindFirst $R6 $R5 "$INSTDIR\rel\erts-*"
     ${DoWhile} $R5 != ""
       !insertmacro OSN_CHECK_FILE "$INSTDIR\rel\$R5\bin\erl.exe"
@@ -68,16 +73,18 @@ Var OsnAsk
   ${Next}
 !macroend
 
-; Closes OSNotepad for every Windows user of this PC, or stops with nothing
-; changed. Does nothing if it is not open.
-;   1. Ask the window to close, like its X button: it then saves, and closes the
-;      database. The app gives its backend 5 seconds for that (SHUTDOWN_GRACE in
-;      src-tauri/src/main.rs), so wait up to 10.
-;   2. If that was not enough, end it with everything it started. This also
-;      reaches the windows of other Windows users, which step 1 cannot.
-;   3. End what still runs from the install folder, such as a backend whose
-;      window is gone. By folder, not by name: another program may have its own
-;      erl.exe. Never uninstall.exe, which may be this very program.
+; Closes OSNotepad for every Windows user of this PC and stops its background
+; service, or stops with nothing changed.
+;   1. If a window is open, ask it to close, like its X button: it then saves, and
+;      its backend closes the database. The app gives each of the two 5 seconds
+;      (src-tauri/src/main.rs), so wait up to 12.
+;   2. If that was not enough, end it. This also reaches the windows of other
+;      Windows users, which step 1 cannot.
+;   3. Stop the service. It ends the backends that are left. This comes before
+;      step 4, because Windows starts a service again that was ended by force.
+;   4. End what still runs from the install folder. By folder, not by name:
+;      another program may have its own erl.exe. Never uninstall.exe, which may be
+;      this very program.
 !macro OSN_CLOSE_APP
   Push $R9
   Push $R8
@@ -86,7 +93,7 @@ Var OsnAsk
   Push $R5
 
   ; More than one try: a virus scanner may hold the file for a moment.
-  !insertmacro OSN_WAIT_CLOSED 3
+  !insertmacro OSN_WAIT_CLOSED app 3
   ${If} $R9 = 1
     ${If} $OsnAsk = 1
     ${AndIf} $PassiveMode <> 1
@@ -95,30 +102,40 @@ Var OsnAsk
         Abort "OSNotepad is still open. Nothing was changed."
       ${EndIf}
     ${EndIf}
-
     DetailPrint "Closing OSNotepad"
-    ${Do}
+  ${EndIf}
+
+  ${Do}
+    ${If} $R9 = 1
       nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /IM osnotepad.exe'
       Pop $R8
-      !insertmacro OSN_WAIT_CLOSED 20
+      !insertmacro OSN_WAIT_CLOSED app 24
+    ${EndIf}
+    ${If} $R9 = 1
+      nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /F /T /IM osnotepad.exe'
+      Pop $R8
+    ${EndIf}
 
-      ${If} $R9 = 1
-        nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /F /T /IM osnotepad.exe'
-        Pop $R8
-        System::Call 'kernel32::SetEnvironmentVariable(t "OSN_DIR", t "$INSTDIR\")'
-        nsExec::Exec /TIMEOUT=30000 `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.Name -ne 'uninstall.exe' -and $$_.ExecutablePath.StartsWith($$env:OSN_DIR, 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
-        Pop $R8
-        !insertmacro OSN_WAIT_CLOSED 10
-      ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\osnotepad-service.exe"
+      nsExec::ExecToLog '"$INSTDIR\osnotepad-service.exe" stop'
+      Pop $R8
+    ${EndIf}
+    !insertmacro OSN_WAIT_CLOSED all 3
 
-      ${If} $R9 = 0
-        ${ExitDo}
-      ${EndIf}
-      ${IfNot} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "OSNotepad could not be closed. Close it, or restart the PC, then try again." /SD IDCANCEL IDRETRY`
-        Abort "OSNotepad could not be closed. Nothing was changed."
-      ${EndIf}
-    ${Loop}
-  ${EndIf}
+    ${If} $R9 = 1
+      System::Call 'kernel32::SetEnvironmentVariable(t "OSN_DIR", t "$INSTDIR\")'
+      nsExec::Exec /TIMEOUT=30000 `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -and $$_.Name -ne 'uninstall.exe' -and $$_.ExecutablePath.StartsWith($$env:OSN_DIR, 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
+      Pop $R8
+      !insertmacro OSN_WAIT_CLOSED all 10
+    ${EndIf}
+
+    ${If} $R9 = 0
+      ${ExitDo}
+    ${EndIf}
+    ${IfNot} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "OSNotepad could not be closed. Close it, or restart the PC, then try again." /SD IDCANCEL IDRETRY`
+      Abort "OSNotepad could not be closed. Nothing was changed."
+    ${EndIf}
+  ${Loop}
 
   Pop $R5
   Pop $R6
@@ -184,21 +201,18 @@ Var OsnAsk
 !macro NSIS_HOOK_POSTINSTALL
   Push $R9
   Push $R8
-  ReadEnvStr $R9 ProgramData
-  StrCmp $R9 "" 0 +2
-    StrCpy $R9 "C:\ProgramData"
-  StrCpy $R9 "$R9\OSNotepad"
 
-  CreateDirectory "$R9"
-  nsExec::ExecToLog 'icacls "$R9" /grant *S-1-5-32-545:(OI)(CI)M'
+  ; Without the service OSNotepad does not start, and the notes may be in a folder
+  ; that is still open: the install did not succeed.
+  DetailPrint "Setting up OSNotepad's background service"
+  nsExec::ExecToStack '"$INSTDIR\osnotepad-service.exe" install'
+  Pop $R9
   Pop $R8
-
-  IfFileExists "$R9\secret_key_base" secret_done 0
-    nsExec::ExecToLog `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$b = New-Object byte[] 64; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($$b); [IO.File]::WriteAllText('$R9\secret_key_base', [Convert]::ToBase64String($$b))"`
-    Pop $R8
-    nsExec::ExecToLog 'icacls "$R9\secret_key_base" /inheritance:r /grant *S-1-5-18:F *S-1-5-32-544:F *S-1-5-32-545:R'
-    Pop $R8
-  secret_done:
+  ${If} $R9 != "0"
+    DetailPrint "$R8"
+    MessageBox MB_ICONSTOP "OSNotepad's background service could not be set up, so OSNotepad cannot start. Restart the PC, then run this installer again. Notes on this PC are kept.$\r$\n$\r$\n$R8" /SD IDOK
+    Abort "OSNotepad's background service could not be set up."
+  ${EndIf}
 
   SetShellVarContext all
   CreateShortCut "$SMPROGRAMS\OSNotepad Recovery.lnk" "$INSTDIR\recover-admin.cmd" "" "$INSTDIR\osnotepad.exe" 0
@@ -211,11 +225,24 @@ Var OsnAsk
   ; A person who chose Uninstall has already answered. Run by the installer as
   ; part of an update, the notes are kept and the person may still be typing: ask.
   StrCpy $OsnAsk 0
+  StrCpy $OsnForGood 1
   ${If} $EXEFILE == "uninstall.exe"
   ${OrIf} $EXEDIR == $INSTDIR
     StrCpy $OsnAsk 1
+    StrCpy $OsnForGood 0
+  ${EndIf}
+  ${If} $UpdateMode = 1
+    StrCpy $OsnForGood 0
   ${EndIf}
   !insertmacro OSN_CLOSE_APP
+  ${If} $OsnForGood = 1
+  ${AndIf} ${FileExists} "$INSTDIR\osnotepad-service.exe"
+    DetailPrint "Removing OSNotepad's background service"
+    Push $R8
+    nsExec::ExecToLog '"$INSTDIR\osnotepad-service.exe" remove'
+    Pop $R8
+    Pop $R8
+  ${EndIf}
   !insertmacro OSN_DELETE_PROGRAM
 
   SetShellVarContext all
@@ -250,9 +277,7 @@ Var OsnAsk
 !define OSN_PROFILES "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList"
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ${If} $UpdateMode <> 1
-  ${AndIf} $EXEFILE != "uninstall.exe"
-  ${AndIf} $EXEDIR != $INSTDIR
+  ${If} $OsnForGood = 1
     Push $R9
     Push $R8
     Push $R7
@@ -265,10 +290,10 @@ Var OsnAsk
     ReadEnvStr $R9 ProgramData
     StrCmp $R9 "" 0 +2
       StrCpy $R9 "C:\ProgramData"
-    RMDir /r "$R9\OSNotepad"
+    !insertmacro OSN_DELETE_FOLDER "$R9\OSNotepad"
 
-    ; Every Windows user: the window's data and the error log (OSNotepad), and
-    ; the window's data under its names in earlier versions.
+    ; Every Windows user: the window's data (OSNotepad), which in earlier versions
+    ; also had the error log, and the window's data under its earlier names.
     SetRegView 64
     StrCpy $R8 0
     ${Do}

@@ -50,9 +50,9 @@ if config_env() == :prod do
   # request is let in at all.
   config :notepad, :desktop_guard, true
 
-  # On Windows and macOS the installer makes one shared folder for every user of
-  # the computer: %ProgramData%\OSNotepad on Windows, /Library/Application
-  # Support/OSNotepad on macOS (see docs/windows-build.md and
+  # The installer makes one data folder for the computer, which only OSNotepad can
+  # open: the backend runs as the OSNotepad service on Windows, and with
+  # OSNotepad's own group on Linux and macOS (see docs/windows-build.md and
   # docs/macos-build.md).
   os =
     case :os.type() do
@@ -70,6 +70,12 @@ if config_env() == :prod do
 
   data_dir = System.get_env("NOTEPAD_DATA_DIR", default_data_dir)
   config :notepad, :data_dir, data_dir
+
+  # Set by the Windows service, whose account cannot open the person's folders:
+  # the window opens them instead. See Notepad.UserFiles.
+  if dir = System.get_env("NOTEPAD_HANDOVER_DIR") do
+    config :notepad, :handover_dir, dir
+  end
 
   case System.get_env("NOTEPAD_DB", "sqlite") do
     "sqlite" ->
@@ -89,29 +95,9 @@ if config_env() == :prod do
 
   # Warnings and errors (a save that failed, and why) go to a small log file, so
   # there is something to read when a problem is reported. At most 3 files of
-  # 1 MB; it never holds the text of a note. On Linux it is in the data folder,
-  # the only place the backend (with the `osnotepad` group and no home folder of
-  # its own) can always write: /var/lib/osnotepad/logs/notepad.log, one for the
-  # computer. Elsewhere each OS user has one: %LOCALAPPDATA%\OSNotepad\logs on
-  # Windows, ~/Library/Logs/OSNotepad on macOS.
-  log_dir =
-    cond do
-      dir = System.get_env("NOTEPAD_LOG_DIR") ->
-        dir
-
-      os == :macos ->
-        Path.join([System.user_home() || System.tmp_dir!(), "Library/Logs", "OSNotepad"])
-
-      os == :windows ->
-        Path.join([
-          System.get_env("LOCALAPPDATA") || System.tmp_dir!(),
-          "OSNotepad",
-          "logs"
-        ])
-
-      true ->
-        Path.join(data_dir, "logs")
-    end
+  # 1 MB; it never holds the text of a note. It is in the data folder, the only
+  # place where the backend can always write: one log for the computer.
+  log_dir = System.get_env("NOTEPAD_LOG_DIR", Path.join(data_dir, "logs"))
 
   if File.mkdir_p(log_dir) == :ok do
     config :notepad, :logger, [

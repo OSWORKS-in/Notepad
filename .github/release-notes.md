@@ -40,11 +40,15 @@ Run `OSNotepad_{{VERSION}}_x64-setup.exe`. The installer is not yet code-signed,
 
 To update later, run the newer setup file. If OSNotepad is open, it asks once, then saves and closes it. Notes, users and backups are kept.
 
+From version 0.7.0, only OSNotepad and the PC's administrators can open the folder with the notes. When you update from an earlier version, everyone signs in once more.
+
 Uninstalling in **Settings → Apps** closes OSNotepad and also deletes the notes, users and backups on that PC.
 
 ### macOS
 
 Open the `.pkg` file. The package is not yet signed with an Apple Developer ID, so the first time macOS says it cannot verify it: open **System Settings → Privacy & Security**, choose **Open Anyway**, then open the `.pkg` again.
+
+To update later, close OSNotepad for every user of the Mac, then open the newer `.pkg`. Notes, users and backups are kept. From version 0.7.0, only OSNotepad and the Mac's administrators can open the folder with the notes. When you update from an earlier version, everyone signs in once more.
 
 To uninstall, run `sudo osnotepad uninstall` in Terminal. It asks first, then deletes the app with the notes, users and backups on that Mac. Dragging the app to the Bin leaves the data.
 

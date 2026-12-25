@@ -3118,6 +3118,7 @@ version = "0.7.0"
 dependencies = [
  "elixirkit",
  "getrandom 0.3.4",
+ "osnotepad-service",
  "serde",
  "serde_json",
  "tauri",
@@ -3144,6 +3145,14 @@ dependencies = [
  "typst-kit",
  "typst-layout",
  "typst-pdf",
+]
+
+[[package]]
+name = "osnotepad-service"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -1,33 +1,50 @@
-//! `osnotepad-backend`: starts the OSNotepad backend with the
-//! `osnotepad` group.
+//! `osnotepad-backend`: starts the OSNotepad backend with OSNotepad's own group,
+//! `osnotepad` on Linux and `_osnotepad` on macOS.
 //!
-//! The database in `/var/lib/osnotepad` can only be opened by the
-//! `osnotepad` group (NFR-06), so other OS users cannot read or copy it.
-//! This program is installed setgid `osnotepad` (mode 2755, see the
-//! package's postinst). The desktop window runs it; it then runs the Elixir
-//! release, and only that release can reach the data.
+//! The data folder (`/var/lib/osnotepad`, or `/Library/Application
+//! Support/OSNotepad`) can only be opened by that group (NFR-06), so the
+//! computer's users cannot read or copy the database. This program is installed
+//! setgid with it (mode 2755, see the installer's postinst or postinstall). The
+//! desktop window runs it; it then runs the Elixir release, and only that release
+//! can reach the data.
 //!
-//! The window (GTK) never runs setgid, because GTK refuses to. This program is
-//! the only setgid part, so it trusts nothing it is given:
+//! The window never runs setgid (GTK refuses to). This program is the only setgid
+//! part, so it trusts nothing it is given:
 //!
 //! * the whole environment is cleared; only three variables are passed on, and
 //!   each must have the exact shape the window gives it;
+//! * the user's name and home folder, which the backend needs on macOS, come from
+//!   the system's list of users;
 //! * every path is fixed and owned by root;
 //! * arguments are ignored;
 //! * it refuses to run as root.
 //!
-//! The process keeps the user's own user id, so backups and CSV files can be
+//! The process keeps the user's own user id, so backups and exports can be
 //! written to the user's USB drive or home folder. Because the group ids differ
 //! from the user's, the user cannot attach a debugger to the backend or read
 //! its memory or environment.
 
-use std::ffi::CStr;
 use std::os::unix::process::CommandExt;
 use std::process::{exit, Command};
 
-const RELEASE: &str = "/usr/lib/osnotepad/rel/bin/notepad";
-const HOME: &str = "/usr/lib/osnotepad";
-const GROUP: &CStr = c"osnotepad";
+#[cfg(not(target_os = "macos"))]
+mod system {
+    pub const RELEASE: &str = "/usr/lib/osnotepad/rel/bin/notepad";
+    pub const HOME: &str = "/usr/lib/osnotepad";
+    pub const LANG: &str = "C.UTF-8";
+    pub const GROUP: &std::ffi::CStr = c"osnotepad";
+}
+
+#[cfg(target_os = "macos")]
+mod system {
+    pub const RELEASE: &str = "/Applications/OSNotepad.app/Contents/Resources/rel/bin/notepad";
+    pub const HOME: &str = "/Applications/OSNotepad.app/Contents/Resources";
+    // macOS has no C.UTF-8 before version 15.
+    pub const LANG: &str = "en_US.UTF-8";
+    pub const GROUP: &std::ffi::CStr = c"_osnotepad";
+}
+
+use system::{GROUP, HOME, LANG, RELEASE};
 
 pub fn main() {
     // SAFETY: plain libc calls without pointers we own.
@@ -38,26 +55,36 @@ pub fn main() {
     }
 
     let Some(gid) = notepad_gid() else {
-        fail("The \"osnotepad\" group is missing. Reinstall the osnotepad package.");
+        fail("OSNotepad's group is missing. Install OSNotepad again.");
     };
 
     if egid != gid {
-        fail(
-            "osnotepad-backend is not installed setgid osnotepad. Reinstall the osnotepad package.",
-        );
+        fail("osnotepad-backend is not installed with OSNotepad's group. Install OSNotepad again.");
     }
 
-    // Make the real and saved group ids `osnotepad` too. Debian's /bin/sh (dash),
-    // which the release's start script uses, drops a group that is only
-    // effective, and the backend would then lose access to its own data.
+    // Make the real and saved group ids OSNotepad's too. /bin/sh, which the
+    // release's start script uses, drops a group that is only effective, and the
+    // backend would then lose access to its own data. (Setting the real id sets
+    // the saved one as well.)
     // SAFETY: plain libc call; gid is our current effective gid.
-    if unsafe { libc::setresgid(gid, gid, gid) } != 0 {
-        fail("could not take on the osnotepad group");
+    if unsafe { libc::setregid(gid, gid) } != 0 {
+        fail("could not take on OSNotepad's group");
     }
 
     // New files (the database, its WAL and backups) are for the group only.
     // SAFETY: plain libc call.
     unsafe { libc::umask(0o007) };
+
+    // If the backend crashes, or its user makes it crash, its memory (notes, the
+    // secret) is not written to a file.
+    let none = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `none` lives until the call is over.
+    if unsafe { libc::setrlimit(libc::RLIMIT_CORE, &none) } != 0 {
+        fail("could not turn off memory dumps");
+    }
 
     let mut command = Command::new(RELEASE);
     command
@@ -65,7 +92,8 @@ pub fn main() {
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", HOME)
-        .env("LANG", "C.UTF-8")
+        .env("LANG", LANG)
+        .env("ERL_CRASH_DUMP_SECONDS", "0")
         .env("RELEASE_DISTRIBUTION", "none")
         .env("PHX_SERVER", "true")
         .current_dir("/");
@@ -73,6 +101,17 @@ pub fn main() {
     pass_on(&mut command, "ELIXIRKIT_PUBSUB", true, valid_pubsub_url);
     pass_on(&mut command, "NOTEPAD_LAUNCH_TOKEN", true, valid_token);
     pass_on(&mut command, "PORT", false, valid_port);
+
+    // On Linux the backend finds these out itself (lib/notepad/drives.ex).
+    #[cfg(target_os = "macos")]
+    match user(uid) {
+        Some((name, home)) => {
+            command
+                .env("NOTEPAD_OS_USER", name)
+                .env("NOTEPAD_USER_HOME", home);
+        }
+        None => fail("This user is not in the Mac's list of users."),
+    }
 
     // exec only returns on failure.
     let error = command.exec();
@@ -129,6 +168,23 @@ fn notepad_gid() -> Option<libc::gid_t> {
     }
 }
 
+/// The user's name and home folder, from the system's list of users.
+#[cfg(any(target_os = "macos", test))]
+fn user(uid: libc::uid_t) -> Option<(std::ffi::OsString, std::ffi::OsString)> {
+    use std::ffi::{CStr, OsStr};
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: getpwuid returns null or a pointer to a static struct with texts
+    // that end in a zero; we copy them before making any other libc call.
+    unsafe {
+        let user = libc::getpwuid(uid);
+        if user.is_null() {
+            return None;
+        }
+        let copy = |text| OsStr::from_bytes(CStr::from_ptr(text).to_bytes()).into();
+        Some((copy((*user).pw_name), copy((*user).pw_dir)))
+    }
+}
+
 fn fail(message: &str) -> ! {
     eprintln!("osnotepad-backend: {message}");
     exit(1)
@@ -153,6 +209,12 @@ mod tests {
         assert!(!valid_token(&"a1".repeat(31)));
         assert!(!valid_token(&"A1".repeat(32)));
         assert!(!valid_token(&format!("{}\n", "a".repeat(63))));
+    }
+
+    #[test]
+    fn the_user_comes_from_the_systems_list() {
+        assert_eq!(user(0).unwrap().0, "root");
+        assert_eq!(user(libc::uid_t::MAX - 5), None);
     }
 
     #[test]

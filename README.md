@@ -205,7 +205,7 @@ scripts/build-deb.sh            # → dist/OSNotepad_0.7.0_amd64.deb
   powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.7.0_x64-setup.exe
   ```
 
-Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of the PC. Uninstalling closes OSNotepad and deletes them, and OSNotepad's folder of every Windows user; updating asks before it closes OSNotepad, and keeps them. See [docs/windows-build.md](docs/windows-build.md).
+Notes are kept in `C:\ProgramData\OSNotepad`, one folder for the PC that only OSNotepad and administrators can open. Uninstalling closes OSNotepad and deletes them, and OSNotepad's folder of every Windows user; updating asks before it closes OSNotepad, and keeps them. See [docs/windows-build.md](docs/windows-build.md).
 
 ### macOS (`.pkg`)
 
@@ -220,7 +220,7 @@ Notes are kept in `C:\ProgramData\OSNotepad`, shared by every Windows user of th
   scripts/build-macos.sh   # → dist/OSNotepad_0.7.0_aarch64.pkg
   ```
 
-The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, shared by every user of the Mac. **To uninstall it,** run `sudo osnotepad uninstall` in Terminal: it asks first, then deletes the app and all of its data. Dragging the app to the Bin leaves the data. See [docs/macos-build.md](docs/macos-build.md).
+The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, one folder for the Mac that only OSNotepad and administrators can open. **To uninstall it,** run `sudo osnotepad uninstall` in Terminal: it asks first, then deletes the app and all of its data. Dragging the app to the Bin leaves the data. See [docs/macos-build.md](docs/macos-build.md).
 
 ## Forgot your password?
 

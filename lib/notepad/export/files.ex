@@ -53,24 +53,6 @@ defmodule Notepad.Export.Files do
   @spec bulk_name(String.t(), String.t()) :: String.t()
   def bulk_name(stamp, ext), do: "notepad-notes-#{stamp}.#{ext}"
 
-  @doc "`path`, or `name (2).ext` and so on when a file of that name is already there."
-  @spec unique_path(String.t()) :: String.t()
-  def unique_path(path), do: unique_path(path, 1)
-
-  defp unique_path(path, n) do
-    candidate =
-      if n == 1 do
-        path
-      else
-        ext = Path.extname(path)
-        Path.rootname(path) <> " (#{n})" <> ext
-      end
-
-    if File.exists?(candidate) or File.exists?(candidate <> ".part"),
-      do: unique_path(path, n + 1),
-      else: candidate
-  end
-
   @doc "Zips the files `names` from folder `dir` into `path`."
   @spec zip(String.t(), String.t(), [String.t()]) :: :ok | {:error, term()}
   def zip(path, dir, names) do

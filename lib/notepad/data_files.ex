@@ -2,17 +2,18 @@ defmodule Notepad.DataFiles do
   @moduledoc """
   Keeps the SQLite files writable by every OS user of the app (NFR-06, AT-12).
 
-  Each OS user's backend runs with the `osnotepad` group and umask 007, so the
-  files it makes should be group read-write. SQLite does not follow that: it
-  creates a new database with mode 0644 (0640 after the umask), and its `-wal`
-  and `-shm` files copy the database's mode. The first OS user to start the app
-  would then own a database that the others can only read.
+  On Linux and macOS, each OS user's backend runs with OSNotepad's own group and
+  umask 007, so the files it makes should be group read-write. SQLite does not
+  follow that: it creates a new database with mode 0644 (0640 after the umask),
+  and its `-wal` and `-shm` files copy the database's mode. The first OS user to
+  start the app would then own a database that the others can only read.
 
   So before the Repo starts, `prepare/1` creates the database file itself
   (an empty file is a valid empty SQLite database) and gives the group
   read-write on the database and its `-wal` and `-shm` files. Only the owner of
   a file may change its mode; files owned by someone else are left as they are,
-  and the package's postinst repairs them on the next install or upgrade.
+  and the Linux package's postinst repairs them on the next install or upgrade.
+  (On Windows one account, the OSNotepad service, owns all of them.)
 
   A database it creates is also switched to WAL mode here, from one
   connection. Otherwise every connection of the Repo's pool makes that switch
