@@ -3,7 +3,7 @@ defmodule Notepad.AccountsTest do
 
   import Ecto.Query
   alias Notepad.{Accounts, Repo}
-  alias Notepad.Accounts.{Session, User}
+  alias Notepad.Accounts.{LoginAttempt, Session, User}
   alias Notepad.Audit.Entry
 
   describe "first run (FR-01, NFR-09)" do
@@ -113,6 +113,61 @@ defmodule Notepad.AccountsTest do
     test "unknown usernames lock too, so locking does not reveal which names exist" do
       for _ <- 1..4, do: Accounts.authenticate("ghost", "x")
       assert {:error, {:locked, _}} = Accounts.authenticate("ghost", "x")
+    end
+
+    test "a lock made under another computer login does not lock this one" do
+      now = DateTime.utc_now()
+
+      Repo.insert!(%LoginAttempt{
+        username: "meena",
+        os_user: "someone-else",
+        failed_count: 0,
+        locked_until: DateTime.add(now, 300, :second),
+        updated_at: now
+      })
+
+      assert {:ok, _} = Accounts.authenticate("meena", valid_password())
+      assert Repo.exists?(from a in LoginAttempt, where: a.os_user == "someone-else")
+    end
+
+    test "a reset by an Admin ends every lock of that name", %{user: user} do
+      for _ <- 1..5, do: Accounts.authenticate("meena", "nope nope")
+      now = DateTime.utc_now()
+
+      Repo.insert!(%LoginAttempt{
+        username: "meena",
+        os_user: "someone-else",
+        locked_until: DateTime.add(now, 300, :second),
+        updated_at: now
+      })
+
+      {:ok, _, temp} = Accounts.reset_password(admin_fixture(), user.id)
+
+      refute Repo.exists?(from a in LoginAttempt, where: a.username == "meena")
+      assert {:ok, _} = Accounts.authenticate("meena", temp)
+    end
+
+    test "counters older than a day are deleted, a lock that still runs is not" do
+      now = DateTime.utc_now()
+      old = DateTime.add(now, -2 * 24 * 60 * 60, :second)
+
+      Repo.insert!(%LoginAttempt{username: "old", failed_count: 2, updated_at: old})
+
+      Repo.insert!(%LoginAttempt{
+        username: "locked",
+        locked_until: DateTime.add(now, 60, :second),
+        updated_at: old
+      })
+
+      Accounts.authenticate("ghost", "x")
+      names = Repo.all(from a in LoginAttempt, select: a.username, order_by: a.username)
+      assert names == ["ghost", "locked"]
+    end
+
+    test "nobody can lock the recovery key or a password form from the sign-in page" do
+      for _ <- 1..5, do: Accounts.authenticate("#recovery-key", "x")
+      assert :ok = Accounts.lock_status("#recovery-key", DateTime.utc_now())
+      refute Repo.exists?(from a in LoginAttempt, where: like(a.username, "#%"))
     end
 
     test "every attempt is logged" do
@@ -242,6 +297,47 @@ defmodule Notepad.AccountsTest do
       assert {:error, :wrong_password} = Accounts.change_own_password(user, "wrong", attrs)
       assert {:ok, _} = Accounts.change_own_password(user, valid_password(), attrs)
       assert {:ok, _} = Accounts.authenticate("ravi", new)
+    end
+
+    test "a new password ends the user's other sessions, not this one", %{user: user} do
+      here = Accounts.create_session(user)
+      elsewhere = Accounts.create_session(user)
+      Phoenix.PubSub.subscribe(Notepad.PubSub, Accounts.live_socket_id(elsewhere))
+      Phoenix.PubSub.subscribe(Notepad.PubSub, Accounts.live_socket_id(here))
+      new = "another good one"
+      attrs = %{"password" => new, "password_confirmation" => new}
+
+      assert {:ok, _} = Accounts.change_own_password(user, valid_password(), attrs, keep: here)
+
+      assert {:ok, _} = Accounts.session_user(here)
+      assert {:error, :invalid} = Accounts.session_user(elsewhere)
+      topic = Accounts.live_socket_id(elsewhere)
+      assert_receive %Phoenix.Socket.Broadcast{topic: ^topic, event: "disconnect"}
+      refute_received %Phoenix.Socket.Broadcast{event: "disconnect"}
+    end
+
+    test "5 wrong current passwords pause the form, not the sign-in", %{user: user} do
+      new = "another good one"
+      attrs = %{"password" => new, "password_confirmation" => new}
+      change = &Accounts.change_own_password(user, &1, attrs)
+
+      for _ <- 1..4, do: assert({:error, :wrong_password} = change.("wrong"))
+      assert {:error, {:locked, _}} = change.("wrong")
+      assert {:error, {:locked, _}} = change.(valid_password())
+
+      assert {:ok, _} = Accounts.authenticate("ravi", valid_password())
+      assert {:error, {:locked, _}} = change.(valid_password())
+    end
+
+    test "an Admin who was just switched off cannot switch off the other one", %{admin: admin} do
+      other = admin_fixture()
+      assert {:ok, _} = Accounts.set_active(other, admin.id, false)
+
+      # `admin` is what their screen still holds: an active Admin.
+      assert admin.active
+      assert {:error, :forbidden} = Accounts.set_active(admin, other.id, false)
+      assert Accounts.active_admin_count() == 1
+      assert Repo.get!(User, other.id).active
     end
   end
 

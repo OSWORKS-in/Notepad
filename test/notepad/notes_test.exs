@@ -155,6 +155,30 @@ defmodule Notepad.NotesTest do
       assert {:ok, %{entries: [%{title: "Rent"}]}} = Notes.list_notes(anu, %{"q" => "landlord"})
     end
 
+    test "ignores case in every language, and how a letter was typed", %{anu: anu} do
+      note_fixture(anu, title: "ÄRZTE Rechnung", body: "Чек ОПЛАЧЕН")
+      note_fixture(anu, title: "Café", body: "ரொக்கம்")
+
+      for {typed, title} <- [
+            {"ärzte", "ÄRZTE Rechnung"},
+            {"оплачен", "ÄRZTE Rechnung"},
+            # é as e + accent, and the Tamil vowel ொ as its two halves.
+            {"cafe\u0301", "Café"},
+            {"ர\u0BC6\u0BBE", "Café"}
+          ] do
+        assert {:ok, %{entries: [%Note{title: ^title}]}} = Notes.list_notes(anu, %{"q" => typed})
+      end
+    end
+
+    test "finds the new text after an edit, not the old one", %{anu: anu} do
+      note = note_fixture(anu, title: "Rent", body: "January")
+      {:ok, _} = Notes.autosave(anu, note.id, %{"body" => "FEBRUARY"}, note.lock_version)
+
+      assert {:ok, %{total_count: 0}} = Notes.list_notes(anu, %{"q" => "january"})
+      assert {:ok, %{total_count: 1}} = Notes.list_notes(anu, %{"q" => "february"})
+      assert {:ok, %{total_count: 1}} = Notes.list_notes(anu, %{"q" => "rent"})
+    end
+
     test "% and _ in the search are matched literally", %{anu: anu} do
       note_fixture(anu, title: "50% off")
       note_fixture(anu, title: "500 off")

@@ -4,13 +4,17 @@ defmodule NotepadWeb.Admin.BackupLive do
 
   Restore is a three-step flow so nobody does it by accident: choose a file, the
   app checks the whole file and shows what is in it, then the Admin types
-  RESTORE to confirm.
+  RESTORE to confirm. A backup with a password asks for it in step two.
+
+  The passwords typed here are not kept with the forms. The one a restore still
+  needs waits inside a function, so it cannot end up in a crash report.
   """
   use NotepadWeb, :live_view
 
   on_mount {NotepadWeb.UserAuth, :admin_only}
 
   alias Notepad.{Audit, Backup, Drives, LocalTime}
+  alias Notepad.Backup.Crypt
 
   # The Last backup tile turns amber when the newest backup is older than this.
   @stale_after_hours 48
@@ -77,6 +81,43 @@ defmodule NotepadWeb.Admin.BackupLive do
           <:desc>Plug in a USB drive and pick it below.</:desc>
           <.form for={@backup_form} id="backup-form" phx-submit="backup" phx-change="backup_change">
             <.path_picker field={@backup_form[:folder]} label="Save in folder" drives={@drives} />
+            <%= if @backup_form[:no_password].value == "true" do %>
+              <div id="backup-open-warning" class="callout callout-warn mb-3">
+                <.icon name="hero-exclamation-triangle" class="callout-icon" />
+                <p>
+                  Without a password, anyone who gets this file can read every note, picture and
+                  user in it.
+                </p>
+              </div>
+            <% else %>
+              <%!-- New IDs after each backup: the browser then shows new, empty fields. --%>
+              <div id={"backup-password-#{@password_round}"}>
+                <.input
+                  field={@backup_form[:password]}
+                  id={"backup_password_#{@password_round}"}
+                  type="password"
+                  label="Password for this backup"
+                  icon="hero-key"
+                  value=""
+                  autocomplete="new-password"
+                />
+                <.input
+                  field={@backup_form[:password_repeat]}
+                  id={"backup_password_repeat_#{@password_round}"}
+                  type="password"
+                  label="Type the password again"
+                  icon="hero-key"
+                  value=""
+                  autocomplete="new-password"
+                  hint="Keep it safe. If it is forgotten, nobody can open this backup."
+                />
+              </div>
+            <% end %>
+            <.input
+              field={@backup_form[:no_password]}
+              type="checkbox"
+              label="Save without a password"
+            />
             <.button
               type="submit"
               variant="primary"
@@ -126,6 +167,17 @@ defmodule NotepadWeb.Admin.BackupLive do
                 drives={@drives}
                 placeholder={Drives.example_path()}
               />
+              <.input
+                :if={@restore_locked?}
+                field={@restore_form[:password]}
+                type="password"
+                label="This backup has a password"
+                icon="hero-key"
+                value=""
+                autocomplete="off"
+                phx-mounted={JS.focus()}
+                hint="Type the password that was chosen when it was made."
+              />
               <.button
                 type="submit"
                 id="check-file"
@@ -152,7 +204,7 @@ defmodule NotepadWeb.Admin.BackupLive do
         class="mt-2 [&>.card-body]:p-0"
       >
         <:desc>
-          One a day, the last {@keep} kept, in
+          One a day, the last {@keep} kept, without a password, in
           <span class="font-mono text-[11.5px] break-all">{@auto_dir}</span>
         </:desc>
         <.table id="auto-backups" rows={@streams.auto_backups}>
@@ -254,12 +306,15 @@ defmodule NotepadWeb.Admin.BackupLive do
        page_title: "Backup",
        drives: drives,
        backup_form: to_form(%{"folder" => default_folder(drives)}, as: :backup),
+       password_round: 0,
        restore_form: to_form(%{"file" => ""}, as: :restore),
        confirm_form: to_form(%{"word" => ""}, as: :confirm),
        backing_up: false,
        checking: false,
        restoring: false,
        restore_info: nil,
+       restore_locked?: false,
+       restore_password: nil,
        last_backup: nil,
        keep: Application.fetch_env!(:notepad, :auto_backup_keep),
        auto_dir: Backup.auto_dir()
@@ -272,31 +327,45 @@ defmodule NotepadWeb.Admin.BackupLive do
 
   @impl true
   def handle_event("backup_change", %{"backup" => params}, socket) do
-    {:noreply, assign(socket, backup_form: to_form(params, as: :backup), drives: Drives.list())}
+    {:noreply, assign(socket, backup_form: backup_form(params), drives: Drives.list())}
   end
 
-  def handle_event("backup", %{"backup" => %{"folder" => folder}}, socket) do
-    if socket.assigns.backing_up do
-      {:noreply, socket}
-    else
+  def handle_event("backup", %{"backup" => params}, socket) do
+    with false <- socket.assigns.backing_up,
+         {:ok, password} <- backup_password(params) do
       user = socket.assigns.current_user
-      folder = typed_path(folder)
+      folder = typed_path(params["folder"])
 
       {:noreply,
        socket
-       |> assign(backing_up: true, last_backup: nil)
-       |> start_async(:backup, fn -> Backup.create(user, folder) end)}
+       |> assign(backing_up: true, last_backup: nil, backup_form: backup_form(params))
+       |> start_async(:backup, fn -> Backup.create(user, folder, password) end)}
+    else
+      true ->
+        {:noreply, socket}
+
+      {:error, {field, message}} ->
+        {:noreply, assign(socket, backup_form: backup_form(params, [{field, {message, []}}]))}
     end
   end
 
   ## Restore: choose and check a file
 
   def handle_event("restore_change", %{"restore" => params}, socket) do
-    {:noreply, assign(socket, restore_form: to_form(params, as: :restore), drives: Drives.list())}
+    same? = params["file"] == socket.assigns.restore_form.params["file"]
+
+    {:noreply,
+     assign(socket,
+       restore_form: restore_form(params["file"]),
+       restore_locked?: same? and socket.assigns.restore_locked?,
+       drives: Drives.list()
+     )}
   end
 
-  def handle_event("check_file", %{"restore" => %{"file" => path}}, socket) do
-    check(socket, typed_path(path))
+  def handle_event("check_file", %{"restore" => %{"file" => path} = params}, socket) do
+    socket
+    |> assign(restore_form: restore_form(path))
+    |> check(typed_path(path), params["password"])
   end
 
   def handle_event("pick_auto", %{"name" => name}, socket) do
@@ -306,17 +375,20 @@ defmodule NotepadWeb.Admin.BackupLive do
         {:noreply, put_flash(socket, :error, "That backup is no longer there.")}
 
       file ->
-        check(
-          assign(socket, restore_form: to_form(%{"file" => file.path}, as: :restore)),
-          file.path
-        )
+        socket
+        |> assign(restore_form: restore_form(file.path), restore_locked?: false)
+        |> check(file.path, nil)
     end
   end
 
   def handle_event("cancel_restore", _params, socket) do
     {:noreply,
      socket
-     |> assign(restore_info: nil, confirm_form: to_form(%{"word" => ""}, as: :confirm))
+     |> assign(
+       restore_info: nil,
+       restore_password: nil,
+       confirm_form: to_form(%{"word" => ""}, as: :confirm)
+     )
      |> load_auto_backups()}
   end
 
@@ -328,14 +400,14 @@ defmodule NotepadWeb.Admin.BackupLive do
 
   def handle_event("restore", %{"confirm" => %{"word" => "RESTORE"}}, socket) do
     case socket.assigns do
-      %{restoring: false, restore_info: %{path: path}} ->
+      %{restoring: false, restore_info: %{path: path}, restore_password: password} ->
         user = socket.assigns.current_user
 
         {:noreply,
          socket
          |> assign(restoring: true)
          |> load_auto_backups()
-         |> start_async(:restore, fn -> Backup.restore(user, path) end)}
+         |> start_async(:restore, fn -> Backup.restore(user, path, password.()) end)}
 
       _ ->
         {:noreply, socket}
@@ -346,9 +418,26 @@ defmodule NotepadWeb.Admin.BackupLive do
     {:noreply, put_flash(socket, :error, "Type RESTORE in capital letters to confirm.")}
   end
 
-  defp check(socket, path) do
+  defp check(socket, path, password) do
     {:noreply,
-     socket |> assign(checking: true) |> start_async(:check, fn -> Backup.inspect_file(path) end)}
+     socket
+     |> assign(checking: true, restore_password: fn -> password end)
+     |> start_async(:check, fn -> Backup.inspect_file(path, password) end)}
+  end
+
+  # The forms never hold a password: what was typed stays in its field only.
+  defp backup_form(params, errors \\ []) do
+    blank = params |> Map.take(["password", "password_repeat"]) |> Map.new(&{elem(&1, 0), ""})
+    params |> Map.merge(blank) |> to_form(as: :backup, errors: errors)
+  end
+
+  defp restore_form(file), do: to_form(%{"file" => file}, as: :restore)
+
+  defp backup_password(%{"no_password" => "true"}), do: {:ok, nil}
+
+  defp backup_password(params) do
+    with :ok <- Crypt.check_new_password(params["password"], params["password_repeat"]),
+         do: {:ok, params["password"]}
   end
 
   ## Results
@@ -358,6 +447,7 @@ defmodule NotepadWeb.Admin.BackupLive do
     {:noreply,
      socket
      |> assign(backing_up: false, last_backup: result)
+     |> update(:password_round, &(&1 + 1))
      |> put_flash(:info, "Backup saved.")
      |> load_auto_backups()
      |> load_status()}
@@ -378,6 +468,10 @@ defmodule NotepadWeb.Admin.BackupLive do
     {:noreply, socket |> assign(checking: false, restore_info: info) |> load_auto_backups()}
   end
 
+  def handle_async(:check, {:ok, {:error, :password_needed}}, socket) do
+    {:noreply, assign(socket, checking: false, restore_locked?: true)}
+  end
+
   def handle_async(:check, {:ok, {:error, message}}, socket) do
     {:noreply, socket |> assign(checking: false) |> put_flash(:error, message)}
   end
@@ -387,13 +481,14 @@ defmodule NotepadWeb.Admin.BackupLive do
      socket |> assign(checking: false) |> put_flash(:error, "That file could not be read.")}
   end
 
-  def handle_async(:restore, {:ok, {:ok, %{pre_restore_path: pre}}}, socket) do
+  def handle_async(:restore, {:ok, {:ok, %{pre_restore_path: pre} = result}}, socket) do
     {:noreply,
      socket
      |> put_flash(
        :info,
        "Restore finished. Everyone has been signed out; please sign in again. " <>
-         "The data from before the restore was saved as #{Path.basename(pre)}."
+         "The data from before the restore was saved as #{Path.basename(pre)}." <>
+         registration_text(result.registration)
      )
      |> redirect(to: ~p"/login")}
   end
@@ -469,6 +564,13 @@ defmodule NotepadWeb.Admin.BackupLive do
 
   defp default_folder([%{path: path} | _]), do: path
   defp default_folder([]), do: Drives.home() || ""
+
+  defp registration_text(:removed) do
+    " The registration of this computer has ended, because the Admin who made it is not in " <>
+      "the backup. An Admin can register again under Account."
+  end
+
+  defp registration_text(_kept_or_none), do: ""
 
   defp error_text(:forbidden), do: "Only Admins can do that."
   defp error_text(message) when is_binary(message), do: message

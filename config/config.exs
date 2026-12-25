@@ -66,6 +66,13 @@ config :notepad,
   auto_backup_keep: 7,
   auto_backup_enabled: true
 
+# The most pictures one note can hold, by number and by size, and the most all
+# notes can hold together (Notepad.Notes.Pictures). 1 MB is 1024 * 1024 bytes.
+config :notepad,
+  max_note_pictures: 100,
+  max_note_pictures_mb: 100,
+  max_all_pictures_mb: 2048
+
 # Registration and recovery keys (change request B and C). The OSWORKS
 # registration service is the app's only network use; its address comes from
 # NOTEPAD_REGISTRATION_URL (.env) and is built into the installed app. A wrong

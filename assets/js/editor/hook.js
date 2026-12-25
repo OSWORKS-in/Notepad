@@ -7,14 +7,17 @@
 // (Notepad.Notes.Content) and keeps the plain text for search and export.
 //
 // Saving: 1.2 s after the last change, at once on Ctrl/⌘-S, when the editor
-// loses focus, when the window is hidden, and before going to another page
-// (that navigation waits for the save). A note is saved only with a title.
+// loses focus, when the window is hidden, and before going to another page or
+// closing the window (both wait for the save). A note needs no title: a new
+// one is then called "Untitled note", and an older one keeps its last title.
+// Only an empty new note is not saved.
 //
 // The server owns the note's lock version, so this code never sends one.
 
 import {serialize} from "./serialize"
 import {renderBlocks} from "./render"
 import {FONTS, FONT_LABELS, escapeHTML, fontChoice} from "./schema"
+import {forgetClose, watchClose} from "./close"
 
 const SAVE_DELAY = 1200
 const REPLY_TIMEOUT = 10000
@@ -22,6 +25,8 @@ const RETRY_DELAY = 4000
 // When the app answers "try again" (database busy, history not written) or
 // does not answer at all, each new try waits longer, up to the last delay.
 const RETRY_DELAYS = [RETRY_DELAY, 8000, 15000]
+// Closing the window waits this long for the save, then asks the user.
+const CLOSE_TIMEOUT = 8000
 const UNDO_LIMIT = 100
 const TYPING_BURST = 700
 const MAX_INDENT = 6
@@ -96,6 +101,7 @@ export default {
     this.bindContent()
     this.bindFields()
     this.bindWindow()
+    watchClose(this)
 
     if (this.el.dataset.focus === "title") {
       requestAnimationFrame(() => this.title && this.title.focus())
@@ -122,6 +128,7 @@ export default {
   },
 
   destroyed() {
+    forgetClose(this)
     clearTimeout(this.saveTimer)
     clearTimeout(this.retryTimer)
     for (const [target, type, fn, opts] of this.listeners || []) {
@@ -291,8 +298,8 @@ export default {
       const here = target.pathname === window.location.pathname
       // The same note with another list order or page: nothing to wait for.
       // But a new note is given its own address by its first save, so that
-      // save has to finish first. Without a title it can't be saved: it stays.
-      if (here && (this.noteId || !this.hasTitle())) return
+      // save has to finish first.
+      if (here && (this.noteId || this.isBlank())) return
       if (!this.isDirty() && !this.inFlight) return
       e.preventDefault()
       this.leave(e.detail, here && target.search !== window.location.search)
@@ -346,17 +353,20 @@ export default {
   },
 
   hasTitle() {
-    return this.title && this.title.value.trim() !== ""
+    return !!this.title && this.title.value.trim() !== ""
+  },
+
+  // A new note with nothing in it. The server has the same rule.
+  isBlank() {
+    return !this.noteId && !this.inFlight && !this.hasTitle() &&
+      this.content.textContent.trim() === "" && !this.content.querySelector("img, table, hr")
   },
 
   changed() {
     this.markEmpty()
     clearTimeout(this.saveTimer)
     if (this.conflict) return
-    if (!this.hasTitle()) {
-      if (this.isDirty()) this.setStatus("warn", "Add a title to save")
-      return
-    }
+    if (this.isBlank()) return this.showIdle()
     this.setStatus("pending", "Saving…")
     this.saveTimer = setTimeout(() => this.save(), SAVE_DELAY)
   },
@@ -371,9 +381,9 @@ export default {
       if (!this.inFlight) this.showIdle()
       return this.inFlight || Promise.resolve(true)
     }
-    if (!this.hasTitle()) {
-      this.setStatus("warn", "Add a title to save")
-      return Promise.resolve(false)
+    if (this.isBlank()) {
+      this.showIdle()
+      return Promise.resolve(true)
     }
     if (this.inFlight) {
       // One save at a time; the next one starts when this one returns.
@@ -425,6 +435,7 @@ export default {
         this.savedJSON = sent
         this.savedText = reply.saved_at ? `Saved · ${reply.saved_at}` : "Saved"
         this.el.dataset.savedLabel = this.savedText
+        this.showSavedTitle(reply.title)
         if (this.isDirty()) {
           this.setStatus("pending", "Saving…")
           this.saveTimer = setTimeout(() => this.save(), SAVE_DELAY)
@@ -432,9 +443,10 @@ export default {
           this.setStatus("saved", this.savedText)
         }
         return true
-      case "needs_title":
-        this.setStatus("warn", "Add a title to save")
-        return false
+      case "empty":
+        this.savedJSON = sent
+        this.showIdle()
+        return true
       case "invalid":
         // The server names the reason (and the field) every time.
         this.setStatus("error", reply.message || "Not saved – check the highlighted fields")
@@ -484,6 +496,13 @@ export default {
     this.retryTimer = setTimeout(() => this.save(), RETRY_DELAYS[Math.min(n, RETRY_DELAYS.length - 1)])
   },
 
+  // The title the note is saved under, in grey while the field is empty.
+  showSavedTitle(title) {
+    if (!this.title || !title || this.title.placeholder === title) return
+    this.title.placeholder = title
+    this.sizeTitle()
+  },
+
   // Nothing to send: green "Saved" once the note exists, or a neutral
   // "Not saved yet" for a new note that has never been saved.
   showIdle() {
@@ -517,28 +536,47 @@ export default {
       setTimeout(() => { this.bypass = false }, 0)
     }
 
-    if (!this.hasTitle() && this.isDirty()) {
-      const empty = this.content.textContent.trim() === "" && !this.content.querySelector("img, table, hr")
-      if (!this.noteId && empty) return go()
-      return this.askLeave(go, "This note has no title, so it can't be saved. Add a title, or leave without saving.")
-    }
-    if (this.conflict) {
-      return this.askLeave(go, "Someone else changed this note, so your latest changes were not saved.")
-    }
+    if (this.conflict) return this.askLeave(go, this.unsavedReason())
 
     this.save().then(ok => {
       if (ok || stay || !this.isDirty()) go()
-      else this.askLeave(go, "Your latest changes could not be saved yet.")
+      else this.askLeave(go, this.unsavedReason())
     })
   },
 
-  askLeave(go, reason) {
+  // The window is closing (close.js): save, then let it close, or ask when
+  // the text can't be saved. `answer` takes "ask", "stay" or "close".
+  closing(answer) {
+    const close = () => answer("close")
+    const ask = () => {
+      answer("ask")
+      this.askLeave(close, this.unsavedReason(), {verb: "Close", stay: () => answer("stay")})
+    }
+    // Text typed while a save was on its way is saved too.
+    const saveAll = () => this.save().then(ok => ok && this.isDirty() && !this.isBlank() ? saveAll() : ok)
+    const late = new Promise(resolve => setTimeout(() => resolve(false), CLOSE_TIMEOUT))
+
+    this.closeLeaveDialog()
+    Promise.race([saveAll(), late]).then(ok => ok ? close() : ask())
+  },
+
+  unsavedReason() {
+    return this.conflict
+      ? "Someone else changed this note, so your latest changes were not saved."
+      : "Your latest changes could not be saved yet."
+  },
+
+  // Asks whether to go on without saving. `verb` is "Leave" (the page) or
+  // "Close" (the window); `stay` is told when the user keeps editing.
+  askLeave(go, reason, {verb = "Leave", stay = () => {}} = {}) {
     const dialog = document.getElementById("unsaved-dialog")
     if (!dialog) return go()
-    dialog.querySelector("[data-reason]").textContent = reason
-    dialog.hidden = false
     const keep = dialog.querySelector("#unsaved-keep")
     const discard = dialog.querySelector("#unsaved-discard")
+    dialog.querySelector("#unsaved-title").textContent = `${verb} without saving?`
+    dialog.querySelector("[data-reason]").textContent = reason
+    discard.textContent = `${verb} without saving`
+    dialog.hidden = false
     keep.focus()
     this.closeLeaveDialog = () => {
       dialog.hidden = true
@@ -547,8 +585,8 @@ export default {
     }
     keep.onclick = () => {
       this.closeLeaveDialog()
-      if (!this.hasTitle() && this.title) this.title.focus()
-      else this.focusContent()
+      this.focusContent()
+      stay()
     }
     dialog.onkeydown = e => { if (e.key === "Escape") keep.onclick() }
     discard.onclick = () => {
@@ -1336,7 +1374,7 @@ export default {
 
   pickImage() {
     if (!this.noteId) {
-      this.setStatus("warn", "Add a title first – then you can add images")
+      this.setStatus("warn", "Write something first – then you can add images")
       return
     }
     const range = this.currentRange()
@@ -1347,7 +1385,7 @@ export default {
 
   uploadImages(files) {
     if (!this.noteId) {
-      this.setStatus("warn", "Add a title first – then you can add images")
+      this.setStatus("warn", "Write something first – then you can add images")
       return
     }
     const images = [...files].filter(f => /^image\/(png|jpeg|gif|webp)$/.test(f.type)).slice(0, 1)
@@ -1373,7 +1411,7 @@ export default {
     // The Image button and its copy in the More menu.
     for (const button of this.toolbar.querySelectorAll("[data-cmd='image']")) {
       button.disabled = !this.noteId
-      button.title = this.noteId ? "Add an image (PNG, JPEG, GIF or WebP, up to 5 MB)" : "Add a title first – then you can add images"
+      button.title = this.noteId ? "Add an image (PNG, JPEG, GIF or WebP, up to 5 MB)" : "Write something first – then you can add images"
     }
   },
 

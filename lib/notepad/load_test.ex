@@ -77,11 +77,13 @@ defmodule Notepad.LoadTest do
 
   defp row(n, now, step, owners) do
     at = DateTime.add(now, -n * step, :second)
-    topic = Enum.random(@words)
+    title = "#{String.capitalize(Enum.random(@words))} #{n}"
+    body = body()
 
     %{
-      title: "#{String.capitalize(topic)} #{n}",
-      body: body(),
+      title: title,
+      body: body,
+      search_text: Note.search_text(title, body),
       # About two notes in three have an amount, from 1 paisa to ₹99,999.99.
       amount_paise: if(:rand.uniform(3) == 1, do: nil, else: :rand.uniform(9_999_999)),
       owner_id: elem(owners, rem(n, tuple_size(owners))),

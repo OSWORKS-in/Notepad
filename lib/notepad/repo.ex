@@ -6,11 +6,12 @@ defmodule Notepad.Repo do
   default, for the desktop edition) or `NOTEPAD_DB=postgres` (the hosted edition).
   See `config/config.exs`.
 
-  Application code never contains database-specific SQL. The two places where the
+  Application code never contains database-specific SQL. The three places where the
   databases genuinely behave differently are kept in this module:
 
     * `snapshot_transaction/1` - a read transaction that sees one consistent
       snapshot of every table (used by backups).
+    * `for_update/1` - locks the rows a transaction is about to decide on.
     * `reset_sequences/1` - after a restore inserts rows with explicit ids,
       PostgreSQL sequences must be moved past them. SQLite needs nothing.
   """
@@ -32,13 +33,20 @@ defmodule Notepad.Repo do
   @doc """
   Runs `fun` in a transaction that sees a single consistent snapshot.
 
-  On SQLite every transaction is `IMMEDIATE` (see config), which serialises it
-  with writers, so the snapshot is consistent. On PostgreSQL the transaction is
-  switched to `REPEATABLE READ`, so every statement sees the same snapshot.
+  Use it only to read. Others can keep saving while it runs:
+
+    * On SQLite it is a `DEFERRED` transaction. Other transactions are `IMMEDIATE`
+      (see config): they take the write lock when they begin. This one never
+      takes it, and in WAL mode it keeps seeing the data as it was at its first
+      read.
+    * On PostgreSQL it is switched to `REPEATABLE READ`, so every statement sees
+      the same snapshot.
   """
   @spec snapshot_transaction((-> result), keyword()) :: {:ok, result} | {:error, term()}
         when result: var
   def snapshot_transaction(fun, opts \\ []) when is_function(fun, 0) do
+    opts = if @kind == :sqlite, do: Keyword.put(opts, :mode, :deferred), else: opts
+
     transaction(
       fn ->
         # Off in tests only: the test sandbox runs everything inside a savepoint,
@@ -51,6 +59,19 @@ defmodule Notepad.Repo do
       end,
       opts
     )
+  end
+
+  @doc """
+  Locks the rows `query` reads until the transaction ends, so two transactions
+  that check the same rows run one after the other. PostgreSQL needs
+  `FOR UPDATE`; on SQLite a transaction already holds the only write lock.
+  """
+  @spec for_update(Ecto.Queryable.t()) :: Ecto.Queryable.t()
+  if @kind == :postgres do
+    require Ecto.Query
+    def for_update(query), do: Ecto.Query.lock(query, "FOR UPDATE")
+  else
+    def for_update(query), do: query
   end
 
   @doc """

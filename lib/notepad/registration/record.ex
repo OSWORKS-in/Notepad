@@ -6,7 +6,8 @@ defmodule Notepad.Registration.Record do
     * `pending_email` holds a new address while it waits for its code (CR-B6).
     * `token` is the service's secret for this install (SV-03).
     * `key_hash` is the SHA-256 of the recovery key (CR-C1); the key itself is
-      not kept, except in `outbox_key` while its email is owed (CR-C4).
+      not kept, except in `outbox_key`, encrypted, while its email is owed
+      (CR-C4).
   """
   use Ecto.Schema
   import Ecto.Changeset

@@ -5,8 +5,9 @@ defmodule Notepad.Accounts do
     * There are no built-in users or passwords. On first launch the person
       setting up creates the Admin with `create_first_admin/1` (FR-01, NFR-09).
     * Passwords are hashed with bcrypt (FR-02).
-    * After 5 failed attempts a username is locked for 5 minutes (FR-03). The
-      counter is kept for unknown usernames too, so it reveals nothing.
+    * After 5 failed attempts a username is locked for 5 minutes (FR-03), for
+      the computer login that made them, so another computer login cannot lock
+      it. The counter is kept for unknown usernames too, so it reveals nothing.
     * Sessions expire after 15 minutes without activity (FR-04).
     * An Admin can create users, deactivate them and reset their passwords;
       deactivated users cannot sign in and are signed out at once (FR-05).
@@ -20,7 +21,7 @@ defmodule Notepad.Accounts do
 
   import Ecto.Query
   alias Ecto.Multi
-  alias Notepad.{Audit, Authz, Notes, Repo}
+  alias Notepad.{Audit, Authz, Drives, Notes, Repo}
   alias Notepad.Accounts.{LoginAttempt, Photo, Session, TempPassword, User}
 
   @temporary_days 7
@@ -74,7 +75,10 @@ defmodule Notepad.Accounts do
           {:ok, User.t()}
           | {:error, :invalid | :inactive | :temporary_expired | {:locked, DateTime.t()}}
   def authenticate(username, password) do
-    username = username |> User.normalize_username() |> String.slice(0, 64)
+    # No username starts with "#": the other lockout counters do.
+    username =
+      username |> User.normalize_username() |> String.trim_leading("#") |> String.slice(0, 64)
+
     password = if is_binary(password), do: password, else: ""
     now = DateTime.utc_now()
 
@@ -160,11 +164,11 @@ defmodule Notepad.Accounts do
   end
 
   @doc false
-  # The lockout counter is shared with recovery keys (`Notepad.Registration`),
-  # which count under a key no username can have.
+  # The lockout counter is shared with recovery keys (`Notepad.Registration`) and
+  # the Change password form, which count under names no username can have.
   @spec lock_status(String.t(), DateTime.t()) :: :ok | {:locked, DateTime.t()}
   def lock_status(username, now) do
-    case Repo.get_by(LoginAttempt, username: username) do
+    case Repo.get_by(LoginAttempt, username: username, os_user: os_user()) do
       %LoginAttempt{locked_until: %DateTime{} = until} = attempt ->
         if DateTime.compare(until, now) == :gt do
           {:locked, until}
@@ -184,16 +188,20 @@ defmodule Notepad.Accounts do
   def record_failure(username, now, opts \\ []) do
     max = Application.fetch_env!(:notepad, :lockout_max_failures)
     seconds = opts[:seconds] || Application.fetch_env!(:notepad, :lockout_seconds)
+    os_user = os_user()
+    mine = from(a in LoginAttempt, where: a.username == ^username and a.os_user == ^os_user)
 
-    Repo.insert!(%LoginAttempt{username: username, failed_count: 0, updated_at: now},
+    delete_old_attempts(now)
+
+    Repo.insert!(
+      %LoginAttempt{username: username, os_user: os_user, failed_count: 0, updated_at: now},
       on_conflict: :nothing,
-      conflict_target: :username
+      conflict_target: [:username, :os_user]
     )
 
     # Atomic increment, so concurrent attempts are all counted.
     {1, [count]} =
-      Repo.update_all(
-        from(a in LoginAttempt, where: a.username == ^username, select: a.failed_count),
+      Repo.update_all(from(a in mine, select: a.failed_count),
         inc: [failed_count: 1],
         set: [updated_at: now]
       )
@@ -201,22 +209,48 @@ defmodule Notepad.Accounts do
     if count >= max do
       until = DateTime.add(now, seconds, :second)
 
-      Repo.update_all(from(a in LoginAttempt, where: a.username == ^username),
-        set: [locked_until: until, failed_count: 0]
-      )
-
+      Repo.update_all(mine, set: [locked_until: until, failed_count: 0])
       {:error, {:locked, until}}
     else
       {:error, :invalid}
     end
   end
 
+  # Names are typed freely, so the counters would grow for ever.
+  defp delete_old_attempts(now) do
+    day_ago = DateTime.add(now, -24 * 60 * 60, :second)
+
+    Repo.delete_all(
+      from(a in LoginAttempt,
+        where: a.updated_at < ^day_ago and (is_nil(a.locked_until) or a.locked_until < ^now)
+      )
+    )
+  end
+
   @doc false
+  # After a success: only what this computer login typed wrong.
   @spec clear_failures(String.t()) :: :ok
   def clear_failures(username) do
-    Repo.delete_all(from(a in LoginAttempt, where: a.username == ^username))
+    os_user = os_user()
+
+    Repo.delete_all(
+      from(a in LoginAttempt, where: a.username == ^username and a.os_user == ^os_user)
+    )
+
     :ok
   end
+
+  @doc false
+  # After a reset or a recovery: the name works again from every computer login.
+  @spec unlock_everywhere(User.t()) :: :ok
+  def unlock_everywhere(%User{} = user) do
+    names = [user.username, password_form_name(user)]
+    Repo.delete_all(from(a in LoginAttempt, where: a.username in ^names))
+    :ok
+  end
+
+  defp os_user, do: to_string(Drives.os_user())
+  defp password_form_name(%{id: id}), do: "#password:#{id}"
 
   ## Sessions
 
@@ -323,13 +357,20 @@ defmodule Notepad.Accounts do
 
   @doc """
   Ends every session of a user and closes their open screens at once (a reset,
-  a deactivation, a recovery).
+  a deactivation, a recovery, a password change). `keep: token` leaves that one
+  session signed in.
   """
-  @spec sign_out_user(integer()) :: :ok
-  def sign_out_user(user_id) do
-    {_, hashes} =
-      Repo.delete_all(from(s in Session, where: s.user_id == ^user_id, select: s.token_hash))
+  @spec sign_out_user(integer(), keyword()) :: :ok
+  def sign_out_user(user_id, opts \\ []) do
+    sessions = from(s in Session, where: s.user_id == ^user_id, select: s.token_hash)
 
+    sessions =
+      case opts[:keep] do
+        token when is_binary(token) -> from(s in sessions, where: s.token_hash != ^hash(token))
+        _ -> sessions
+      end
+
+    {_, hashes} = Repo.delete_all(sessions)
     disconnect(hashes)
   end
 
@@ -412,26 +453,52 @@ defmodule Notepad.Accounts do
 
   @doc """
   Activates or deactivates a user. A deactivated user's sessions end at once.
-  An Admin cannot deactivate themselves, so one active Admin always remains.
+
+  An Admin cannot deactivate themselves, and must still be an active Admin at the
+  moment of the change, so one active Admin always remains: two Admins who switch
+  each other off at the same time cannot both succeed.
   """
   @spec set_active(User.t(), integer(), boolean()) ::
           {:ok, User.t()} | {:error, :forbidden | :not_found | :self}
   def set_active(actor, user_id, active?) when is_boolean(active?) do
     with :ok <- Authz.authorize(actor, :manage_users),
-         %User{} = user <- Repo.get(User, user_id) || {:error, :not_found},
-         :ok <- if(user.id == actor.id and not active?, do: {:error, :self}, else: :ok) do
+         :ok <- if(user_id == actor.id and not active?, do: {:error, :self}, else: :ok) do
       action = if active?, do: "user_activate", else: "user_deactivate"
 
-      {:ok, %{user: user}} =
-        Multi.new()
-        |> Multi.update(:user, Ecto.Changeset.change(user, active: active?))
-        |> Audit.log_multi(:log, actor, action, fn _ ->
-          [details: %{"username" => user.username}]
-        end)
-        |> Repo.transaction()
+      Multi.new()
+      |> Multi.run(:actor, fn repo, _ -> still_admin(repo, actor) end)
+      |> Multi.run(:found, fn repo, _ ->
+        case repo.get(User, user_id) do
+          nil -> {:error, :not_found}
+          user -> {:ok, user}
+        end
+      end)
+      |> Multi.update(:user, fn %{found: user} -> Ecto.Changeset.change(user, active: active?) end)
+      |> Audit.log_multi(:log, actor, action, fn %{user: user} ->
+        [details: %{"username" => user.username}]
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{user: user}} ->
+          unless active?, do: sign_out_user(user.id)
+          {:ok, user}
 
-      unless active?, do: sign_out_user(user.id)
-      {:ok, user}
+        {:error, step, reason, _} when step in [:actor, :found] ->
+          {:error, reason}
+      end
+    end
+  end
+
+  # Reads every active Admin, and holds those rows until the change is saved.
+  defp still_admin(repo, actor) do
+    admins =
+      from(u in User, where: u.role == :admin and u.active, order_by: u.id)
+      |> Repo.for_update()
+      |> repo.all()
+
+    case Enum.find(admins, &(&1.id == actor.id)) do
+      nil -> {:error, :forbidden}
+      admin -> {:ok, admin}
     end
   end
 
@@ -458,6 +525,7 @@ defmodule Notepad.Accounts do
         |> Repo.transaction()
 
       sign_out_user(user.id)
+      unlock_everywhere(user)
       {:ok, user, temp}
     end
   end
@@ -506,23 +574,49 @@ defmodule Notepad.Accounts do
     end
   end
 
-  @doc "Changes the signed-in user's own password; the current one must be given."
-  @spec change_own_password(User.t(), String.t(), map()) ::
-          {:ok, User.t()} | {:error, :forbidden | :wrong_password} | {:error, Ecto.Changeset.t()}
-  def change_own_password(actor, current_password, attrs) do
+  @doc """
+  Changes the signed-in user's own password; the current one must be given.
+
+  The user is signed out everywhere else. `keep: token` is the session that asked,
+  which stays signed in. After 5 wrong current passwords the form waits 5 minutes
+  (`{:error, {:locked, until}}`). It has its own counter, so it never locks the
+  user's sign-in.
+  """
+  @spec change_own_password(User.t(), String.t() | nil, map(), keyword()) ::
+          {:ok, User.t()}
+          | {:error, :forbidden | :wrong_password | {:locked, DateTime.t()}}
+          | {:error, Ecto.Changeset.t()}
+  def change_own_password(actor, current_password, attrs, opts \\ []) do
     with :ok <- Authz.authorize(actor, :change_own_password),
-         %User{} = user <- Repo.get(User, actor.id),
-         true <-
-           Bcrypt.verify_pass(current_password || "", user.hashed_password) ||
-             {:error, :wrong_password} do
+         %User{} = user <- Repo.get(User, actor.id) || {:error, :forbidden},
+         :ok <- check_current_password(user, current_password || "") do
       Multi.new()
       |> Multi.update(:user, User.password_changeset(user, stringify(attrs)))
       |> Audit.log_multi(:log, actor, "password_change", fn _ -> [] end)
       |> Repo.transaction()
       |> case do
-        {:ok, %{user: user}} -> {:ok, user}
-        {:error, :user, changeset, _} -> {:error, changeset}
+        {:ok, %{user: user}} ->
+          sign_out_user(user.id, Keyword.take(opts, [:keep]))
+          {:ok, user}
+
+        {:error, :user, changeset, _} ->
+          {:error, changeset}
       end
+    end
+  end
+
+  defp check_current_password(user, password) do
+    name = password_form_name(user)
+    now = DateTime.utc_now()
+
+    with :ok <- lock_status(name, now) do
+      if Bcrypt.verify_pass(password, user.hashed_password) do
+        clear_failures(name)
+      else
+        with {:error, :invalid} <- record_failure(name, now), do: {:error, :wrong_password}
+      end
+    else
+      {:locked, until} -> {:error, {:locked, until}}
     end
   end
 
@@ -573,8 +667,12 @@ defmodule Notepad.Accounts do
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, %{user: user}} -> {:ok, user, temp}
-      {:error, :user, reason, _} -> {:error, reason}
+      {:ok, %{user: user}} ->
+        unlock_everywhere(user)
+        {:ok, user, temp}
+
+      {:error, :user, reason, _} ->
+        {:error, reason}
     end
   end
 

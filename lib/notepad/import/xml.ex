@@ -3,7 +3,8 @@ defmodule Notepad.Import.Xml do
   # Reads the XML inside Word and Excel files as a stream of events, with
   # element and attribute names as strings ("w:p", "r:id") whatever prefix
   # the file used. Names never become atoms. A part that declares a DOCTYPE
-  # or an entity is refused, so no entity is ever expanded or fetched.
+  # or an entity is refused, so no entity is ever expanded or fetched. Every
+  # part is made UTF-8 first, so that check and the parser read the same text.
 
   @prefixes %{
     "http://schemas.openxmlformats.org/wordprocessingml/2006/main" => "w",
@@ -34,15 +35,82 @@ defmodule Notepad.Import.Xml do
   @spec parse(binary(), (event(), acc -> acc), acc) :: {:ok, acc} | {:error, :bad_xml}
         when acc: term()
   def parse(xml, fun, acc) when is_binary(xml) do
-    if declares_entities?(xml) do
-      {:error, :bad_xml}
+    with {:ok, text} <- to_utf8(xml),
+         false <- declares_entities?(text) do
+      run(text, fun, acc)
     else
-      run(xml, fun, acc)
+      _ -> {:error, :bad_xml}
     end
   end
 
   defp declares_entities?(xml),
     do: :binary.match(xml, ["<!DOCTYPE", "<!ENTITY", "<!doctype"]) != :nomatch
+
+  @declaration ~r/\A<\?xml(\s[^<>]*)\?>/
+  @encoding ~r/\sencoding\s*=\s*(?:"([^"]*)"|'([^']*)')/
+
+  # The text as UTF-8, with a declaration that says so. The parser would
+  # otherwise choose the encoding by itself, from the first bytes or from the
+  # declaration. An encoding not listed here, and a zero byte, are refused.
+  defp to_utf8(xml) do
+    {bytes, encoding} = split_mark(xml)
+
+    with {:ok, text} <- decode(bytes, encoding),
+         {:ok, named, rest} <- declared(text),
+         {:ok, rest} <- check_encoding(rest, encoding, named),
+         true <- String.valid?(rest) and :binary.match(rest, <<0>>) == :nomatch do
+      {:ok, ~s(<?xml version="1.0" encoding="UTF-8"?>) <> rest}
+    else
+      _ -> :error
+    end
+  end
+
+  # The encoding by the mark at the start, or by how "<?" and "<" are written.
+  defp split_mark(<<0xEF, 0xBB, 0xBF, rest::binary>>), do: {rest, :utf8}
+  defp split_mark(<<0xFF, 0xFE, rest::binary>>), do: {rest, {:utf16, :little}}
+  defp split_mark(<<0xFE, 0xFF, rest::binary>>), do: {rest, {:utf16, :big}}
+  defp split_mark(<<"<", 0, _::binary>> = xml), do: {xml, {:utf16, :little}}
+  defp split_mark(<<0, "<", _::binary>> = xml), do: {xml, {:utf16, :big}}
+  defp split_mark(xml), do: {xml, nil}
+
+  defp decode(bytes, {:utf16, _} = encoding) do
+    case :unicode.characters_to_binary(bytes, encoding, :utf8) do
+      text when is_binary(text) -> {:ok, text}
+      _ -> :error
+    end
+  end
+
+  defp decode(bytes, _), do: {:ok, bytes}
+
+  # The encoding the declaration names, and the text after the declaration.
+  defp declared("<?xml" <> _ = text) do
+    case Regex.run(@declaration, text) do
+      [all, attributes] ->
+        rest = binary_part(text, byte_size(all), byte_size(text) - byte_size(all))
+
+        case Regex.run(@encoding, attributes, capture: :all_but_first) do
+          nil -> {:ok, nil, rest}
+          name -> {:ok, name |> List.last() |> String.downcase(), rest}
+        end
+
+      _ ->
+        :error
+    end
+  end
+
+  defp declared(text), do: {:ok, nil, text}
+
+  defp check_encoding(text, {:utf16, _}, name) when name in [nil, "utf-16", "utf-8"],
+    do: {:ok, text}
+
+  defp check_encoding(text, encoding, name)
+       when encoding in [nil, :utf8] and name in [nil, "utf-8", "us-ascii", "ascii"],
+       do: {:ok, text}
+
+  defp check_encoding(text, nil, name) when name in ["iso-8859-1", "latin1"],
+    do: {:ok, :unicode.characters_to_binary(text, :latin1, :utf8)}
+
+  defp check_encoding(_text, _encoding, _name), do: :error
 
   defp run(xml, fun, acc) do
     handler = fn event, _location, acc -> handle(event, fun, acc) end

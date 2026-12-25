@@ -145,6 +145,15 @@ defmodule Notepad.NotesAutosaveTest do
       assert %{"from" => _, "to" => _} = details["session"]
     end
 
+    test "of a long text only the changed part is logged", %{anu: anu, note: note} do
+      long = String.duplicate("one line of a long note\n", 400)
+      {:ok, n1} = Notes.autosave(anu, note.id, %{"body" => long}, note.lock_version)
+      {:ok, _} = Notes.autosave(anu, note.id, %{"body" => long <> "end"}, n1.lock_version)
+
+      assert [%Entry{details: details} | _] = Enum.sort_by(updates(note.id), &(-&1.id))
+      assert details["body"] == %{"at" => String.length(long), "old" => "", "new" => "end"}
+    end
+
     test "a change to formatting only is logged as such", %{anu: anu, note: note} do
       bold = %{
         "type" => "doc",

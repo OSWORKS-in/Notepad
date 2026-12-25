@@ -236,6 +236,24 @@ defmodule NotepadWeb.AccountLiveTest do
     |> render_submit()
 
     assert {:ok, _} = Accounts.authenticate(user.username, "my new secret")
+
+    # This window stays signed in.
+    render_click(view, "activity", %{})
+    assert has_element?(view, "#password-form")
+    assert Repo.aggregate(Session, :count) == 1
+  end
+
+  test "after 5 wrong current passwords the form says when to try again", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/account?tab=password")
+
+    params = %{
+      current_password: "nope",
+      password: "my new secret",
+      password_confirmation: "my new secret"
+    }
+
+    for _ <- 1..5, do: view |> form("#password-form", user: params) |> render_submit()
+    assert has_element?(view, "#password-form", "Try again after")
   end
 
   test "a wrong current password is shown on the form", %{conn: conn, user: user} do

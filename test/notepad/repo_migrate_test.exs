@@ -18,7 +18,21 @@ defmodule Notepad.RepoMigrateTest do
       )
 
     Notepad.Repo.put_dynamic_repo(pid)
+
+    # A note written with 0.7.0 before the search had its own column.
+    Ecto.Migrator.run(Notepad.Repo, :up, to: 20_261_223_091_401, dynamic_repo: pid, log: false)
+
+    for sql <- [
+          "INSERT INTO users (id, username, hashed_password, role, inserted_at, updated_at) " <>
+            "VALUES (1, 'anu', 'x', 'admin', '2026-12-24T00:00:00.000000', '2026-12-24T00:00:00.000000')",
+          "INSERT INTO notes (title, body, owner_id, inserted_at, updated_at) " <>
+            "VALUES ('ÄRZTE', 'Rent PAID', 1, '2026-12-24T00:00:00.000000', '2026-12-24T00:00:00.000000')"
+        ],
+        do: Notepad.Repo.query!(sql)
+
     Ecto.Migrator.run(Notepad.Repo, :up, all: true, dynamic_repo: pid, log: false)
+
+    assert Notepad.Repo.query!("SELECT search_text FROM notes").rows == [["ärzte\nrent paid"]]
 
     columns =
       Notepad.Repo.query!("SELECT name FROM pragma_table_info('users')").rows

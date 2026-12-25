@@ -6,6 +6,9 @@ defmodule Notepad.Notes.Note do
   plain text, worked out here from `content` whenever `content` is given, so
   the two never disagree. Notes written before formatting existed have only a
   `body`.
+
+  `search_text` is what the search looks in (FR-10): the title and text in lower
+  case, also worked out here. It is never loaded with a note.
   """
   use Ecto.Schema
   import Ecto.Changeset
@@ -19,6 +22,7 @@ defmodule Notepad.Notes.Note do
     field :title, :string
     field :body, :string, default: ""
     field :content, :map
+    field :search_text, :string, default: "", load_in_query: false
     field :amount_paise, :integer
     field :lock_version, :integer, default: 1
     # Virtual: what the user typed for the amount, before it is parsed.
@@ -53,6 +57,29 @@ defmodule Notepad.Notes.Note do
     |> validate_length(:title, max: @title_max)
     |> validate_length(:body, max: @body_max, count: :codepoints)
     |> put_amount()
+    |> put_search_text()
+  end
+
+  @doc """
+  The title and text as the search compares them. The lower case is made here,
+  not by the database: SQLite's `lower()` knows only the letters a to z. The same
+  letter can be written with different codes (as in Tamil or with an accent), so
+  they are brought to one form too.
+  """
+  @spec search_text(String.t() | nil, String.t() | nil) :: String.t()
+  def search_text(title, body), do: searchable("#{title}\n#{body}")
+
+  @doc "Typed search words, in the form `search_text/2` gives."
+  @spec searchable(String.t()) :: String.t()
+  def searchable(text), do: text |> String.normalize(:nfc) |> String.downcase()
+
+  defp put_search_text(changeset) do
+    if changeset.valid? and (changed?(changeset, :title) or changed?(changeset, :body)) do
+      text = search_text(get_field(changeset, :title), get_field(changeset, :body))
+      put_change(changeset, :search_text, text)
+    else
+      changeset
+    end
   end
 
   # The formatted text is checked and cleaned, and the plain text is taken

@@ -175,7 +175,7 @@ defmodule NotepadWeb.NotesLive.Editor do
                   class="editor-title"
                   rows="1"
                   maxlength="200"
-                  placeholder="Untitled"
+                  placeholder={if(@note.id, do: @note.title, else: "Untitled note")}
                   aria-label="Title"
                   aria-describedby="title-error"
                   spellcheck="true"
@@ -206,7 +206,7 @@ defmodule NotepadWeb.NotesLive.Editor do
                   </span>
                 </span>
                 <span :if={!@note.id} class="meta-item text-ink-4">
-                  New note · saved as soon as it has a title, or drag a note here to duplicate it
+                  New note · saved as you type, or drag a note here to duplicate it
                 </span>
               </div>
             </form>
@@ -656,8 +656,9 @@ defmodule NotepadWeb.NotesLive.Editor do
   end
 
   @doc """
-  The dialog the editor opens when a note can't be saved before leaving it
-  (no title, or someone else changed it). The hook fills in the reason.
+  The dialog the editor opens when a note can't be saved before the user
+  leaves it or closes the window (someone else changed it, for example). The
+  hook fills in the reason, and "Leave" or "Close".
   """
   def unsaved_dialog(assigns) do
     ~H"""

@@ -10,7 +10,8 @@ defmodule Notepad.Audit do
   Each entry names the system of the desktop it was written on (`os`).
 
   `details` holds what changed, e.g. for an edit
-  `%{"title" => %{"old" => "Rent", "new" => "Rent (Dec)"}}`.
+  `%{"title" => %{"old" => "Rent", "new" => "Rent (Dec)"}}`. Of a long text only
+  the part that changed is kept (`Notepad.Audit.Change`).
   """
 
   import Ecto.Query

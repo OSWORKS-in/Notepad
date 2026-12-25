@@ -48,6 +48,10 @@ Open the `.pkg` file. The package is not yet signed with an Apple Developer ID, 
 
 To uninstall, run `sudo osnotepad uninstall` in Terminal. It asks first, then deletes the app with the notes, users and backups on that Mac. Dragging the app to the Bin leaves the data.
 
+### Backups
+
+An Admin can give a backup a password when saving it (**Backup** page). Keep the password safe: if it is forgotten, nobody can open that backup. Backups from every earlier version can be restored. A backup with a password can only be opened by version 0.7.0 or later.
+
 ### Check the download (optional)
 
 Every file has a `.sha256` file next to it. Download both into the same folder, then:
