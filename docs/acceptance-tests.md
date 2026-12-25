@@ -359,6 +359,10 @@ and the Windows and macOS installers.
 - **Uninstalling on Windows while OSNotepad is open** (24 December 2026, DT-41 to DT-45): it failed on a real laptop. The
   installer and the uninstaller now close OSNotepad themselves. The new steps ran in Wine; the test on a real Windows PC
   runs with the next build on GitHub.
+- **Leaving a quote or code block, and one email per recovery key** (25 December 2026, DT-46 to DT-52): `Enter` on an empty
+  last line now leaves both blocks, and a slow key email is no longer sent twice. The editor was checked in Chrome and in
+  the Linux app's web engine, not in the Windows app. The registration service needs its own change for DT-52; it was
+  tested in a copy, and no real email was sent.
 
 The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
 (`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
@@ -411,3 +415,10 @@ apps. The names "Windows" and "macOS" were checked only with test data.
 | DT-43 | OSNotepad cannot be closed | A clear message with Retry and Cancel; nothing is deleted before it is closed | As DT-42, with the program file held open by another program | **Pass in Wine.** After Cancel, and without questions (`/S`), the program, notes, shortcuts and the entry in Settings → Apps were still there. Retry finished once the file was free. |
 | DT-44 | Install or update on Windows with OSNotepad open | One question; OK saves, closes and goes on, Cancel changes nothing; the notes are kept | As DT-42 | **Pass in Wine.** With `/S` there is no question. To confirm on Windows. |
 | DT-45 | The same on a real Windows PC, with every build | Installing, updating and uninstalling work while OSNotepad is open, and nothing is left | `scripts/test-windows-install.ps1`, in the Windows jobs on GitHub | **Not run yet.** It runs with the next Windows build. |
+| DT-46 | Leave a quote | `Enter` on an empty last line goes to a normal line below; the lines typed before stay one quote | 35 editor cases with real key presses in Chrome, and with simulated ones in WebKitGTK 2.50 (the Linux app's web engine): new, saved, in the middle and last in the note, with bold, a list and a heading; undo and redo | **Pass.** Before, each `Enter` made another quote. `Backspace` in an empty quote makes it normal text. |
+| DT-47 | Leave a code block | The same rule; several lines of code can be typed; `Shift+Enter` adds an empty line without leaving | The same cases | **Pass.** Before, `Enter` twice never left it on Linux, and left it too early in Chrome, whose engine the Windows app uses. On Linux, undo now also puts the cursor back where it was. Two of the 35 cases do not pass, as before this change: an empty first or last line of a code block is not kept when the note is opened again. |
+| DT-48 | A quote or code block at the end of a note | There is always a line below it to click or go down to | The same cases | **Pass.** |
+| DT-49 | Both blocks in the app | The note is the same after it is saved and opened again; the `/` menu says how to leave | The development app in Chrome, light and dark | **Pass.** The menu says "Enter twice to leave it". |
+| DT-50 | The key email takes longer than 10 seconds | The key is shown once after 10 seconds; one email arrives, also after signing out and in again | `registration_test.exs`, `registration_live_test.exs`; then the development app with a copy of the registration service whose emails take 15 seconds | **Pass.** One email after three more sign-ins. Before, the same key was sent again. A send that fails is still tried again. |
+| DT-51 | Click **Send a new key** several times quickly | One new key and one email | `registration_live_test.exs`; then as DT-50, with three clicks at once | **Pass.** The key in the email was the one on the screen. |
+| DT-52 | The same key reaches the registration service twice, for example after a lost connection | The service answers as before and sends one email; after a failed email the key can be sent again | The service's own tests, in a copy with the change: 87 tests | **Pass in the copy.** To confirm: with the real service and mail server, once the change is installed there. |

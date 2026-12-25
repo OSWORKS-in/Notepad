@@ -5,7 +5,9 @@ defmodule Notepad.RegistrationStub do
 
   State lives in an Agent so LiveView processes can use it too (after
   `allow/1`). `set/3` switches behaviour: `offline: true` refuses every call,
-  `key_offline: true` refuses only the key's email (CR-C4).
+  `key_offline: true` refuses only the key's email (CR-C4), and `key_held_by: pid`
+  makes that email slow: `pid` gets `{:key_email, ref}` and the service answers
+  only after `release/1`.
   """
 
   alias Notepad.Registration.Client
@@ -22,6 +24,7 @@ defmodule Notepad.RegistrationStub do
            %{
              offline: false,
              key_offline: false,
+             key_held_by: nil,
              tries: 5,
              token: "tok-" <> Integer.to_string(System.unique_integer([:positive])),
              registered: false,
@@ -41,6 +44,9 @@ defmodule Notepad.RegistrationStub do
   def allow(pid), do: Req.Test.allow(Client, self(), pid)
 
   def set(agent, key, value), do: Agent.update(agent, &Map.put(&1, key, value))
+
+  @doc "Lets a slow email, announced as `{:key_email, ref}`, finish."
+  def release({pid, ref}), do: send(pid, {:release, ref})
 
   @doc "Support deletes the registration on the service (SV-06, SV-08)."
   def support_delete(agent), do: set(agent, :registered, false)
@@ -102,6 +108,15 @@ defmodule Notepad.RegistrationStub do
   end
 
   defp route(agent, state, conn, "POST", "/api/v1/registrations/key", body, bearer) do
+    if state.key_held_by do
+      ref = make_ref()
+      send(state.key_held_by, {:key_email, {self(), ref}})
+
+      receive do
+        {:release, ^ref} -> :ok
+      end
+    end
+
     cond do
       state.key_offline -> Req.Test.transport_error(conn, :timeout)
       not state.registered or bearer != state.token -> reply(conn, 401, %{error: "bad_token"})

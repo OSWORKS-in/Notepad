@@ -33,6 +33,10 @@ defmodule Notepad.Registration do
   @lockout_name "#recovery-key"
   @reminder_days 30
 
+  # How long a screen waits for the key's email before it shows the key. The
+  # send itself goes on. Below LiveView's 30 seconds, after a 10 second call.
+  @key_wait :timer.seconds(10)
+
   @type client_error :: Client.error()
 
   ## Reading
@@ -529,9 +533,17 @@ defmodule Notepad.Registration do
   has it, or once the service says the registration is gone. Runs when the app
   starts, every 5 minutes while it is open (`Notepad.Registration.Outbox`), and
   when an Admin signs in.
+
+  Only one send runs at a time, so a key is not emailed twice: a second caller
+  waits, looks again, and finds nothing left to send. The email can take up to
+  2 minutes.
   """
   @spec flush_outbox() :: :sent | :nothing | {:error, client_error()}
-  def flush_outbox do
+  def flush_outbox, do: :global.trans({{__MODULE__, :outbox}, self()}, &send_held/0, [node()])
+
+  # The key is read here, inside the lock: before it, another send may still be
+  # about to finish.
+  defp send_held do
     case Repo.one(from(r in Record, where: r.status == "verified" and not is_nil(r.outbox_key))) do
       nil ->
         :nothing
@@ -564,14 +576,22 @@ defmodule Notepad.Registration do
   end
 
   # After a new key is stored: email it now if possible, else return it so the
-  # screen can show it once.
+  # screen can show it once. A slow email is not given up: the same send goes on
+  # in the background after the screen stops waiting for it.
   defp send_or_hold do
     key = Repo.one(from(r in Record, select: r.outbox_key))
+    task = Task.Supervisor.async_nolink(Notepad.TaskSupervisor, &flush_outbox/0)
 
-    case flush_outbox() do
-      :sent -> nil
-      :nothing -> nil
-      {:error, _} -> key
+    case Task.yield(task, Application.get_env(:notepad, :registration_key_wait, @key_wait)) do
+      {:ok, done} when done in [:sent, :nothing] ->
+        nil
+
+      nil ->
+        Task.ignore(task)
+        key
+
+      _failed ->
+        key
     end
   end
 

@@ -5,8 +5,8 @@ defmodule NotepadWeb.RecoveryController do
 
   A right key leaves a marker in the session for 10 minutes; only then is the
   new-password page open. Nothing changes until the new password is saved
-  (`Notepad.Registration.finish_recovery/2`). When the new key could not be
-  emailed it is shown here once, right after sign-in (CR-C4).
+  (`Notepad.Registration.finish_recovery/2`). When the new key's email
+  is not confirmed it is shown here once, right after sign-in (CR-C4).
   """
   use NotepadWeb, :controller
   import Phoenix.Component, only: [to_form: 2]

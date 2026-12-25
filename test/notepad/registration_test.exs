@@ -129,6 +129,74 @@ defmodule Notepad.RegistrationTest do
     end
   end
 
+  describe "a slow key email (CR-C4)" do
+    setup %{service: service, admin: admin} do
+      register(admin)
+      RegistrationStub.set(service, :key_held_by, self())
+      Application.put_env(:notepad, :registration_key_wait, 20)
+      on_exit(fn -> Application.delete_env(:notepad, :registration_key_wait) end)
+      %{first: RegistrationStub.keys(service)}
+    end
+
+    test "the key is shown, and the same send goes on: one email", %{
+      service: service,
+      admin: admin,
+      first: first
+    } do
+      assert {:ok, key} = Registration.send_new_key(admin)
+      assert key =~ ~r/^\w{4}(-\w{4}){4}$/
+      assert_receive {:key_email, email}, 5_000
+      assert Registration.outbox?()
+
+      # A sign-in or the 5-minute retry meanwhile waits, and sends nothing.
+      retry = Task.async(&Registration.flush_outbox/0)
+      refute_receive {:key_email, _}, 200
+      RegistrationStub.release(email)
+
+      assert Task.await(retry, 30_000) == :nothing
+      refute Registration.outbox?()
+      assert RegistrationStub.keys(service) == first ++ [key]
+      refute_received {:key_email, _}
+    end
+
+    test "a key made meanwhile is sent after it, and only once", %{
+      service: service,
+      admin: admin,
+      first: first
+    } do
+      assert {:ok, key} = Registration.send_new_key(admin)
+      assert_receive {:key_email, email}, 5_000
+      assert {:ok, newer} = Registration.send_new_key(admin)
+      refute newer == key
+
+      RegistrationStub.release(email)
+      assert_receive {:key_email, email}, 30_000
+      assert Registration.outbox?()
+      RegistrationStub.release(email)
+
+      assert :nothing = Registration.flush_outbox()
+      assert RegistrationStub.keys(service) == first ++ [key, newer]
+      assert {:ok, _} = Registration.check_key(newer)
+    end
+
+    test "a slow email that fails in the end is tried again", %{
+      service: service,
+      admin: admin,
+      first: first
+    } do
+      assert {:ok, key} = Registration.send_new_key(admin)
+      assert_receive {:key_email, {pid, _}}, 5_000
+      ref = Process.monitor(pid)
+      Process.exit(pid, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^pid, :killed}, 5_000
+      assert Registration.outbox?()
+
+      RegistrationStub.set(service, :key_held_by, nil)
+      assert :sent = Registration.flush_outbox()
+      assert RegistrationStub.keys(service) == first ++ [key]
+    end
+  end
+
   describe "changing the email and unregistering (CR-B6)" do
     test "a new email gets a code, then a new key; the old key stops working", %{
       service: service,

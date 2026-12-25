@@ -48,8 +48,8 @@ const SLASH_ITEMS = [
   {cmd: "ul", label: "Bulleted list", hint: "A simple list", icon: "•", keys: "bullet list unordered ul"},
   {cmd: "ol", label: "Numbered list", hint: "A list with numbers", icon: "1.", keys: "number ordered list ol"},
   {cmd: "task", label: "Checklist", hint: "Track tasks with checkboxes", icon: "☑", keys: "todo task check checkbox list"},
-  {cmd: "block", value: "blockquote", label: "Quote", hint: "Set a quotation apart", icon: "❝", keys: "quote blockquote citation"},
-  {cmd: "block", value: "pre", label: "Code block", hint: "Monospaced text", icon: "</>", keys: "code pre snippet"},
+  {cmd: "block", value: "blockquote", label: "Quote", hint: "Enter twice to leave it", icon: "❝", keys: "quote blockquote citation"},
+  {cmd: "block", value: "pre", label: "Code block", hint: "Enter twice to leave it", icon: "</>", keys: "code pre snippet"},
   {cmd: "table", label: "Table", hint: "3 × 3 grid", icon: "▦", keys: "table grid"},
   {cmd: "image", label: "Image", hint: "PNG, JPEG, GIF or WebP, up to 5 MB", icon: "🖼", keys: "image picture photo upload"},
   {cmd: "hr", label: "Divider", hint: "A line between sections", icon: "—", keys: "divider line rule hr separator"},
@@ -611,13 +611,32 @@ export default {
   selectionPath() {
     const range = this.currentRange()
     if (!range) return null
-    const path = []
     let node = range.startContainer
+    let offset = range.startOffset
+    if (node.nodeType === 1 && offset > 0 && node.childNodes[offset - 1].nodeType === 3) {
+      node = node.childNodes[offset - 1]
+      offset = node.length
+    } else if (node.nodeType === 1) {
+      offset = this.nodesBefore(node, offset)
+    }
+    // Pieces of text side by side are one piece once the HTML is read back.
+    while (node.nodeType === 3 && node.previousSibling && node.previousSibling.nodeType === 3) {
+      node = node.previousSibling
+      offset += node.length
+    }
+    const path = []
     while (node && node !== this.content) {
-      path.unshift([...node.parentNode.childNodes].indexOf(node))
+      path.unshift(this.nodesBefore(node.parentNode, [...node.parentNode.childNodes].indexOf(node)))
       node = node.parentNode
     }
-    return node ? {path, offset: range.startOffset} : null
+    return node ? {path, offset} : null
+  },
+
+  // How many of the first `count` nodes in `parent` there are once the HTML is
+  // read back: empty text is gone, and text side by side is one node.
+  nodesBefore(parent, count) {
+    return [...parent.childNodes].slice(0, count).filter(n => n.nodeType !== 3 || n.length > 0)
+      .filter((n, i, all) => n.nodeType !== 3 || i === 0 || all[i - 1].nodeType !== 3).length
   },
 
   restoreSelection(sel) {
@@ -783,13 +802,66 @@ export default {
   setBlock(tag) {
     const quote = this.closestIn("blockquote")
     if (tag === "blockquote") {
-      if (quote) this.unwrap(quote)
-      else this.exec("formatBlock", "<blockquote>")
+      if (quote) {
+        this.keepCaret(() => this.unwrap(quote))
+      } else {
+        this.exec("formatBlock", "<blockquote>")
+        this.tidyQuotes()
+      }
       return
     }
     const current = this.closestIn("p, h1, h2, h3, h4, h5, h6, pre, div")
     const same = current && current.tagName.toLowerCase() === tag
     this.exec("formatBlock", `<${same ? "p" : tag}>`)
+  },
+
+  // The browser puts a quote's text straight into the quote. Here its lines
+  // are paragraphs, as in a saved note: only then can Enter leave the quote.
+  tidyQuotes() {
+    const loose = n => !(n.nodeType === 1 && n.matches(TOP_BLOCKS))
+    const holds = n => n.nodeType === 3 ? n.data.trim() !== "" : n.nodeType === 1
+    const quotes = [...this.content.querySelectorAll("blockquote")]
+      .filter(q => !q.firstElementChild || [...q.childNodes].some(n => loose(n) && holds(n)))
+    if (!quotes.length) return
+
+    this.keepCaret(() => {
+      for (const quote of quotes) {
+        let line = null
+        for (const node of [...quote.childNodes]) {
+          if (!loose(node)) {
+            line = null
+          } else if (line || holds(node)) {
+            if (!line) {
+              line = document.createElement("p")
+              node.before(line)
+            }
+            line.appendChild(node)
+          }
+        }
+        if (!quote.firstElementChild) quote.innerHTML = "<p><br></p>"
+      }
+    })
+  },
+
+  // Runs `change`, which moves nodes around, and puts the selection back on
+  // the same nodes: the browser loses it when a node moves.
+  keepCaret(change) {
+    const sel = window.getSelection()
+    if (!this.currentRange()) return change()
+
+    const mark = (node, offset) => {
+      const child = node.nodeType === 1 && (node.childNodes[offset] || node.lastChild)
+      return child ? {child, after: offset >= node.childNodes.length} : {node, offset}
+    }
+    const find = ({child, after, node, offset}) => {
+      if (!child) return [node, offset]
+      return [child.parentNode, [...child.parentNode.childNodes].indexOf(child) + (after ? 1 : 0)]
+    }
+    const ends = [mark(sel.anchorNode, sel.anchorOffset), mark(sel.focusNode, sel.focusOffset)]
+    change()
+    if (!ends.every(e => this.content.contains(e.child || e.node))) return
+    sel.setBaseAndExtent(...find(ends[0]), ...find(ends[1]))
+    this.lastRange = sel.getRangeAt(0).cloneRange()
   },
 
   // Takes a quote (or any wrapper) away, keeping what is inside as blocks.
@@ -1369,22 +1441,28 @@ export default {
       }
     }
 
+    if (e.key === "ArrowDown" && !mod) {
+      // Down from a quote or code block that ends the note: a line to go to.
+      const top = this.topBlock()
+      if (top && top.matches("blockquote, pre")) this.ensureParagraph()
+    }
+
     if (e.key === "Enter" && !e.shiftKey && !mod) {
       const pre = this.closestIn("pre")
       if (pre) {
         e.preventDefault()
         return this.enterInCode(pre)
       }
+      if (this.closestIn("blockquote")) this.tidyQuotes()
       const block = this.closestIn("p, h1, h2, h3, div")
       const quote = block && block.parentElement && block.parentElement.tagName === "BLOCKQUOTE" ? block.parentElement : null
       if (quote && block.textContent.trim() === "" && block === quote.lastElementChild) {
         // An empty last line in a quote: leave the quote.
         e.preventDefault()
+        this.endBurst()
         this.pushUndo()
-        quote.after(block)
-        if (!quote.textContent.trim() && !quote.querySelector("img")) quote.remove()
-        this.caretInto(block)
-        this.changed()
+        block.remove()
+        this.leaveBlock(quote)
         return
       }
       const heading = this.closestIn("h1, h2, h3")
@@ -1407,6 +1485,13 @@ export default {
         // Backspace in an empty heading or code block makes it normal text.
         e.preventDefault()
         this.run("block", "p")
+        return
+      }
+      const quote = this.closestIn("blockquote")
+      if (quote && this.blankBlock(quote)) {
+        // And so does Backspace in an empty quote.
+        e.preventDefault()
+        this.run("block", "blockquote")
       }
     }
   },
@@ -1429,23 +1514,60 @@ export default {
     return before.toString() === ""
   },
 
-  // Enter in a code block is a new line; Enter twice at the end leaves it.
+  // Enter in a code block is a new line. On an empty last line it leaves the
+  // block, so Enter twice at the end leaves it.
   enterInCode(pre) {
-    this.recordTyping()
-    const atEnd = this.caretAtEnd(pre)
-    if (atEnd && this.codeEnter === pre) {
-      this.codeEnter = null
-      const last = pre.lastChild
-      if (last && last.nodeName === "BR") last.remove()
-      const p = document.createElement("p")
-      p.innerHTML = "<br>"
-      pre.after(p)
-      this.caretInto(p)
-      this.changed()
+    const range = this.currentRange()
+    const [before, after] = this.codeAround(pre, range)
+    // The browser keeps one line break after the caret, only so that an empty
+    // last line has a height.
+    const atEnd = range.collapsed && (after === "" || after === "\n")
+    if (atEnd && (before === "" || before.endsWith("\n"))) {
+      this.endBurst()
+      this.pushUndo()
+      pre.textContent = before.slice(0, -1)
+      this.leaveBlock(pre)
       return
     }
-    this.codeEnter = atEnd ? pre : null
+    this.recordTyping()
     this.exec("insertLineBreak")
+  },
+
+  // The code before and after the selection, with every line break as "\n":
+  // some browsers write "\n" in a code block, others <br>.
+  codeAround(pre, range) {
+    const text = part => {
+      const box = part.cloneContents()
+      box.querySelectorAll("br").forEach(br => br.replaceWith("\n"))
+      return box.textContent
+    }
+    const before = document.createRange()
+    before.selectNodeContents(pre)
+    const after = before.cloneRange()
+    if (pre.contains(range.startContainer)) before.setEnd(range.startContainer, range.startOffset)
+    if (pre.contains(range.endContainer)) after.setStart(range.endContainer, range.endOffset)
+    return [text(before), text(after)]
+  },
+
+  // True for a block with nothing in it but one empty line.
+  blankBlock(el) {
+    return el.textContent.trim() === "" && el.children.length <= 1 &&
+      !el.querySelector("img, table, hr, ul, ol, pre")
+  },
+
+  // Puts the caret on the line below a quote or code block: the empty line
+  // that is there already, or a new one. A block left empty goes away.
+  leaveBlock(el) {
+    let next = el.nextElementSibling
+    if (!next || !next.matches("p") || !this.blankBlock(next)) {
+      next = document.createElement("p")
+      next.innerHTML = "<br>"
+      el.after(next)
+    }
+    if (el.textContent.trim() === "" && !el.querySelector("img, table, hr, ul, ol, pre")) el.remove()
+    this.caretInto(next)
+    next.scrollIntoView({block: "nearest"})
+    this.changed()
   },
 
   moveCell(cell, step) {
@@ -1739,9 +1861,9 @@ export default {
         p.appendChild(node)
       }
     }
-    // A table, picture or line at the very end gets a line after it.
+    // Anything at the very end that is not a line of text gets a line after it.
     const last = c.lastElementChild
-    if (last && last.matches("table, hr, img")) {
+    if (last && last.matches("table, hr, img, blockquote, pre")) {
       const p = document.createElement("p")
       p.innerHTML = "<br>"
       c.appendChild(p)
