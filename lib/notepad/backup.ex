@@ -11,6 +11,10 @@ defmodule Notepad.Backup do
       pulled USB stick never leaves a half-written file under the real name.
     * It holds rows, not a copy of the database file, so the same file can be
       restored on SQLite or PostgreSQL (NFR-13).
+    * It can have a password (`Notepad.Backup.Crypt`). It is then written in the
+      app's own folder first, and only the encrypted file reaches the USB stick.
+      The daily and the pre-restore backups have none: they stay in the app's own
+      folder, next to the database they are a copy of.
 
   Restore first checks the whole file (format, app schema version, row counts and
   checksum), then saves a pre-restore backup of the current data, then replaces
@@ -18,7 +22,9 @@ defmodule Notepad.Backup do
   signed out afterwards.
 
   Sessions and failed sign-in counters are not backed up. Images and profile
-  photos are stored in the file as base64 text.
+  photos are stored in the file as base64 text. The registration is not in the
+  file either: it belongs to this computer, and a restore keeps it when the
+  Admin who registered is in the backup (`Notepad.Registration.put_back/1`).
 
   A backup made by an older version of the app (from data version
   20261216000004, release 0.1.0, on) can still be restored: tables and columns it does not
@@ -27,9 +33,10 @@ defmodule Notepad.Backup do
 
   import Ecto.Query
   require Logger
-  alias Notepad.{Accounts, Audit, Authz, LocalTime, Repo}
+  alias Notepad.{Accounts, Audit, Authz, LocalTime, Registration, Repo}
   alias Notepad.Accounts.{LoginAttempt, Photo, Session, User}
   alias Notepad.Audit.Entry
+  alias Notepad.Backup.Crypt
   alias Notepad.Notes.{Asset, Mark, Note, Version}
 
   # The first line of every backup file. Unchanged since the first release,
@@ -49,7 +56,23 @@ defmodule Notepad.Backup do
   ]
   # The oldest data version whose backups can still be restored (release 0.1.0).
   @oldest_readable 20_261_216_000_004
+  # Rows are written back in batches of this many, or of this many bytes when
+  # they are large (pictures, long notes), so a restore needs little memory.
   @insert_chunk 200
+  @insert_bytes 8_000_000
+
+  # Rows read at a time while a backup is made. Fewer for the tables whose rows
+  # can be large: a picture is up to 5 MB.
+  @read_rows %{
+    "user_photos" => 10,
+    "notes" => 50,
+    "note_versions" => 20,
+    "note_assets" => 2,
+    "activity_log" => 100
+  }
+
+  # A half-written file older than this was left by a backup that was cut off.
+  @leftover_after_s 60 * 60
 
   @type info :: %{
           path: String.t(),
@@ -70,6 +93,9 @@ defmodule Notepad.Backup do
   def pre_restore_dir, do: Path.join([data_dir(), "backups", "pre-restore"])
 
   defp data_dir, do: Application.fetch_env!(:notepad, :data_dir)
+
+  # For files that are only needed while a backup is made or read.
+  defp work_dir, do: Path.join([data_dir(), "backups", "work"])
 
   @doc "Lists backup files in a folder, newest first."
   @spec list_backups(String.t()) :: [
@@ -108,22 +134,46 @@ defmodule Notepad.Backup do
     dir |> list_backups() |> Enum.drop(keep) |> Enum.each(&File.rm(&1.path))
   end
 
+  @doc """
+  Deletes what a backup or restore that was cut off (a power cut, the app
+  stopped) left in the app's own backup folders. A file still being written is
+  newer than an hour, so it stays.
+  """
+  @spec delete_leftovers() :: :ok
+  def delete_leftovers do
+    limit = System.os_time(:second) - @leftover_after_s
+
+    for dir <- [auto_dir(), pre_restore_dir(), work_dir()],
+        {:ok, names} <- [File.ls(dir)],
+        name <- names,
+        dir == work_dir() or String.ends_with?(name, ".part"),
+        path = Path.join(dir, name),
+        {:ok, %{type: :regular, mtime: mtime}} <- [File.stat(path, time: :posix)],
+        mtime < limit do
+      File.rm(path)
+    end
+
+    :ok
+  end
+
   ## Backup
 
   @doc """
   Writes a backup into `dir` and logs it. `actor` is an Admin, or `:system` for
-  the daily automatic backup. Returns the file's path and row counts.
+  the daily automatic backup. With a `password` the file is encrypted. Returns
+  the file's path and row counts.
   """
-  @spec create(User.t() | :system, String.t()) ::
+  @spec create(User.t() | :system, String.t(), String.t() | nil) ::
           {:ok, %{path: String.t(), counts: map()}} | {:error, :forbidden | String.t()}
-  def create(actor, dir) do
+  def create(actor, dir, password \\ nil) do
     with :ok <- authorize(actor, :backup),
          :ok <- check_folder(dir),
-         {:ok, result} <- write_backup(dir) do
+         {:ok, result} <- write_backup(dir, password) do
       Audit.log(actor, "backup",
         details: %{
           "file" => Path.basename(result.path),
           "folder" => dir,
+          "password" => is_binary(password),
           "counts" => result.counts
         }
       )
@@ -154,26 +204,64 @@ defmodule Notepad.Backup do
     end
   end
 
-  defp write_backup(dir) do
+  # The file gets its real name only when it is complete and on the disk.
+  defp write_backup(dir, password \\ nil) do
     path = Path.join(dir, "notepad-backup-#{LocalTime.file_stamp()}#{@extension}")
     path = unique_path(path)
-    tmp = path <> ".part"
+    part = path <> ".part"
 
     try do
-      {:ok, counts} =
-        File.open!(tmp, [:write, :binary, :compressed], fn io ->
-          Repo.snapshot_transaction(fn -> write_rows(io) end, timeout: :infinity)
-        end)
-
-      sync(tmp)
-      File.rename!(tmp, path)
-      _ = File.chmod(path, 0o640)
-      {:ok, %{path: path, counts: counts}}
+      with {:ok, counts} <- write_part(part, password) do
+        File.rename!(part, path)
+        _ = File.chmod(path, 0o640)
+        {:ok, %{path: path, counts: counts}}
+      end
     rescue
       e ->
-        File.rm(tmp)
+        File.rm(part)
         Logger.error("backup failed: " <> Exception.message(e))
         {:error, file_error(error_reason(e))}
+    end
+  end
+
+  defp write_part(part, nil) do
+    counts = write_file(part)
+    sync(part)
+    {:ok, counts}
+  end
+
+  # The readable copy is made in the app's own folder, never on the USB stick.
+  defp write_part(part, password) do
+    in_work_dir(fn plain ->
+      counts = write_file(plain)
+
+      case Crypt.encrypt(plain, part, password) do
+        :ok -> {:ok, counts}
+        {:error, reason} -> {:error, file_error(reason)}
+      end
+    end)
+  end
+
+  defp write_file(path) do
+    {:ok, counts} =
+      File.open!(path, [:write, :binary, :compressed], fn io ->
+        Repo.snapshot_transaction(fn -> write_rows(io) end, timeout: :infinity)
+      end)
+
+    counts
+  end
+
+  # Gives fun a name for a file in the app's own folder, and deletes that file
+  # afterwards, whatever happened.
+  defp in_work_dir(fun) do
+    File.mkdir_p!(work_dir())
+    name = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+    path = Path.join(work_dir(), name)
+
+    try do
+      fun.(path)
+    after
+      File.rm(path)
     end
   end
 
@@ -207,7 +295,7 @@ defmodule Notepad.Backup do
     hash =
       Enum.reduce(@tables, hash, fn {table, schema}, hash ->
         from(r in schema, order_by: r.id)
-        |> Repo.stream(max_rows: 500)
+        |> Repo.stream(max_rows: Map.get(@read_rows, table, 500))
         |> Enum.reduce(hash, fn row, hash ->
           write_line(io, hash, Jason.encode!(%{"t" => table, "r" => dump(schema, row)}))
         end)
@@ -224,8 +312,10 @@ defmodule Notepad.Backup do
     :crypto.hash_update(hash, line)
   end
 
+  # `:query_fields` leaves out what is never loaded: the notes' search text, which
+  # a restore works out again.
   defp dump(schema, row) do
-    Map.new(schema.__schema__(:fields), fn field ->
+    Map.new(schema.__schema__(:query_fields), fn field ->
       value = Map.fetch!(row, field)
 
       value =
@@ -250,27 +340,53 @@ defmodule Notepad.Backup do
 
   @doc """
   Checks a backup file completely without changing anything. Returns what the
-  file holds, or a message saying why it cannot be restored.
+  file holds, `:password_needed` for a file with a password when none is given,
+  or a message saying why it cannot be restored.
   """
-  @spec inspect_file(String.t()) :: {:ok, info()} | {:error, String.t()}
-  def inspect_file(path) do
-    with :ok <- check_file(path) do
-      read_file(path, fn _table, _row, acc -> acc end, nil)
-      |> case do
+  @spec inspect_file(String.t(), String.t() | nil) ::
+          {:ok, info()} | {:error, :password_needed | String.t()}
+  def inspect_file(path, password \\ nil) do
+    opened(path, password, fn plain ->
+      case read_file(plain, fn _table, _row, _size, acc -> acc end, nil) do
         {:ok, header, _} -> {:ok, to_info(path, header)}
         {:error, _} = error -> error
       end
+    end)
+  end
+
+  # Calls fun with the path of the readable backup: the file itself, or for a
+  # file with a password a copy that lives only as long as fun runs.
+  defp opened(path, password, fun) do
+    cond do
+      not is_binary(path) or path == "" ->
+        {:error, "Choose a backup file first."}
+
+      not File.regular?(path) ->
+        {:error, "That file does not exist."}
+
+      gzip?(path) ->
+        fun.(path)
+
+      not Crypt.encrypted?(path) ->
+        {:error, "This file is not an OSNotepad backup."}
+
+      password in [nil, ""] ->
+        {:error, :password_needed}
+
+      true ->
+        in_work_dir(fn plain ->
+          case Crypt.decrypt(path, plain, password) do
+            :ok -> fun.(plain)
+            {:error, reason} -> {:error, open_error(reason)}
+          end
+        end)
     end
   end
 
-  defp check_file(path) do
-    cond do
-      not is_binary(path) or path == "" -> {:error, "Choose a backup file first."}
-      not File.regular?(path) -> {:error, "That file does not exist."}
-      not gzip?(path) -> {:error, "This file is not an OSNotepad backup."}
-      true -> :ok
-    end
-  end
+  defp open_error(:wrong_password), do: "That password does not open this backup."
+  defp open_error(:damaged), do: "The backup file is incomplete or damaged."
+  defp open_error(:enospc), do: "This computer's drive is full."
+  defp open_error(_reason), do: "That file could not be read."
 
   # Every backup is gzip; checking the first two bytes rejects other files cheaply.
   defp gzip?(path) do
@@ -290,7 +406,8 @@ defmodule Notepad.Backup do
     }
   end
 
-  # Reads and verifies the whole file, calling fun.(table, row, acc) for each row.
+  # Reads and verifies the whole file, calling fun.(table, row, size, acc) for
+  # each row; size is the row's length in the file.
   # The result only counts if the checksum and row counts match at the end.
   defp read_file(path, fun, acc) do
     path
@@ -334,7 +451,7 @@ defmodule Notepad.Backup do
     case Jason.decode!(line) do
       %{"t" => table, "r" => row} when is_map(row) ->
         if List.keymember?(@tables, table, 0) do
-          acc = fun.(table, row, acc)
+          acc = fun.(table, row, byte_size(line), acc)
           counts = Map.update(counts, table, 1, &(&1 + 1))
           {:cont, {:rows, header, :crypto.hash_update(hash, line), counts, acc}}
         else
@@ -392,18 +509,30 @@ defmodule Notepad.Backup do
 
   The file is checked first; then a pre-restore backup of the current data is
   saved; then everything is replaced in one transaction. Returns the counts
-  restored and the path of the pre-restore backup.
+  restored, the path of the pre-restore backup, and what became of this
+  computer's registration: `:kept`, `:removed` (its Admin is not in the backup)
+  or `:none`.
   """
-  @spec restore(User.t(), String.t()) ::
-          {:ok, %{counts: map(), pre_restore_path: String.t()}}
-          | {:error, :forbidden | String.t()}
-  def restore(actor, path) do
-    with :ok <- authorize(actor, :restore),
-         {:ok, info} <- inspect_file(path),
+  @spec restore(User.t(), String.t(), String.t() | nil) ::
+          {:ok,
+           %{
+             counts: map(),
+             pre_restore_path: String.t(),
+             registration: :kept | :removed | :none
+           }}
+          | {:error, :forbidden | :password_needed | String.t()}
+  def restore(actor, path, password \\ nil) do
+    with :ok <- authorize(actor, :restore) do
+      opened(path, password, &restore_opened(actor, path, &1))
+    end
+  end
+
+  defp restore_opened(actor, path, plain) do
+    with {:ok, info} <- inspect_file(plain),
          :ok <- File.mkdir_p(pre_restore_dir()) |> folder_result(),
          {:ok, pre} <- write_backup(pre_restore_dir()),
          sign_out = Accounts.prepare_sign_out_everyone(),
-         {:ok, _} <- replace_all(path) |> restore_result() do
+         {:ok, registration} <- replace_all(plain) |> restore_result() do
       prune(pre_restore_dir(), keep())
       sign_out.()
 
@@ -415,7 +544,8 @@ defmodule Notepad.Backup do
         }
       )
 
-      {:ok, %{counts: info.counts, pre_restore_path: pre.path}}
+      registration = Registration.after_restore(actor, registration)
+      {:ok, %{counts: info.counts, pre_restore_path: pre.path, registration: registration}}
     end
   end
 
@@ -432,7 +562,7 @@ defmodule Notepad.Backup do
       Logger.error("restore failed: " <> Exception.message(e))
       {:error, "The restore failed and nothing was changed."}
   catch
-    # A row could not be written (see insert_row_or_throw/3): the file was fine.
+    # A row could not be written (see insert_row_or_throw/4): the file was fine.
     {:restore_insert_failed, e} ->
       Logger.error("restore failed: " <> Exception.message(e))
       {:error, "The restore failed and nothing was changed."}
@@ -441,6 +571,7 @@ defmodule Notepad.Backup do
   defp do_replace_all(path) do
     Repo.transaction(
       fn ->
+        registration = Registration.take_out()
         Repo.delete_all(Session)
         Repo.delete_all(LoginAttempt)
         Repo.delete_all(Entry)
@@ -453,10 +584,11 @@ defmodule Notepad.Backup do
 
         # The file is checked again while it is read, in case it changed since the
         # first check; any problem rolls everything back.
-        case read_file(path, &insert_row_or_throw/3, %{}) do
+        case read_file(path, &insert_row_or_throw/4, %{}) do
           {:ok, _header, pending} ->
             flush_all(pending)
             Repo.reset_sequences(Enum.map(@tables, &elem(&1, 0)))
+            Registration.put_back(registration)
 
           {:error, message} ->
             Repo.rollback(message)
@@ -469,8 +601,8 @@ defmodule Notepad.Backup do
   # read_file/3 reports anything raised while reading as a damaged file. A row
   # that cannot be written is a different failure, so it leaves as a throw, which
   # read_file's rescue does not catch; the transaction still rolls back.
-  defp insert_row_or_throw(table, row, pending) do
-    buffer_row(table, row, pending)
+  defp insert_row_or_throw(table, row, size, pending) do
+    buffer_row(table, row, size, pending)
   rescue
     e -> throw({:restore_insert_failed, e})
   end
@@ -478,27 +610,28 @@ defmodule Notepad.Backup do
   # Rows arrive table by table (users, notes, log). Before the first row of a
   # table is buffered, the rows still held for earlier tables are written, so
   # parents (users) are always in the database before their children (notes).
-  defp buffer_row(table, row, pending) do
+  defp buffer_row(table, row, size, pending) do
     pending =
       if Map.has_key?(pending, table), do: pending, else: flush_all(pending)
 
-    pending = Map.update(pending, table, [row], &[row | &1])
+    {rows, bytes} = Map.get(pending, table, {[], 0})
+    {rows, bytes} = {[row | rows], bytes + size}
 
-    if length(pending[table]) >= @insert_chunk do
-      insert_rows(table, pending[table])
-      Map.put(pending, table, [])
+    if length(rows) >= @insert_chunk or bytes >= @insert_bytes do
+      insert_rows(table, rows)
+      Map.put(pending, table, {[], 0})
     else
-      pending
+      Map.put(pending, table, {rows, bytes})
     end
   end
 
   # Writes every buffered row, parents first, and returns the emptied buffer.
   defp flush_all(pending) do
-    for {table, _} <- @tables, rows = Map.get(pending, table, []), rows != [] do
+    for {table, _} <- @tables, {[_ | _] = rows, _bytes} <- [pending[table]] do
       insert_rows(table, rows)
     end
 
-    Map.new(pending, fn {table, _rows} -> {table, []} end)
+    Map.new(pending, fn {table, _buffer} -> {table, {[], 0}} end)
   end
 
   defp insert_rows(table, rows) do
@@ -507,12 +640,19 @@ defmodule Notepad.Backup do
     Repo.insert_all(schema, entries)
   end
 
+  defp load(Note, row) do
+    fields = load_fields(Note, row)
+    [{:search_text, Note.search_text(fields[:title], fields[:body])} | fields]
+  end
+
+  defp load(schema, row), do: load_fields(schema, row)
+
   # A column missing from the row (a backup from an older version) gets the
   # schema's default.
-  defp load(schema, row) do
+  defp load_fields(schema, row) do
     defaults = schema.__struct__()
 
-    for field <- schema.__schema__(:fields) do
+    for field <- schema.__schema__(:query_fields) do
       type = schema.__schema__(:type, field)
 
       raw =

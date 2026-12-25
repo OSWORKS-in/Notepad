@@ -42,7 +42,8 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Accounts and security
 
 - First-run Admin setup (`/setup`); there are no default passwords
-- Passwords hashed with `bcrypt`; sign-in locks for 5 minutes after 5 failed attempts
+- Passwords hashed with `bcrypt`; sign-in locks for 5 minutes after 5 failed attempts, counted for each computer login
+- Changing your password signs you out everywhere else
 - Automatic sign-out after 15 idle minutes; two roles, **Admin** and **User**, enforced in the backend
 - Password resets use a **temporary password** (`WORD-1234-WORD`): shown once, good for one sign-in within 7 days, then the user chooses their own. An Admin never types or knows anyone's password
 - If no Admin can sign in and OSNotepad is not registered, OSWORKS support restores Admin access on the computer itself; a warning shows while only one Admin can sign in
@@ -52,12 +53,13 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 ### Rich-text notes
 
-- Formatting toolbar and a `/` command menu: headings, bold, italic, underline, strikethrough, inline code, quote, code block, colours, alignment, lists, checklists, tables, dividers and images up to 5 MB
+- Formatting toolbar and a `/` command menu: headings, bold, italic, underline, strikethrough, inline code, quote, code block, colours, alignment, lists, checklists, tables, dividers and images up to 5 MB (at most 100 images and 100 MB per note, and 2 GB for all notes)
 - To leave a quote or a code block, press `Enter` on an empty last line: twice after your text. In a code block, `Shift+Enter` adds an empty line without leaving
 - The toolbar always stays on one row. On a narrow editor its buttons get smaller, then the less used ones move into a **More** (`⋯`) menu
 - Eight bundled, OFL-licensed fonts: Noto Sans, Noto Serif, Noto Sans Mono, Lato, Quicksand, Carlito, Caladea and Liberation Serif
-- Saves automatically about 1.2 s after you stop typing (`Ctrl+S` saves at once), retries when offline, and resolves edit conflicts
-- Search (`Ctrl+K` or `/`), pages of results, personal **Pin** and **Star** marks, and **Newest first** or **Pinned first** order
+- Saves automatically about 1.2 s after you stop typing (`Ctrl+S` saves at once), retries when offline, and resolves edit conflicts. A note without a title is saved as *Untitled note*
+- Closing the window saves the open note first. If it cannot be saved, OSNotepad asks before it closes
+- Search (`Ctrl+K` or `/`) in any language, pages of results, personal **Pin** and **Star** marks, and **Newest first** or **Pinned first** order
 - **Your own order:** drag a note up or down in the list and the others make room for it, or press `Alt+↑` / `Alt+↓` on it. The list then opens in **My order**; every Admin and User keeps their own, and new notes go on top
 - **Duplicate by dragging:** open a new note and drag any note from the list onto the empty page. The copy is a note of its own, marked *Duplicate of "…"* at the top; the original stays as it was
 
@@ -75,8 +77,10 @@ Several people share one computer, each with their own sign-in, notes, history a
 ### Backup, restore and export
 
 - Portable `.npbak` backups with SHA-256 checksums that move between SQLite and PostgreSQL
-- Automatic daily backups (the newest 7 are kept) and one-click backup to a USB drive
-- Three-step verified restore: type `RESTORE` to confirm, and a backup is made automatically first
+- Automatic daily backups (the newest 7 are kept) and backup to a USB drive, while everyone keeps working
+- **Backup password:** a backup you save can have a password, which encrypts the whole file (AES-256). **If the password is forgotten, nobody can open that backup.** Saving without one is possible too, after a warning. The daily backups stay in OSNotepad's own data folder and have no password
+- Backups from every earlier version can be restored. A backup with a password needs OSNotepad 0.7.0 or later
+- Three-step verified restore: type `RESTORE` to confirm, and a backup is made automatically first. A registered computer stays registered when the Admin who registered it is in the backup; otherwise OSNotepad asks to register again
 - Export to PDF, Word (.docx), Excel (.xlsx) or UTF-8 CSV: the open note on its own, or every note you can see
   - With a note open, **Export** saves that note as one file named after it, such as `12 - Rent receipt.pdf`; never a `.zip`
   - With no note open, **Export** saves every note you can see as one `.zip` holding a file per note, in the chosen format

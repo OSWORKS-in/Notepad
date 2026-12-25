@@ -259,6 +259,10 @@ defmodule NotepadWeb.AdminLiveTest do
     end
   end
 
+  defp without_password(view) do
+    view |> form("#backup-form", backup: %{no_password: "true"}) |> render_change()
+  end
+
   describe "backup and restore (FR-15, FR-17)" do
     setup do
       File.rm_rf!(Backup.pre_restore_dir())
@@ -279,6 +283,12 @@ defmodule NotepadWeb.AdminLiveTest do
     test "backs up to a chosen folder", %{conn: conn, dir: dir} do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
       assert has_element?(view, "#stat-last-backup.stat-tile-warn", "Never")
+      assert has_element?(view, "#backup-form [name='backup[password]']")
+      refute has_element?(view, "#backup-open-warning")
+      without_password(view)
+      refute has_element?(view, "#backup-form [name='backup[password]']")
+      assert has_element?(view, "#backup-open-warning")
+
       view |> form("#backup-form", backup: %{folder: dir}) |> render_submit()
       render_async(view)
 
@@ -289,9 +299,89 @@ defmodule NotepadWeb.AdminLiveTest do
       assert name =~ ~r/\.npbak$/
     end
 
+    test "a password must be typed twice, then restoring asks for it", %{
+      conn: conn,
+      admin: admin,
+      dir: dir
+    } do
+      note = note_fixture(admin, title: "In the backup")
+      {:ok, view, _html} = live(conn, ~p"/admin/backup")
+
+      submit = fn password, repeat ->
+        params = %{folder: dir, password: password, password_repeat: repeat}
+        view |> form("#backup-form", backup: params) |> render_submit()
+      end
+
+      assert submit.("", "") =~ "enter a password"
+      assert submit.("short", "short") =~ "at least 8"
+      assert submit.("open sesame", "open sesam") =~ "not the same"
+      assert File.ls!(dir) == []
+
+      # The password is not sent back to the page, nor kept with the form. The next
+      # backup gets new fields: the browser would keep the text in the old ones.
+      assert has_element?(view, "#backup_password_0")
+      refute submit.("open sesame", "open sesame") =~ "open sesame"
+      render_async(view)
+      assert has_element?(view, "#backup-done")
+      refute has_element?(view, "#backup_password_0")
+      assert has_element?(view, "#backup_password_1[value='']")
+      assert has_element?(view, "#backup_password_repeat_1[value='']")
+      [name] = File.ls!(dir)
+      file = Path.join(dir, name)
+      Repo.delete!(note)
+
+      check = fn params ->
+        view |> form("#restore-form", restore: params) |> render_submit()
+        render_async(view)
+      end
+
+      refute has_element?(view, "#restore_password")
+      check.(%{file: file})
+      refute has_element?(view, "#restore-confirm")
+      assert has_element?(view, "#restore_password")
+
+      assert check.(%{file: file, password: "open sesam"}) =~ "does not open this backup"
+      refute has_element?(view, "#restore-confirm")
+
+      # Another file starts over: it may have no password.
+      view |> form("#restore-form", restore: %{file: "/elsewhere"}) |> render_change()
+      refute has_element?(view, "#restore_password")
+
+      check.(%{file: file})
+      check.(%{file: file, password: "open sesame"})
+      assert has_element?(view, "#restore-confirm", "1 note")
+      view |> form("#restore-confirm-form", confirm: %{word: "RESTORE"}) |> render_submit()
+      assert_redirect(view, 10_000)
+      assert Repo.get(Note, note.id)
+    end
+
+    test "says when this computer's registration ended with the restore", %{
+      conn: conn,
+      admin: admin,
+      dir: dir
+    } do
+      {:ok, %{path: path}} = Backup.create(admin, dir)
+      other = admin_fixture()
+
+      Repo.insert!(%Notepad.Registration.Record{
+        user_id: other.id,
+        status: "pending",
+        email: "owner@example.com",
+        consent_at: DateTime.utc_now()
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      view |> form("#restore-form", restore: %{file: path}) |> render_submit()
+      render_async(view)
+      view |> form("#restore-confirm-form", confirm: %{word: "RESTORE"}) |> render_submit()
+      {_path, flash} = assert_redirect(view, 5_000)
+      assert flash["info"] =~ "register again"
+    end
+
     # "Copy as path" in Windows File Explorer puts quotes around the path.
     test "a folder and a file pasted with quotes work", %{conn: conn, dir: dir} do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      without_password(view)
       view |> form("#backup-form", backup: %{folder: ~s("#{dir}")}) |> render_submit()
       render_async(view)
 
@@ -307,6 +397,7 @@ defmodule NotepadWeb.AdminLiveTest do
 
     test "a missing folder gives a plain message", %{conn: conn, dir: dir} do
       {:ok, view, _html} = live(conn, ~p"/admin/backup")
+      without_password(view)
       view |> form("#backup-form", backup: %{folder: Path.join(dir, "gone")}) |> render_submit()
       assert render_async(view) =~ "Is the USB drive plugged in?"
     end

@@ -113,6 +113,41 @@ defmodule Notepad.RegistrationTest do
       assert :nothing = Registration.flush_outbox()
     end
 
+    test "a held key is kept encrypted", %{service: service, admin: admin} do
+      RegistrationStub.set(service, :key_offline, true)
+      {:ok, _} = Registration.start(admin, @form)
+      assert {:ok, _, key} = Registration.verify(admin, RegistrationStub.code())
+
+      kept = Repo.one!(Record).outbox_key
+      refute kept =~ key
+      refute String.replace(kept, "-", "") =~ String.replace(key, "-", "")
+      assert Key.unseal(kept) == {:ok, key}
+    end
+
+    test "a key held by an earlier version is still sent", %{service: service, admin: admin} do
+      register(admin)
+      Repo.update_all(Record, set: [outbox_key: "RK7Q-M2XD-94PZ-TWEN-8HJC"])
+
+      assert :sent = Registration.flush_outbox()
+      assert "RK7Q-M2XD-94PZ-TWEN-8HJC" in RegistrationStub.keys(service)
+      refute Registration.outbox?()
+    end
+
+    test "a held key that cannot be read any more is dropped", %{service: service, admin: admin} do
+      register(admin)
+      sent = RegistrationStub.keys(service)
+      other = Plug.Crypto.encrypt(String.duplicate("x", 64), "other", "RK7Q-M2XD-94PZ-TWEN-8HJC")
+      Repo.update_all(Record, set: [outbox_key: "sealed:" <> other])
+
+      log = ExUnit.CaptureLog.capture_log(fn -> assert :nothing = Registration.flush_outbox() end)
+      assert log =~ "could not be read"
+      refute Registration.outbox?()
+      assert RegistrationStub.keys(service) == sent
+
+      assert {:ok, nil} = Registration.send_new_key(admin)
+      assert length(RegistrationStub.keys(service)) == length(sent) + 1
+    end
+
     test "a held key is dropped once the service has no registration for it", %{
       service: service,
       admin: admin

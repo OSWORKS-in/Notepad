@@ -32,10 +32,12 @@ defmodule NotepadWeb.NotesLive do
   require Logger
 
   alias Notepad.{Authz, Drives, Export, Import, LocalTime, Notes}
-  alias Notepad.Notes.Note
+  alias Notepad.Notes.{Content, Note}
   alias NotepadWeb.NotesLive.{Editor, Panel}
 
   @panel_tabs ~w(outline info history)
+  # What a new note is called when it is written without a title.
+  @untitled "Untitled note"
 
   @impl true
   def render(assigns) do
@@ -1212,13 +1214,28 @@ defmodule NotepadWeb.NotesLive do
   def handle_event("autosave", %{"key" => key} = params, %{assigns: %{editor_key: key}} = socket)
       when is_binary(key) do
     attrs = Map.take(params, ["title", "content"])
-    title = attrs |> Map.get("title") |> to_string() |> String.trim()
+    new? = socket.assigns.note.id == nil
+    untitled? = attrs["title"] |> to_string() |> String.trim() == ""
 
     cond do
-      not socket.assigns.can_edit -> {:reply, %{status: "gone"}, socket}
-      title == "" -> {:reply, %{status: "needs_title"}, socket}
-      socket.assigns.note.id == nil -> create(socket, attrs)
-      true -> save_existing(socket, attrs)
+      not socket.assigns.can_edit ->
+        {:reply, %{status: "gone"}, socket}
+
+      new? and untitled? and Content.blank?(attrs["content"]) ->
+        {:reply, %{status: "empty"}, socket}
+
+      new? and untitled? ->
+        create(socket, Map.put(attrs, "title", @untitled))
+
+      new? ->
+        create(socket, attrs)
+
+      # Its title was cleared: the note keeps the last one.
+      untitled? ->
+        save_existing(socket, Map.delete(attrs, "title"))
+
+      true ->
+        save_existing(socket, attrs)
     end
   rescue
     # The database could not take the write just now (SQLite busy or locked,
@@ -1338,6 +1355,9 @@ defmodule NotepadWeb.NotesLive do
     else
       {:error, reason} when reason in [:forbidden, :not_found] ->
         {:reply, %{}, socket |> put_flash(:error, refusal(reason)) |> reload_list()}
+
+      {:error, message} when is_binary(message) ->
+        {:reply, %{}, put_flash(socket, :error, message)}
 
       {:error, _} ->
         {:reply, %{}, put_flash(socket, :error, "That note could not be duplicated. Try again.")}
@@ -1527,7 +1547,8 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  # A new note is saved as soon as it has a title; the address then names it.
+  # A new note is saved as soon as there is something in it; the address then
+  # names it.
   defp create(socket, attrs) do
     user = socket.assigns.current_user
 
@@ -1599,7 +1620,7 @@ defmodule NotepadWeb.NotesLive do
   end
 
   defp saved_reply(note) do
-    %{status: "saved", saved_at: LocalTime.short(note.updated_at)}
+    %{status: "saved", saved_at: LocalTime.short(note.updated_at), title: note.title}
   end
 
   # The save was refused: the reply names every reason, in the order the
@@ -1731,7 +1752,7 @@ defmodule NotepadWeb.NotesLive do
               {:ok, Notes.add_asset(user, id, %{filename: entry.client_name, data: data})}
 
             _ ->
-              {:ok, {:error, "Give the note a title first, then add images."}}
+              {:ok, {:error, "Write something first, then add images."}}
           end
         end)
 

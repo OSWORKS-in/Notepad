@@ -88,8 +88,8 @@
     flex-shrink: 0;
   }
 
-  /* Saved is green, saving (or trying again) is yellow, failed is red. "Add a title" and a new
-     note that was never saved stay neutral: nothing has gone wrong. */
+  /* Saved is green, saving (or trying again) is yellow, failed is red. A new note
+     that was never saved stays neutral: nothing has gone wrong. */
   .save-status[data-state="saved"] {
     background: var(--color-tag-green-bg);
     color: var(--color-tag-green);

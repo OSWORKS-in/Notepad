@@ -343,6 +343,27 @@ defmodule Notepad.ExportTest do
       assert Files.note_name(6, "தமிழ் குறிப்பு", "docx") == "6 - தமிழ் குறிப்பு.docx"
       assert String.length(Files.note_name(7, String.duplicate("x", 300), "pdf")) <= 92
     end
+
+    test "a long title in any script fits in a file name", %{user: user, dir: dir} do
+      title = String.duplicate("தமிழ்நாடு வாடகை ரசீது ", 8) |> String.trim()
+      assert byte_size(title) > 400
+      name = Files.note_name(123_456_789, title, "docx")
+      assert byte_size(name) <= 255 - byte_size(" (99).part")
+      assert String.valid?(name)
+
+      # Cut between letters, not inside one.
+      "123456789 - " <> cut = String.replace_suffix(name, ".docx", "")
+      assert String.starts_with?(title, cut)
+      assert String.graphemes(cut) == Enum.take(String.graphemes(title), String.length(cut))
+
+      note = note_fixture(user, title: title)
+      assert {:ok, %{path: first}} = export(user, :csv, {:note, note.id}, dir)
+      assert {:ok, %{path: second}} = export(user, :csv, {:note, note.id}, dir)
+      assert File.exists?(first) and String.ends_with?(second, " (2).csv")
+
+      other = note_fixture(user, title: title)
+      assert {:ok, %{count: 2}} = export(user, :csv, {:ids, [note.id, other.id]}, dir)
+    end
   end
 
   describe "PDF" do

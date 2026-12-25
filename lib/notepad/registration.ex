@@ -11,8 +11,8 @@ defmodule Notepad.Registration do
       unregister (CR-B4); the registration belongs to the Admin who made it,
       and recovery recovers that Admin (CR-C6).
     * The key is never kept, only its hash (CR-C1). It is held in
-      `outbox_key` while its email is owed because the service could not be
-      reached, and dropped the moment the service takes it (CR-C4).
+      `outbox_key`, encrypted, while its email is owed because the service could
+      not be reached, and dropped the moment the service takes it (CR-C4).
     * A wrong key counts like a wrong password, 5 tries then 15 minutes
       (CR-C5), under a lockout name no username can have.
     * Every network call is here, through `Notepad.Registration.Client`; the
@@ -20,12 +20,13 @@ defmodule Notepad.Registration do
   """
 
   import Ecto.Query
+  require Logger
   alias Ecto.Multi
   alias Notepad.{Accounts, Audit, Authz, Repo, Setting}
   alias Notepad.Accounts.User
   alias Notepad.Registration.{Client, Key, Record}
 
-  # Writes that carry the plain key or the token are kept out of Ecto's query
+  # Writes that carry the kept key or the token are kept out of Ecto's query
   # log, so not even a debug-level log holds them (RT-08).
   @quiet [log: false]
 
@@ -272,7 +273,7 @@ defmodule Notepad.Registration do
             status: "verified",
             token: token,
             key_hash: Key.hash(key),
-            outbox_key: key,
+            outbox_key: Key.seal(key),
             registered_at: DateTime.utc_now()
           ),
           @quiet
@@ -282,7 +283,7 @@ defmodule Notepad.Registration do
         end)
         |> Repo.transaction()
 
-      {:ok, record, send_or_hold()}
+      {:ok, record, send_or_hold(key)}
     end
   end
 
@@ -299,7 +300,7 @@ defmodule Notepad.Registration do
             email: record.pending_email,
             pending_email: nil,
             key_hash: Key.hash(key),
-            outbox_key: key
+            outbox_key: Key.seal(key)
           ),
           @quiet
         )
@@ -308,7 +309,7 @@ defmodule Notepad.Registration do
         end)
         |> Repo.transaction()
 
-      {:ok, record, send_or_hold()}
+      {:ok, record, send_or_hold(key)}
     end
   end
 
@@ -385,6 +386,65 @@ defmodule Notepad.Registration do
   # service checks the token first, so that answer is `bad_token`.
   defp deleted_on_service({:error, reason}) when reason in [:bad_token, :not_found], do: :ok
   defp deleted_on_service(result), do: result
+
+  ## Restoring a backup (FR-17)
+
+  # A backup does not hold the registration: it belongs to this computer. While
+  # a restore replaces the users, the registration waits outside the database,
+  # inside the restore's transaction, because it points at one of them.
+
+  @doc "Takes the registration out, for `put_back/1`. Call it in a transaction."
+  @spec take_out() :: Record.t() | nil
+  def take_out do
+    record = get()
+    if record, do: Repo.delete!(record)
+    record
+  end
+
+  @doc """
+  Puts the registration back after the users were replaced, if the Admin who
+  registered is among them. The same number is not enough, because in a backup
+  from another computer it can be another person: the username and the moment
+  the account was made must match too. Otherwise the registration ends here, so
+  that a recovery key never opens somebody else's account.
+  """
+  @spec put_back(Record.t() | nil) :: :none | :kept | {:removed, Record.t()}
+  def put_back(nil), do: :none
+
+  def put_back(%Record{user: owner} = record) do
+    case Repo.get(User, owner.id) do
+      %User{role: :admin, username: name, inserted_at: made}
+      when name == owner.username and made == owner.inserted_at ->
+        row = Map.take(record, Record.__schema__(:fields))
+        {1, _} = Repo.insert_all(Record, [row], @quiet)
+        :kept
+
+      _ ->
+        # The service knows this install by its id and keeps the old
+        # registration until it is told; with a new id, registering again works
+        # even when that call never gets through.
+        Repo.delete_all(from(s in Setting, where: s.key == "install_id"))
+        {:removed, record}
+    end
+  end
+
+  @doc """
+  Finishes `put_back/1` once the restore is saved: a registration that ended is
+  logged, and deleted on the service too when it can be reached.
+  """
+  @spec after_restore(User.t(), :none | :kept | {:removed, Record.t()}) ::
+          :none | :kept | :removed
+  def after_restore(actor, {:removed, record}) do
+    Audit.log(actor, "registration_removed", details: %{"email" => mask(record.email)})
+
+    if record.token do
+      Task.Supervisor.start_child(Notepad.TaskSupervisor, fn -> Client.delete(record.token) end)
+    end
+
+    :removed
+  end
+
+  def after_restore(_actor, result), do: result
 
   ## Recovery (CR-C3 to CR-C6), signed out
 
@@ -469,7 +529,7 @@ defmodule Notepad.Registration do
     |> Multi.update(
       :key,
       fn %{record: record} ->
-        Ecto.Changeset.change(record, key_hash: Key.hash(key), outbox_key: key)
+        Ecto.Changeset.change(record, key_hash: Key.hash(key), outbox_key: Key.seal(key))
       end,
       @quiet
     )
@@ -480,7 +540,8 @@ defmodule Notepad.Registration do
     |> case do
       {:ok, %{user: user}} ->
         Accounts.sign_out_user(user.id)
-        {:ok, user, send_or_hold()}
+        Accounts.unlock_everywhere(user)
+        {:ok, user, send_or_hold(key)}
 
       {:error, :record, reason, _} ->
         {:error, reason}
@@ -508,13 +569,13 @@ defmodule Notepad.Registration do
         |> Multi.update_all(
           :key,
           from(r in Record, where: r.status == "verified" and r.user_id == ^actor.id),
-          [set: [key_hash: Key.hash(key), outbox_key: key]],
+          [set: [key_hash: Key.hash(key), outbox_key: Key.seal(key)]],
           @quiet
         )
         |> Audit.log_multi(:log, actor, "recovery_key_sent", fn _ -> [] end)
         |> Repo.transaction()
 
-      {:ok, send_or_hold()}
+      {:ok, send_or_hold(key)}
     end
   end
 
@@ -548,28 +609,41 @@ defmodule Notepad.Registration do
       nil ->
         :nothing
 
-      %Record{id: id, token: token, outbox_key: key} ->
-        case Client.send_key(token, key) do
-          :ok ->
-            drop_outbox(id, key)
-            :sent
+      %Record{id: id, token: token, outbox_key: kept} ->
+        case Key.unseal(kept) do
+          {:ok, key} ->
+            send_key(id, token, kept, key)
 
-          # The service no longer has this registration (support deleted it):
-          # the email can never be sent, so the key, already shown once, is not
-          # kept here in plain text.
-          {:error, reason} = error when reason in [:bad_token, :not_found] ->
-            drop_outbox(id, key)
-            error
-
-          error ->
-            error
+          # Encrypted with another secret, so it can't be read any more. The
+          # Admin can send a new key from Account.
+          :error ->
+            Logger.warning("a recovery key waiting for its email could not be read; dropped")
+            drop_outbox(id, kept)
+            :nothing
         end
     end
   end
 
-  defp drop_outbox(id, key) do
+  defp send_key(id, token, kept, key) do
+    case Client.send_key(token, key) do
+      :ok ->
+        drop_outbox(id, kept)
+        :sent
+
+      # The service no longer has this registration (support deleted it): the
+      # email can never be sent, so the key, already shown once, is not kept.
+      {:error, reason} = error when reason in [:bad_token, :not_found] ->
+        drop_outbox(id, kept)
+        error
+
+      error ->
+        error
+    end
+  end
+
+  defp drop_outbox(id, kept) do
     Repo.update_all(
-      from(r in Record, where: r.id == ^id and r.outbox_key == ^key),
+      from(r in Record, where: r.id == ^id and r.outbox_key == ^kept),
       [set: [outbox_key: nil]],
       @quiet
     )
@@ -578,8 +652,7 @@ defmodule Notepad.Registration do
   # After a new key is stored: email it now if possible, else return it so the
   # screen can show it once. A slow email is not given up: the same send goes on
   # in the background after the screen stops waiting for it.
-  defp send_or_hold do
-    key = Repo.one(from(r in Record, select: r.outbox_key))
+  defp send_or_hold(key) do
     task = Task.Supervisor.async_nolink(Notepad.TaskSupervisor, &flush_outbox/0)
 
     case Task.yield(task, Application.get_env(:notepad, :registration_key_wait, @key_wait)) do

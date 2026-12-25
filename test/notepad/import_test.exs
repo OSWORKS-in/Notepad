@@ -531,6 +531,16 @@ defmodule Notepad.ImportTest do
       assert message =~ "could not be read"
     end
 
+    test "more pictures than a note can hold", %{user: user, dir: dir} do
+      note = rich_note(user)
+      path = export_file(user, note, :docx, dir)
+      limit = Application.fetch_env!(:notepad, :max_note_pictures)
+      Application.put_env(:notepad, :max_note_pictures, 0)
+      on_exit(fn -> Application.put_env(:notepad, :max_note_pictures, limit) end)
+
+      assert {:error, "A note can hold at most 0 pictures."} = import_path(user, path)
+    end
+
     test "a part that unpacks to more than the limit", %{user: user, dir: dir} do
       bomb = "<w:document>" <> :binary.copy(" ", 21_000_000) <> "</w:document>"
       path = write(dir, "bomb.docx", zip([{"word/document.xml", bomb}]))

@@ -66,7 +66,8 @@
           <li>sign-ins, failed sign-ins and sign-outs;</li>
           <li>account and profile changes, and password resets;</li>
           <li>
-            <strong>every saved change to a note, with its old and new values</strong>;
+            <strong>every saved change to a note, with its old and new values</strong>
+            (for a long text, the part that changed);
           </li>
           <li>duplicated notes, with the note that was copied and the text of the copy;</li>
           <li>
@@ -193,9 +194,18 @@
     <p>OSNotepad protects this information in the following ways:</p>
     <ul>
       <li>passwords are stored only as bcrypt hashes;</li>
-      <li>an account is locked for 5 minutes after 5 failed sign-ins;</li>
+      <li>
+        an account is locked for 5 minutes after 5 failed sign-ins, on the computer login they were
+        made from. To count them, OSNotepad keeps the username and the name of that computer login
+        for about a day;
+      </li>
       <li>recovery is locked for 15 minutes after 5 incorrect recovery keys;</li>
       <li>you are signed out automatically after 15 minutes without activity;</li>
+      <li>changing your password signs you out everywhere else;</li>
+      <li>
+        a backup that an Admin saves can be protected with a password. Its contents are then
+        encrypted, and it cannot be opened without that password;
+      </li>
       <li>each action is checked against your role before it is carried out.</li>
     </ul>
     <p>
@@ -223,7 +233,8 @@
       </li>
       <li>
         <strong>Daily backups</strong>
-        — the 7 most recent are kept on this computer, and older ones are removed.
+        — the 7 most recent are kept on this computer, with OSNotepad's database, and older ones are
+        removed. They do not have a password.
       </li>
       <li>
         <strong>Error log</strong>
@@ -259,9 +270,10 @@
       Exports to PDF, Word, Excel and CSV are created entirely on this computer. Exports and backups
       contain the information they were made from, and a .zip export holds one file for each note. A
       Word, Excel or PDF export also carries the note itself inside the file (its title, amount, text
-      and pictures), so that it can be imported again exactly as it was. Anyone who has the file can
-      read this information, so please store exported files and backups in a safe place, especially
-      when they are saved on a USB drive.
+      and pictures), so that it can be imported again exactly as it was. Anyone who has an exported
+      file, or a backup saved without a password, can read this information. Please store these files
+      in a safe place, especially when they are saved on a USB drive, and protect backups with a
+      password.
     </p>
     <p>
       <strong>Imports.</strong>

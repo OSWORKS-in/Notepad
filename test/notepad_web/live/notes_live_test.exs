@@ -108,16 +108,18 @@ defmodule NotepadWeb.NotesLiveTest do
       assert length(row_ids(view)) == 1
     end
 
-    @tag :capture_log
-    test "creates a note by autosave once it has a title (FR-06)", %{conn: conn, user: user} do
+    test "creates a note by autosave once there is something in it (FR-06)", %{
+      conn: conn,
+      user: user
+    } do
       {:ok, view, _html} = live(conn, ~p"/notes/new")
       assert has_element?(view, "#rt-new[data-rt-root]")
       refute has_element?(view, "#save-note")
 
       refute has_element?(view, "#note_amount")
 
-      autosave(view, "new", %{"title" => "  "})
-      assert_reply(view, %{status: "needs_title"})
+      autosave(view, "new", %{"title" => "  ", "content" => Content.from_text(" \n ")})
+      assert_reply(view, %{status: "empty"})
       assert Repo.all(Note) == []
 
       # An amount sent by an old client is ignored, not saved.
@@ -139,6 +141,56 @@ defmodule NotepadWeb.NotesLiveTest do
       assert_patch(view, ~p"/notes/#{id}")
       assert has_element?(view, "#notes-#{id}.note-row[aria-current=true]", "Milk")
       assert has_element?(view, "#rt-new")
+    end
+
+    test "a new note without a title is saved as Untitled note", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/notes/new")
+
+      autosave(view, "new", %{"content" => Content.from_text("Call the bank")})
+      assert_reply(view, %{status: "saved", title: "Untitled note"})
+
+      assert [%Note{id: id, title: "Untitled note", body: "Call the bank"}] = Repo.all(Note)
+      assert_patch(view, ~p"/notes/#{id}")
+
+      # The title field is still empty, so the next save has no title either.
+      autosave(view, "new", %{"content" => Content.from_text("Call the bank at ten")})
+      assert_reply(view, %{status: "saved", title: "Untitled note"})
+
+      assert [%Note{id: ^id, title: "Untitled note", body: "Call the bank at ten"}] =
+               Repo.all(Note)
+
+      autosave(view, "new", %{
+        "title" => "Bank",
+        "content" => Content.from_text("Call the bank at ten")
+      })
+
+      assert_reply(view, %{status: "saved", title: "Bank"})
+      assert [%Note{id: ^id, title: "Bank"}] = Repo.all(Note)
+    end
+
+    test "a new note with only a divider is saved, one with an empty list is not", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/notes/new")
+
+      item = %{"type" => "taskItem", "content" => [%{"type" => "paragraph"}]}
+      list = %{"type" => "taskList", "content" => [item]}
+      autosave(view, "new", %{"content" => %{"type" => "doc", "content" => [list]}})
+      assert_reply(view, %{status: "empty"})
+      assert Repo.all(Note) == []
+
+      rule = %{"type" => "horizontalRule"}
+      autosave(view, "new", %{"content" => %{"type" => "doc", "content" => [rule]}})
+      assert_reply(view, %{status: "saved"})
+      assert [%Note{title: "Untitled note"}] = Repo.all(Note)
+    end
+
+    test "a note whose title was cleared keeps its last title", %{conn: conn, user: user} do
+      note = note_fixture(user, %{title: "Rent", body: "June"})
+      {:ok, view, _html} = live(conn, ~p"/notes/#{note.id}")
+
+      autosave(view, note.id, %{"title" => " ", "content" => Content.from_text("July")})
+      assert_reply(view, %{status: "saved", title: "Rent"})
+      assert %Note{title: "Rent", body: "July"} = Repo.get!(Note, note.id)
+      refute has_element?(view, "#title-error")
     end
 
     test "New note after a new note was saved starts with an empty editor", %{conn: conn} do

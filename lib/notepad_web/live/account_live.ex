@@ -520,22 +520,25 @@ defmodule NotepadWeb.AccountLive do
     case Accounts.change_own_password(
            socket.assigns.current_user,
            params["current_password"],
-           attrs
+           attrs,
+           keep: socket.assigns.session_token
          ) do
       {:ok, _user} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Your password has been changed.")
+         |> put_flash(
+           :info,
+           "Your password has been changed. Anywhere else you were signed in, you are now signed out."
+         )
          |> assign_password(blank_form(), %{})}
 
       {:error, :wrong_password} ->
-        form =
-          Accounts.change_password(Map.put(attrs, "current_password", ""))
-          |> Ecto.Changeset.add_error(:current_password, "is not right")
-          |> Map.put(:action, :update)
-          |> to_form()
+        {:noreply, current_password_error(socket, params, "is not right")}
 
-        {:noreply, assign_password(socket, form, params)}
+      {:error, {:locked, until}} ->
+        time = until |> Notepad.LocalTime.to_local() |> Calendar.strftime("%H:%M")
+        message = "was wrong too many times. Try again after #{time}"
+        {:noreply, current_password_error(socket, params, message)}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign_password(socket, to_form(changeset), params)}
@@ -672,6 +675,19 @@ defmodule NotepadWeb.AccountLive do
   end
 
   defp blank_form, do: to_form(Accounts.change_password())
+
+  defp current_password_error(socket, params, message) do
+    form =
+      params
+      |> Map.take(["password", "password_confirmation"])
+      |> Map.put("current_password", "")
+      |> Accounts.change_password()
+      |> Ecto.Changeset.add_error(:current_password, message)
+      |> Map.put(:action, :update)
+      |> to_form()
+
+    assign_password(socket, form, params)
+  end
 
   defp assign_password(socket, form, params) do
     password = to_string(params["password"] || "")

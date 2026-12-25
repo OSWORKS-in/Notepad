@@ -12,11 +12,13 @@
 //!    listens on and our token (so no other program can redirect the window);
 //! 5. opens `http://127.0.0.1:<port>/desktop/auth?t=<token>`.
 //!
-//! When the window closes it asks the backend to stop ("shutdown"), waits a
-//! few seconds, and only then kills it.
+//! Closing the window first waits until the open note is saved (closing.rs).
+//! Then it asks the backend to stop ("shutdown"), waits a few seconds, and only
+//! then kills it.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod closing;
 mod folders;
 
 use std::process::{Child, Command};
@@ -26,7 +28,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 const WINDOW: &str = "main";
@@ -41,6 +43,8 @@ struct Shell {
     /// The backend's port once it said "ready" (0 before).
     port: AtomicU16,
     stopping: AtomicBool,
+    /// The user closed the window and the page is still saving.
+    closing: AtomicBool,
 }
 
 #[derive(Deserialize)]
@@ -69,9 +73,22 @@ fn main() {
         backend: Mutex::new(None),
         port: AtomicU16::new(0),
         stopping: AtomicBool::new(false),
+        closing: AtomicBool::new(false),
     });
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        if event.id() == QUIT {
+            if let Some(window) = app.get_webview_window(WINDOW) {
+                let _ = window.close();
+            } else {
+                app.exit(0);
+            }
+        }
+    });
+
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .setup({
             let shell = shell.clone();
@@ -116,12 +133,15 @@ fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
     scale_to_screen(&window);
     window.show()?;
 
-    // Moved to a screen with another scale: size the page for that screen.
-    let moved = window.clone();
-    window.on_window_event(move |event| {
-        if let tauri::WindowEvent::ScaleFactorChanged { .. } = event {
-            scale_to_screen(&moved);
+    let this = window.clone();
+    let shell = shell.clone();
+    window.on_window_event(move |event| match event {
+        // Moved to a screen with another scale: size the page for that screen.
+        WindowEvent::ScaleFactorChanged { .. } => scale_to_screen(&this),
+        WindowEvent::CloseRequested { api, .. } if closing::hold(&this, &shell) => {
+            api.prevent_close();
         }
+        _ => {}
     });
 
     // One window showing one live page needs no back/forward page cache and
@@ -135,6 +155,28 @@ fn open_window(app: &AppHandle, shell: &Arc<Shell>) -> tauri::Result<()> {
     })?;
 
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+const QUIT: &str = "quit";
+
+/// Tauri's own menu, but Quit (⌘Q) closes the window like its red button, so
+/// that the open note is saved. The system's Quit ends the app at once.
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem};
+
+    let menu = Menu::default(app)?;
+    let items = menu.items()?;
+    if let Some(app_menu) = items.first().and_then(|item| item.as_submenu()) {
+        // Quit is the last item of the first menu.
+        if let Some(last) = app_menu.items()?.len().checked_sub(1) {
+            app_menu.remove_at(last)?;
+        }
+        let name = format!("Quit {}", app.package_info().name);
+        app_menu.append(&MenuItem::with_id(app, QUIT, name, true, Some("Cmd+Q"))?)?;
+    }
+    Ok(menu)
 }
 
 const WIDTH: f64 = 1180.0;

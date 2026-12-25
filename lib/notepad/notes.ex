@@ -32,7 +32,8 @@ defmodule Notepad.Notes do
   require Logger
   alias Ecto.Multi
   alias Notepad.{Audit, Authz, Paging, Repo}
-  alias Notepad.Notes.{Asset, Mark, Note, Version}
+  alias Notepad.Audit.Change
+  alias Notepad.Notes.{Asset, Mark, Note, Pictures, Version}
 
   @per_page 50
   @logged_fields [:title, :body, :amount_paise]
@@ -141,22 +142,17 @@ defmodule Notepad.Notes do
     end
   end
 
-  # Case-insensitive search of title and body using only portable SQL: lower()
-  # and LIKE with an explicit ESCAPE work the same on SQLite and PostgreSQL.
+  # Case-insensitive search of title and body. Both sides are in lower case
+  # already (`Note.search_text/2`), and LIKE with an explicit ESCAPE works the
+  # same on SQLite and PostgreSQL.
   defp search(query, q) when is_binary(q) do
     case String.trim(q) do
       "" ->
         query
 
       text ->
-        pattern = "%" <> (text |> String.downcase() |> escape_like()) <> "%"
-
-        where(
-          query,
-          [n],
-          fragment("lower(?) LIKE ? ESCAPE '\\'", n.title, ^pattern) or
-            fragment("lower(?) LIKE ? ESCAPE '\\'", n.body, ^pattern)
-        )
+        pattern = "%" <> (text |> Note.searchable() |> escape_like()) <> "%"
+        where(query, [n], fragment("? LIKE ? ESCAPE '\\'", n.search_text, ^pattern))
     end
   end
 
@@ -228,14 +224,16 @@ defmodule Notepad.Notes do
   `attrs` holds the note's `"title"`, `"amount"` and `"content"`, whose
   pictures point at `import:<key>`; `images` are `%{key, filename, data}`.
   A picture that is not a PNG, JPEG, GIF or WebP image up to 5 MB is left
-  out. `file` is the imported file's name and `format` its kind, for the log.
+  out. Pictures that do not fit (`Notepad.Notes.Pictures`) stop the import,
+  with a message. `file` is the imported file's name and `format` its kind, for
+  the log.
   """
   @spec import_note(Notepad.Accounts.User.t(), map(), [map()], %{
           file: String.t(),
           format: String.t()
         }) ::
           {:ok, Note.t()}
-          | {:error, :forbidden | {:not_saved, atom()}}
+          | {:error, :forbidden | String.t() | {:not_saved, atom()}}
           | {:error, Ecto.Changeset.t()}
   def import_note(actor, attrs, images, %{file: file, format: format}) do
     with :ok <- Authz.authorize(actor, :create_note) do
@@ -253,7 +251,7 @@ defmodule Notepad.Notes do
   """
   @spec duplicate_note(Notepad.Accounts.User.t(), term()) ::
           {:ok, Note.t()}
-          | {:error, :not_found | :forbidden | {:not_saved, atom()}}
+          | {:error, :not_found | :forbidden | String.t() | {:not_saved, atom()}}
           | {:error, Ecto.Changeset.t()}
   def duplicate_note(actor, id) do
     with {:ok, original} <- fetch(id),
@@ -304,33 +302,43 @@ defmodule Notepad.Notes do
       {:error, step, %Ecto.Changeset{} = changeset, _} when step in [:note, :linked] ->
         {:error, changeset}
 
+      {:error, :assets, message, _} when is_binary(message) ->
+        {:error, message}
+
       {:error, step, reason, _} ->
         not_saved(String.replace_prefix(action, "note_", ""), nil, step, reason)
     end
   end
 
   defp import_assets(repo, actor, note, images) do
-    Enum.reduce_while(images, {:ok, %{}}, fn %{key: key, filename: filename, data: data},
-                                             {:ok, acc} ->
-      with :ok <- check_size(data),
-           {:ok, type} <- image_type(data) do
-        asset = %Asset{
-          note_id: note.id,
-          user_id: actor.id,
-          filename: filename |> Path.basename() |> String.slice(0, 255),
-          content_type: type,
-          byte_size: byte_size(data),
-          data: data
-        }
+    assets =
+      for %{key: key, filename: filename, data: data} <- images,
+          {:ok, asset} <- [new_asset(actor, note, filename, data)],
+          do: {key, asset}
 
+    with :ok <- Pictures.check_room(repo, note.id, for({_, a} <- assets, do: a.byte_size)) do
+      Enum.reduce_while(assets, {:ok, %{}}, fn {key, asset}, {:ok, ids} ->
         case repo.insert(asset) do
-          {:ok, asset} -> {:cont, {:ok, Map.put(acc, key, asset.id)}}
+          {:ok, asset} -> {:cont, {:ok, Map.put(ids, key, asset.id)}}
           {:error, reason} -> {:halt, {:error, reason}}
         end
-      else
-        {:error, _message} -> {:cont, {:ok, acc}}
-      end
-    end)
+      end)
+    end
+  end
+
+  defp new_asset(actor, note, filename, data) do
+    with :ok <- check_size(data),
+         {:ok, type} <- image_type(data) do
+      {:ok,
+       %Asset{
+         note_id: note.id,
+         user_id: actor.id,
+         filename: filename |> Path.basename() |> String.slice(0, 255),
+         content_type: type,
+         byte_size: byte_size(data),
+         data: data
+       }}
+    end
   end
 
   # The pictures can only be linked once they are saved and have IDs.
@@ -433,7 +441,7 @@ defmodule Notepad.Notes do
         details =
           changed
           |> Map.new(fn field ->
-            {to_string(field), %{"old" => Map.get(note, field), "new" => Map.get(updated, field)}}
+            {to_string(field), Change.details(Map.get(note, field), Map.get(updated, field))}
           end)
           |> Map.put("title_now", updated.title)
           |> Map.merge(extra)
@@ -532,14 +540,14 @@ defmodule Notepad.Notes do
     end
   end
 
-  # The log entry of one autosave: old and new value of each field this save
-  # changed, or "format_only" when only the formatting did.
+  # The log entry of one autosave: what this save changed in each field, or
+  # "format_only" when only the formatting did.
   defp save_details(before, updated) do
     changed = Enum.filter(@logged_fields, &(Map.get(before, &1) != Map.get(updated, &1)))
 
     changed
     |> Map.new(fn field ->
-      {to_string(field), %{"old" => Map.get(before, field), "new" => Map.get(updated, field)}}
+      {to_string(field), Change.details(Map.get(before, field), Map.get(updated, field))}
     end)
     |> Map.put("title_now", updated.title)
     |> then(&if(changed == [], do: Map.put(&1, "format_only", true), else: &1))
@@ -667,7 +675,7 @@ defmodule Notepad.Notes do
             changed
             |> Map.new(fn field ->
               key = to_string(field)
-              {key, %{"old" => base[key], "new" => Map.get(version, field)}}
+              {key, Change.details(base[key], Map.get(version, field))}
             end)
             |> Map.merge(%{
               "title_now" => version.title,
@@ -892,24 +900,27 @@ defmodule Notepad.Notes do
   @doc """
   Adds an image to a note the actor may edit. Only PNG, JPEG, GIF and WebP
   images up to 5 MB are taken; the type is read from the file's first bytes,
-  never from its name.
+  never from its name. A picture that does not fit any more is refused
+  (`Notepad.Notes.Pictures`).
   """
   @spec add_asset(Notepad.Accounts.User.t(), term(), %{filename: String.t(), data: binary()}) ::
           {:ok, Asset.t()} | {:error, :not_found | :forbidden | String.t()}
   def add_asset(actor, note_id, %{filename: filename, data: data}) when is_binary(data) do
     with {:ok, note} <- fetch(note_id),
          :ok <- authorize_logged(actor, :edit_note, note),
-         :ok <- check_size(data),
-         {:ok, type} <- image_type(data) do
-      %Asset{
-        note_id: note.id,
-        user_id: actor.id,
-        filename: filename |> Path.basename() |> String.slice(0, 255),
-        content_type: type,
-        byte_size: byte_size(data),
-        data: data
-      }
-      |> Repo.insert()
+         {:ok, asset} <- new_asset(actor, note, filename, data) do
+      Repo.transaction(fn ->
+        # The note is locked, so two pictures added at once are both counted.
+        locked = from(n in Note, where: n.id == ^note.id, select: n.id) |> Repo.for_update()
+
+        with id when is_integer(id) <- Repo.one(locked) || {:error, :not_found},
+             :ok <- Pictures.check_room(Repo, note.id, [asset.byte_size]),
+             {:ok, asset} <- Repo.insert(asset) do
+          asset
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 

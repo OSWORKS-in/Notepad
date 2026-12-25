@@ -549,6 +549,25 @@ defmodule Notepad.Notes.Content do
 
   defp inline_text(_), do: ""
 
+  @doc """
+  Whether a document holds nothing: no text, picture, table or divider. It may
+  come straight from the editor, not cleaned yet.
+
+      iex> Notepad.Notes.Content.blank?(Notepad.Notes.Content.from_text(" \\n"))
+      true
+
+      iex> Notepad.Notes.Content.blank?(Notepad.Notes.Content.from_text("Milk"))
+      false
+  """
+  @spec blank?(term()) :: boolean()
+  def blank?(%{"type" => type}) when type in ["image", "table", "horizontalRule"], do: false
+
+  def blank?(%{"type" => "text", "text" => text}) when is_binary(text),
+    do: String.trim(text) == ""
+
+  def blank?(%{"content" => children}) when is_list(children), do: Enum.all?(children, &blank?/1)
+  def blank?(_other), do: true
+
   @doc "The headings of a document, in order: `[%{level: 1, text: \"Rent\", index: 0}]`."
   @spec outline(t() | nil) :: [%{level: 1..3, text: String.t(), index: non_neg_integer()}]
   def outline(nil), do: []

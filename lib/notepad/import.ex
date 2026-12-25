@@ -151,6 +151,9 @@ defmodule Notepad.Import do
       {:error, :forbidden} ->
         {:error, "You cannot add notes."}
 
+      {:error, message} when is_binary(message) ->
+        {:error, message}
+
       {:error, %Ecto.Changeset{} = changeset} ->
         {:error, changeset_message(changeset)}
 

@@ -8,11 +8,16 @@ defmodule Notepad.Registration.Key do
   cannot be mistyped as a look-alike: typed keys are upper-cased, spaces and
   dashes dropped, O read as 0 and I or L as 1.
 
-  Only `hash/1` of a key is kept (`Notepad.Registration`).
+  Only `hash/1` of a key is kept (`Notepad.Registration`). While a key waits for
+  its email it is kept too, encrypted with the app's own secret (`seal/1`): the
+  secret is not in the database, so the database alone does not give the key.
   """
 
   @alphabet ~c"0123456789ABCDEFGHJKMNPQRSTVWXYZ"
   @length 20
+
+  @sealed "sealed:"
+  @salt "recovery key waiting for its email"
 
   @doc "A new random key, grouped for reading."
   @spec generate() :: String.t()
@@ -61,6 +66,33 @@ defmodule Notepad.Registration.Key do
   end
 
   def matches?(_typed, _key_hash), do: false
+
+  @doc "A key encrypted with the app's secret, to keep until it is emailed."
+  @spec seal(String.t()) :: String.t()
+  def seal(key), do: @sealed <> Plug.Crypto.encrypt(secret(), @salt, key)
+
+  @doc """
+  The key in a kept value, or `:error` when this app's secret did not encrypt it.
+  Versions before this one kept the key as it is; such a value is still read.
+  """
+  @spec unseal(String.t()) :: {:ok, String.t()} | :error
+  def unseal(@sealed <> sealed) do
+    case Plug.Crypto.decrypt(secret(), @salt, sealed, max_age: :infinity) do
+      {:ok, key} -> {:ok, key}
+      {:error, _} -> :error
+    end
+  end
+
+  def unseal(kept) do
+    with {:ok, canonical} <- normalize(kept), do: {:ok, group(canonical)}
+  end
+
+  # From the settings, not the endpoint: a release command runs without it.
+  defp secret do
+    :notepad
+    |> Application.fetch_env!(NotepadWeb.Endpoint)
+    |> Keyword.fetch!(:secret_key_base)
+  end
 
   @doc "Groups a canonical key as `XXXX-XXXX-XXXX-XXXX-XXXX`."
   @spec group(String.t()) :: String.t()
