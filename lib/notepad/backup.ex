@@ -95,8 +95,12 @@ defmodule Notepad.Backup do
   defp data_dir, do: Application.fetch_env!(:notepad, :data_dir)
 
   # Whether the backups in `dir` are the app's own. It opens those itself; every
-  # other folder is the person's (`Notepad.UserFiles`).
-  defp own_dir?(dir), do: Path.expand(dir) in [auto_dir(), pre_restore_dir()]
+  # other folder is the person's (`Notepad.UserFiles`). Both sides are expanded:
+  # on Windows the data folder is C:\ProgramData/OSNotepad, which Path.expand/1
+  # writes as c:/ProgramData/OSNotepad.
+  defp own_dir?(dir) do
+    Path.expand(dir) in Enum.map([auto_dir(), pre_restore_dir()], &Path.expand/1)
+  end
 
   # For files that are only needed while a backup is made or read.
   defp work_dir, do: Path.join([data_dir(), "backups", "work"])
