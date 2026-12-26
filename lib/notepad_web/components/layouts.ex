@@ -1,8 +1,10 @@
 defmodule NotepadWeb.Layouts do
   @moduledoc """
-  Page layouts: `app/1` for signed-in screens (a sidebar with navigation,
-  the account and sign-out on every screen, FR-04, with a confirmation before
-  signing out, then a top bar and the page) and `auth/1` for the sign-in and set-up pages.
+  Page layouts: `app/1` for signed-in screens (one bar at the top with the
+  pages, the open page's buttons and the account menu, then the page) and
+  `auth/1` for the sign-in and set-up pages.
+
+  Signing out is in the account menu, so on every screen (FR-04), and asks first.
   """
   use NotepadWeb, :html
 
@@ -22,10 +24,12 @@ defmodule NotepadWeb.Layouts do
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :current_user, :map, required: true, doc: "the signed-in user"
-  attr :active, :atom, default: nil, doc: "the navigation item to highlight"
-  attr :title, :string, default: "OSNotepad", doc: "the page title in the top bar"
-  attr :count, :any, default: nil, doc: "a count shown after the title"
-  attr :note_count, :any, default: nil, doc: "the number shown beside Notes in the sidebar"
+  attr :active, :atom, default: nil, doc: "the open page: its tab is highlighted"
+
+  attr :title, :string,
+    default: "OSNotepad",
+    doc: "the page's title, for screen readers (on screen the tab says it)"
+
   attr :wide, :boolean, default: false, doc: "let the page use the full width"
   attr :bare, :boolean, default: false, doc: "no page padding (the notes panes)"
 
@@ -37,7 +41,7 @@ defmodule NotepadWeb.Layouts do
     default: false,
     doc: "the signed-in Admin is registered and can recover with a key (a tick by the name)"
 
-  slot :actions, doc: "buttons at the right of the top bar"
+  slot :actions, doc: "the page's own buttons, in the top bar before the account"
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -79,106 +83,96 @@ defmodule NotepadWeb.Layouts do
     </script>
 
     <div id="app-shell" class="app-shell">
-      <div
-        class="scrim nav-scrim"
-        phx-click={JS.remove_class("nav-open", to: "#app-shell")}
-        aria-hidden="true"
-      >
-      </div>
+      <header id="topbar" class="topbar">
+        <.link navigate={~p"/"} id="brand" class="topbar-brand">
+          <.app_logo id="brand-logo" class="app-logo size-7" />
+          <.brand_name />
+        </.link>
 
-      <aside id="sidebar" class="sidebar" aria-label="Main">
-        <div class="sidebar-head">
-          <.link navigate={~p"/"} id="brand" class="flex min-w-0 flex-1 items-center gap-2.5">
-            <.app_logo id="brand-logo" class="app-logo size-7" />
-            <.brand_name />
-          </.link>
-          <.button
-            variant="ghost"
-            size="sm"
-            square
-            icon="hero-x-mark"
-            class="sidebar-close"
-            aria-label="Close menu"
-            phx-click={JS.remove_class("nav-open", to: "#app-shell")}
-          />
-        </div>
-
-        <nav id="main-nav" class="sidebar-nav">
-          <p class="nav-section">Workspace</p>
-          <.nav_item
-            navigate={~p"/"}
-            active={@active == :notes}
-            icon="hero-document-text"
-            id="nav-notes"
-            badge={@note_count}
-          >
-            {if Authz.admin?(@current_user), do: "All notes", else: "My notes"}
-          </.nav_item>
+        <nav id="main-nav" class="topbar-nav" aria-label="Main">
+          <.nav_tab navigate={~p"/"} active={@active == :notes} id="nav-notes">
+            {if Authz.admin?(@current_user), do: "Notes", else: "My notes"}
+          </.nav_tab>
           <%= if Authz.admin?(@current_user) do %>
-            <p class="nav-section">Admin</p>
-            <.nav_item
-              navigate={~p"/admin/users"}
-              active={@active == :users}
-              icon="hero-users"
-              id="nav-users"
-            >
+            <.nav_tab navigate={~p"/admin/users"} active={@active == :users} id="nav-users">
               Users
-            </.nav_item>
-            <.nav_item
-              navigate={~p"/admin/activity"}
-              active={@active == :activity}
-              icon="hero-clock"
-              id="nav-activity"
-            >
+            </.nav_tab>
+            <.nav_tab navigate={~p"/admin/activity"} active={@active == :activity} id="nav-activity">
               Activity
-            </.nav_item>
-            <.nav_item
-              navigate={~p"/admin/backup"}
-              active={@active == :backup}
-              icon="hero-archive-box"
-              id="nav-backup"
-            >
+            </.nav_tab>
+            <.nav_tab navigate={~p"/admin/backup"} active={@active == :backup} id="nav-backup">
               Backup
-            </.nav_item>
+            </.nav_tab>
           <% end %>
         </nav>
 
-        <div class="sidebar-foot">
-          <.link
-            navigate={~p"/account"}
-            id="nav-account"
-            class="user-chip"
-            aria-current={@active == :account && "page"}
-            title="Your account"
-          >
-            <.avatar id="nav-account-avatar" user={@current_user} eager />
-            <span class="min-w-0 flex-1">
-              <span class="flex min-w-0 items-center gap-1">
-                <span id="nav-account-name" class="truncate font-medium text-ink">
-                  {display_name(@current_user)}
-                </span>
-                <.verified_tick :if={@verified} id="nav-account-verified" />
-              </span>
-              <span class="block text-[11.5px] text-ink-3">
-                {if Authz.admin?(@current_user), do: "Admin", else: "User"} · Account
-              </span>
-            </span>
-            <.icon name="hero-chevron-right-mini" class="size-4 text-ink-4" />
-          </.link>
+        <div :if={@actions != []} class="topbar-actions">{render_slot(@actions)}</div>
+
+        <div
+          id="account-area"
+          class={["topbar-account", @verified && "is-verified"]}
+          phx-click-away={close_menu("account-menu")}
+          phx-window-keydown={close_menu("account-menu")}
+          phx-key="Escape"
+        >
           <button
             type="button"
-            id="sign-out"
-            class="nav-item w-full cursor-pointer"
-            aria-haspopup="dialog"
-            phx-click={show_sign_out()}
+            id="account-menu-toggle"
+            class={["account-chip", @active == :account && "is-current"]}
+            aria-label={"Account menu, #{display_name(@current_user)}"}
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="account-menu"
+            phx-click={toggle_menu("account-menu")}
+            phx-keydown={leave_menu("account-menu")}
+            phx-key="Escape"
           >
-            <.icon name="hero-arrow-right-start-on-rectangle" class="nav-icon" /> Sign out
+            <.avatar id="nav-account-avatar" user={@current_user} eager />
+            <span id="nav-account-name" class="account-chip-name">
+              {display_name(@current_user)}
+            </span>
+            <.icon name="hero-chevron-down-mini" class="account-chip-arrow" />
           </button>
+          <%!-- Over the button, not in it: it has its own click. --%>
+          <.verified_tick :if={@verified} id="nav-account-verified" class="account-chip-tick" />
+
+          <div id="account-menu" class="menu-pop">
+            <p class="menu-pop-head">
+              <span class="block truncate font-medium text-ink">{display_name(@current_user)}</span>
+              {if Authz.admin?(@current_user), do: "Admin", else: "User"}
+            </p>
+            <div role="menu" aria-labelledby="account-menu-toggle">
+              <.link
+                navigate={~p"/account"}
+                id="nav-account"
+                class="menu-pop-item"
+                role="menuitem"
+                aria-current={@active == :account && "page"}
+                phx-keydown={leave_menu("account-menu")}
+                phx-key="Escape"
+              >
+                <.icon name="hero-user-circle-mini" class="size-4 text-ink-3" /> Account
+              </.link>
+              <button
+                type="button"
+                id="sign-out"
+                class="menu-pop-item"
+                role="menuitem"
+                aria-haspopup="dialog"
+                phx-click={leave_menu("account-menu") |> show_sign_out()}
+                phx-keydown={leave_menu("account-menu")}
+                phx-key="Escape"
+              >
+                <.icon name="hero-arrow-right-start-on-rectangle-mini" class="size-4 text-ink-3" />
+                Sign out
+              </button>
+            </div>
+          </div>
         </div>
-      </aside>
+      </header>
 
       <%!-- Shown and hidden in the browser only, so every screen gets it without its own events.
-           Fixed, so the wrapper never takes a cell of the shell grid. --%>
+           Fixed, so the wrapper takes no room in the shell. --%>
       <div id="sign-out-modal" class="fixed inset-0 z-[70] hidden">
         <.dialog
           id="sign-out-dialog"
@@ -202,59 +196,40 @@ defmodule NotepadWeb.Layouts do
         </.dialog>
       </div>
 
-      <div class="main-col">
-        <div class="main-card">
-          <header class="topbar">
-            <.button
-              variant="ghost"
-              size="sm"
-              square
-              icon="hero-bars-3"
-              class="topbar-menu"
-              aria-label="Open menu"
-              phx-click={JS.add_class("nav-open", to: "#app-shell")}
-            />
-            <.icon :if={page_icon(@active)} name={page_icon(@active)} class="topbar-icon" />
-            <h1 id="page-title" class="topbar-title">{@title}</h1>
-            <span :if={@count} class="topbar-count">{@count}</span>
-            <div :if={@actions != []} class="topbar-actions">{render_slot(@actions)}</div>
-          </header>
-
-          <div :if={@reminder} id="registration-reminder" class="reg-banner" role="note">
-            <.icon name="hero-key" class="size-4" />
-            <p class="min-w-0 flex-1">
-              <strong>Register to recover on your own, any time.</strong>
-              Forgot your password? A registered Admin gets back in with a key sent to their email.
-            </p>
-            <.button
-              size="sm"
-              variant="primary"
-              navigate={~p"/account?tab=registration"}
-              id="registration-reminder-open"
-            >
-              Register
-            </.button>
-            <.button
-              size="sm"
-              variant="ghost"
-              phx-click="hide_registration_reminder"
-              id="registration-reminder-hide"
-            >
-              Hide for 30 days
-            </.button>
-          </div>
-
-          <main id="main" class="panel">
-            <%= if @bare do %>
-              {render_slot(@inner_block)}
-            <% else %>
-              <div class={["page", @wide && "max-w-none"]}>
-                {render_slot(@inner_block)}
-              </div>
-            <% end %>
-          </main>
-        </div>
+      <div :if={@reminder} id="registration-reminder" class="reg-banner" role="note">
+        <.icon name="hero-key" class="size-4" />
+        <p class="min-w-0 flex-1">
+          <strong>Register to recover on your own, any time.</strong>
+          Forgot your password? A registered Admin gets back in with a key sent to their email.
+        </p>
+        <.button
+          size="sm"
+          variant="primary"
+          navigate={~p"/account?tab=registration"}
+          id="registration-reminder-open"
+        >
+          Register
+        </.button>
+        <.button
+          size="sm"
+          variant="ghost"
+          phx-click="hide_registration_reminder"
+          id="registration-reminder-hide"
+        >
+          Hide for 30 days
+        </.button>
       </div>
+
+      <main id="main" class="panel">
+        <h1 id="page-title" class="sr-only">{@title}</h1>
+        <%= if @bare do %>
+          {render_slot(@inner_block)}
+        <% else %>
+          <div class={["page", @wide && "max-w-none"]}>
+            {render_slot(@inner_block)}
+          </div>
+        <% end %>
+      </main>
     </div>
 
     <.flash_group flash={@flash} />
@@ -266,8 +241,8 @@ defmodule NotepadWeb.Layouts do
 
   @doc """
   The blue tick by a registered Admin's name (change request C). Pointing at
-  it, or clicking it, shows "Verified". In the sidebar it sits inside the
-  Account link, so a click on it shows the tip instead of opening Account.
+  it, or clicking it, shows "Verified". In the top bar it lies over the account
+  button, so a click on it shows the tip instead of opening the menu.
   """
   def verified_tick(assigns) do
     ~H"""
@@ -314,32 +289,36 @@ defmodule NotepadWeb.Layouts do
     """
   end
 
-  defp page_icon(:notes), do: "hero-document-text"
-  defp page_icon(:users), do: "hero-users"
-  defp page_icon(:activity), do: "hero-clock"
-  defp page_icon(:backup), do: "hero-archive-box"
-  defp page_icon(:account), do: "hero-user-circle"
-  defp page_icon(_), do: nil
-
   attr :navigate, :string, required: true
   attr :active, :boolean, default: false
-  attr :icon, :string, required: true
   attr :id, :string, required: true
-  attr :badge, :any, default: nil
   slot :inner_block, required: true
 
-  defp nav_item(assigns) do
+  defp nav_tab(assigns) do
     ~H"""
-    <.link navigate={@navigate} id={@id} aria-current={@active && "page"} class="nav-item">
-      <.icon name={@icon} class="nav-icon" />
-      <span class="truncate">{render_slot(@inner_block)}</span>
-      <span :if={@badge} class="nav-badge">{format_count(@badge)}</span>
+    <.link navigate={@navigate} id={@id} aria-current={@active && "page"} class="nav-tab">
+      {render_slot(@inner_block)}
     </.link>
     """
   end
 
-  defp format_count(n) when is_integer(n) and n >= 10_000, do: "#{div(n, 1000)}k"
-  defp format_count(n), do: to_string(n)
+  @doc """
+  Opens or closes a menu of the top bar (`.menu-pop`) in the browser. The menu
+  has the id `id`, and its button `id` with `-toggle` at the end.
+  """
+  def toggle_menu(id) do
+    JS.toggle_class("is-open", to: "##{id}")
+    |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "##{id}-toggle")
+  end
+
+  @doc "Closes a menu of the top bar, if it is open."
+  def close_menu(id) do
+    JS.remove_class("is-open", to: "##{id}")
+    |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-toggle")
+  end
+
+  @doc "Closes a menu of the top bar from the keyboard (Esc): the focus goes back to its button."
+  def leave_menu(id), do: id |> close_menu() |> JS.focus(to: "##{id}-toggle")
 
   @doc """
   OSNotepad's logo: the same blue document tile as the desktop icon
@@ -498,23 +477,26 @@ defmodule NotepadWeb.Layouts do
   defp other_doc("Privacy Policy"), do: {~p"/terms", "Terms of Service"}
   defp other_doc(_), do: {~p"/privacy", "Privacy Policy"}
 
-  defp show_sign_out do
-    JS.show(to: "#sign-out-modal")
+  # The menu closes first with its focus back on the account button: focus on a
+  # menu item would be lost when the item hides, and the dialog would not get it.
+  defp show_sign_out(js) do
+    js
+    |> JS.show(to: "#sign-out-modal")
     |> JS.focus_first(to: "#sign-out-dialog-actions")
   end
 
   # Esc and the backdrop only hide it (Esc fires on every screen, so it must not
-  # move focus); Cancel also puts focus back on the Sign out button.
+  # move focus); Cancel also puts focus back on the account button.
   defp hide_sign_out do
     hide_sign_out_modal()
-    |> JS.focus(to: "#sign-out")
+    |> JS.focus(to: "#account-menu-toggle")
   end
 
   defp hide_sign_out_modal, do: JS.hide(to: "#sign-out-modal")
 
   @doc """
   The app's name with its maker underneath: "OSNotepad" over "By osworks.in".
-  Used wherever the brand is shown (the side bar, sign-in, Terms and Privacy).
+  Used wherever the brand is shown (the top bar, sign-in, Terms and Privacy).
   """
   def brand_name(assigns) do
     ~H"""

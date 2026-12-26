@@ -28,7 +28,6 @@ defmodule NotepadWeb.Admin.ActivityLive do
       verified={@recovery_verified}
       active={:activity}
       title="Activity log"
-      count={"#{group(@page.total_count)} #{if @page.total_count == 1, do: "entry", else: "entries"}"}
       bare
     >
       <%!-- The filters, the column headings and the pager stay put; only the rows scroll. --%>

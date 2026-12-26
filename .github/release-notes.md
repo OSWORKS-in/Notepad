@@ -52,6 +52,10 @@ To update later, close OSNotepad for every user of the Mac, then open the newer 
 
 To uninstall, run `sudo osnotepad uninstall` in Terminal. It asks first, then deletes the app with the notes, users and backups on that Mac. Dragging the app to the Bin leaves the data.
 
+### New layout
+
+From version 0.7.0 there is one bar at the top instead of the menu on the left, so your notes have more room. **Account** and **Sign out** are in the menu under your name. Admins find **Users**, **Activity** and **Backup** beside **Notes**. In a small window, Import and Export are in the **More** (`⋯`) menu.
+
 ### Backups
 
 An Admin can give a backup a password when saving it (**Backup** page). Keep the password safe: if it is forgotten, nobody can open that backup. Backups from every earlier version can be restored. A backup with a password can only be opened by version 0.7.0 or later.

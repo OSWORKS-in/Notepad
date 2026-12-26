@@ -553,9 +553,9 @@ defmodule NotepadWeb.CoreComponents do
   attr :eager, :boolean,
     default: false,
     doc: """
-    load and draw the photo at once, and with an `id`, load it again if it
-    comes up broken after a page change. For the avatars that stay on screen
-    across pages (the sidebar, Account).
+    load and draw the photo at once. With an `id` it also stays on screen
+    during a page change, and loads again if it comes up broken. For the
+    avatars that every page shows in the same place (the top bar, Account).
     """
 
   def avatar(assigns) do
@@ -598,17 +598,45 @@ defmodule NotepadWeb.CoreComponents do
       loading={if(@eager, do: "eager", else: "lazy")}
       decoding={if(@eager, do: "sync", else: "async")}
     />
-    <%!-- A photo put on the page by a page change can come up as a broken
-         image in the desktop window, until the page is reloaded. This loads
-         that one photo again instead, up to three times in a row. --%>
+    <%!-- A page change puts a new <img> on the page. The desktop window keeps
+         no pictures in memory, so it loads that photo again, and the photo
+         was missing for a moment on every page change. Copies that are
+         already loaded are kept here: one stands in until the new <img> is
+         ready.
+
+         That new <img> can also come up broken until the page is reloaded.
+         Then this one photo is loaded again, up to three times in a row. --%>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".SteadyPhoto">
+      // Loaded copies of the user's photo: one for each place that can show
+      // it at the same time (the top bar and Account).
+      const PLACES = 2
+      let copies = []
+      let copiesOf = null
+
+      const addressOf = img => img.getAttribute("src").replace(/&retry=\d+$/, "")
+      const loaded = img => img.complete && img.naturalWidth > 0
+
+      const keepCopies = address => {
+        if (copiesOf === address) return
+        copiesOf = address
+        copies = Array.from({length: PLACES}, () => {
+          const img = new Image()
+          img.alt = ""
+          img.decoding = "sync"
+          img.src = address
+          return {img, used: false}
+        })
+      }
+
       export default {
         mounted() {
           this.tries = 0
           this.onError = () => this.retry()
-          this.onLoad = () => { this.tries = 0 }
+          this.onLoad = () => this.ready()
           this.el.addEventListener("error", this.onError)
           this.el.addEventListener("load", this.onLoad)
+          if (loaded(this.el)) this.ready()
+          else this.standIn()
           this.check()
         },
         updated() { this.check() },
@@ -616,6 +644,26 @@ defmodule NotepadWeb.CoreComponents do
           clearTimeout(this.timer)
           this.el.removeEventListener("error", this.onError)
           this.el.removeEventListener("load", this.onLoad)
+          if (this.copy) this.copy.used = false
+        },
+        standIn() {
+          if (copiesOf !== addressOf(this.el)) return
+          this.copy = copies.find(copy => !copy.used && loaded(copy.img))
+          if (!this.copy) return
+          this.copy.used = true
+          this.copy.img.className = this.el.className
+          this.el.before(this.copy.img)
+          this.el.style.display = "none"
+        },
+        ready() {
+          this.tries = 0
+          if (this.copy) {
+            this.el.style.display = ""
+            this.copy.img.remove()
+            this.copy.used = false
+            this.copy = null
+          }
+          keepCopies(addressOf(this.el))
         },
         check() {
           if (this.el.complete && this.el.naturalWidth === 0) this.retry()

@@ -4,7 +4,7 @@ defmodule NotepadWeb.Plugs.Theme do
   `np_theme` cookie and assigns it as `:theme`, so the root layout can render
   `<html class="dark">` straight away, with no flash of the wrong colours.
 
-  The cookie is written by app.js when the theme switch in the sidebar is
+  The cookie is written by app.js when the theme switch on the Account page is
   used. It lives in the webview's own store (one per OS user) and holds no
   secret; anything other than the three known values means "system".
 

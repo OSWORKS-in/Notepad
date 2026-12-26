@@ -372,6 +372,13 @@ and the Windows and macOS installers.
   administrators can open the folder with the notes (NFR-06). On Windows a background service opens it; on macOS the same
   helper as on Linux. The service ran in Wine, which cannot show who may open a folder, and the macOS scripts ran in a
   Linux container. The test on a real Windows PC runs with the next build on GitHub. Nothing ran on a Mac yet.
+- **One bar at the top** (26 December 2026, DT-74 to DT-81): the menu on the left is gone, so the note has more room. The
+  bar holds the pages (Users, Activity and Backup for Admins only), the open page's buttons, and a menu under the person's
+  name with Account and Sign out. Signing out is still on every screen (FR-04), now inside that menu. Notes, roles, backups
+  and the activity log work as before. Checked in Chrome on Linux, not yet in the installed desktop window.
+- **A still bar, and space above the title** (26 December 2026, DT-82 to DT-86): the first try in the desktop window showed
+  the bar moving a little on every page change, and the note's title too close to the formatting bar. Both are fixed. The
+  checks ran in Chrome and in WebKitGTK 2.50, the engine of the Linux window, but not yet in the installed app.
 
 The browser tests used real mouse and keyboard events in Chrome on Linux. The package tests ran in Debian 13 containers
 (`debian:trixie-slim`). **Not tested:** dragging in the installed desktop window, touch screens, and the Windows and macOS
@@ -452,3 +459,16 @@ apps. The names "Windows" and "macOS" were checked only with test data.
 | DT-71 | The macOS installer is cut off halfway while it closes the folder | The folder stays closed to people, and the next install finishes the work | `postinstall` in the same container, stopped halfway and run again | **Pass in the container. To confirm on a Mac.** |
 | DT-72 | Close the window, end it, or uninstall while windows of two Windows users are open | The service stops the backend of a window that is gone; uninstalling removes the service and all data, and keeps backups saved elsewhere | `scripts/test-windows-install.ps1` | **Not run yet.** It runs with the next Windows build. |
 | DT-73 | Start OSNotepad on a Mac as two different users | Both can use it, neither can open the data folder, and each one's folder field starts in their own home folder | By hand, on a Mac | **Not run yet.** The helper is type-checked for macOS, and its tests pass on Linux. |
+| DT-74 | Sign in as a User, then as an Admin | A User sees only **My notes**. An Admin sees **Notes**, **Users**, **Activity** and **Backup**, and only the open page is marked | `top_bar_test.exs`; then in the browser | **Pass.** The backend still refuses the Admin pages to a User, as before. |
+| DT-75 | Open the menu under your name on every page | It holds Account and Sign out (FR-04). A click outside or `Esc` closes it, and the keyboard goes back to the name | `top_bar_test.exs`; then in the browser, with the mouse and with the keyboard only | **Pass.** |
+| DT-76 | Choose Sign out, then Cancel, `Esc` or Yes | It asks first. Cancel and `Esc` change nothing; Yes signs out, and the notes ask for a sign-in again | In the browser: opened with the mouse and with the keyboard | **Pass.** The keyboard starts on Cancel. |
+| DT-77 | Look at every page in windows from 720 to 1420 wide | Nothing is cut off, covered or overlapping, and nothing scrolls sideways | In the browser: 15 widths, light and dark, Admin and User, a long name with the Verified tick, and the registration reminder shown and hidden; 360 page views | **Pass.** |
+| DT-78 | Make the window narrow | Below 1000, Import and Export are in a **More** menu. Below 870, the open note covers the list, and closing it brings the list back | `top_bar_test.exs`; then in the browser | **Pass.** At 720 the tabs, New note, More and the account picture still fit, for an Admin too. |
+| DT-79 | Use `Ctrl+K`, `Ctrl+N` and `Esc` with the new bar | They work as before. In a narrow window `Ctrl+K` closes the open note first, because the search box is behind it | In the browser, 720 and 1180 wide | **Pass.** While a menu is open, the shortcuts wait. |
+| DT-80 | Type in a note and choose another page at once | The text is saved first and is there when the note is opened again | In the browser: to another tab, and to Account | **Pass.** |
+| DT-81 | Open the app with no note open | The empty page shows a short text and the key hints. **New note** is only in the bar | `top_bar_test.exs`; then in the browser | **Pass.** |
+| DT-82 | Open a new note and a saved note | The title has clear space above it: 40px, and 28px in a window below 870 wide. It is at the same place in both | In Chrome and WebKitGTK, 720 and 1180 wide | **Pass.** |
+| DT-83 | Go from page to page and from note to note | The logo, the tabs, the account button and the title stay at exactly the same place; only the open page's own buttons change | In Chrome and WebKitGTK, every frame measured: Admin and User, 720 to 1920 wide, light and dark, and the tabs on Account | **Pass.** The open tab was in bolder letters, so the tabs beside it moved by 1 to 3px. It now has the same letters, and its colour shows that it is open. |
+| DT-84 | Watch your photo in the bar while you change pages | It never disappears | As for DT-83; also with fast changes, a photo that loads only at the second try, a new photo, and a removed one | **Pass.** In WebKitGTK it was gone for about 0.05 to 0.1 seconds after each change. With the fix switched off, the check finds this again. |
+| DT-85 | Open Account, Backup or a note for the first time after the start | The letters do not change their shape or place | As for DT-83 | **Pass.** Two fonts were loaded only when first needed; they are now loaded at the start. |
+| DT-86 | Go to another program and come back | Nothing moves | In WebKitGTK: the window left and entered again, and hidden and shown | **Pass.** Unsaved text is saved, so its save status and its line in the list change. |

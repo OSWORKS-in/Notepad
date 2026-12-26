@@ -81,7 +81,7 @@ defmodule NotepadWeb.AccountLiveTest do
     assert has_element?(view, "#about-terms[href='/terms']")
     assert has_element?(view, "#about-privacy[href='/privacy']")
 
-    # The version and the legal links live here, not at the foot of the sidebar.
+    # The version and the legal links live here, not in the menus.
     refute has_element?(view, "#nav-terms")
     refute has_element?(view, "#nav-privacy")
   end
@@ -176,7 +176,7 @@ defmodule NotepadWeb.AccountLiveTest do
     assert %{photo_updated_at: nil} = Repo.get!(Accounts.User, user.id)
   end
 
-  test "the sidebar photo loads at once and is loaded again if it breaks", %{
+  test "the photo in the top bar loads at once and is loaded again if it breaks", %{
     conn: conn,
     user: user
   } do
@@ -212,7 +212,7 @@ defmodule NotepadWeb.AccountLiveTest do
     )
   end
 
-  test "sign out asks first, from a dialog in the sidebar (FR-04)", %{conn: conn} do
+  test "sign out asks first, in a dialog (FR-04)", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/account")
 
     assert has_element?(view, "button#sign-out")

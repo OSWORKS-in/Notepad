@@ -21,7 +21,6 @@ defmodule NotepadWeb.Admin.UsersLive do
       verified={@recovery_verified}
       active={:users}
       title="Users"
-      count={"#{@user_count} active"}
       wide
     >
       <:actions>
@@ -523,7 +522,6 @@ defmodule NotepadWeb.Admin.UsersLive do
       socket
       |> assign(
         users: users,
-        user_count: Enum.count(users, & &1.active),
         total: length(users),
         note_counts: note_counts,
         last_sign_ins: last_sign_ins,
