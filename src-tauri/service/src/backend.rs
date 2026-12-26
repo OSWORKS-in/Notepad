@@ -23,7 +23,9 @@ use std::thread;
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::HANDLE;
-use windows_sys::Win32::Storage::FileSystem::CreateDirectoryW;
+use windows_sys::Win32::Storage::FileSystem::{
+    CreateDirectoryW, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES,
+};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
     SetInformationJobObject, TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -36,6 +38,14 @@ use windows_sys::Win32::System::Threading::{
 
 use crate::protocol::{Request, ACCOUNT_SID};
 use crate::win::{self, check, owned, say, wide, Access, Outcome};
+
+/// What the person may do with the files in `out`: read them.
+const READ: u32 = FILE_GENERIC_READ;
+
+/// And with the files in `in`: write into them, not read them. Windows asks for
+/// FILE_READ_ATTRIBUTES each time it opens a file, also only to write, and refuses
+/// to open it without. (FILE_GENERIC_READ already has it.)
+const WRITE: u32 = FILE_GENERIC_WRITE | FILE_READ_ATTRIBUTES;
 
 /// The person at the window, as Windows knows them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -246,10 +256,8 @@ impl Folders {
         for folder in [&folders.temp, &folders.handover] {
             std::fs::create_dir_all(folder).map_err(say("cannot make a private folder"))?;
         }
-        // Files in `out` can be read by the person at the window, files in `in`
-        // written.
-        make_handover(&folders.handover.join("out"), &user.sid, "0x120089")?;
-        make_handover(&folders.handover.join("in"), &user.sid, "0x120116")?;
+        make_handover(&folders.handover.join("out"), &user.sid, READ)?;
+        make_handover(&folders.handover.join("in"), &user.sid, WRITE)?;
         Ok(folders)
     }
 }
@@ -273,9 +281,9 @@ impl Drop for Folders {
 /// Makes a folder that is open to the service, Windows and administrators. The
 /// person gets only `rights`, and only on the files in it (OI: inherited by
 /// files, IO: not on the folder itself).
-fn make_handover(folder: &Path, sid: &str, rights: &str) -> Outcome<()> {
+fn make_handover(folder: &Path, sid: &str, rights: u32) -> Outcome<()> {
     let access = Access::new(&format!(
-        "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{ACCOUNT_SID})(A;OIIO;{rights};;;{sid})"
+        "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{ACCOUNT_SID})(A;OIIO;{rights:#x};;;{sid})"
     ))?;
     // SAFETY: the path ends in a zero, and the rules live until the call returns.
     let ok = unsafe { CreateDirectoryW(wide(folder).as_ptr(), &access.attributes()) };
