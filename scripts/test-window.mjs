@@ -47,7 +47,11 @@ async function until(what, seconds, ask) {
     }
     await sleep(100)
   }
-  const where = await run("location.pathname + ': ' + document.body.innerText.slice(0, 400)").catch(() => "")
+  // The messages first: they say why, and can be far down in the page's text.
+  const where = await run(`(() => {
+    const messages = document.querySelector("#flash-group")?.innerText.trim() || "none"
+    return location.pathname + "\\n    messages: " + messages + "\\n    page: " + document.body.innerText.slice(0, 1000)
+  })()`).catch(() => "")
   fail(`${what} (waited ${seconds} seconds)${problem ? `\n    ${problem.message}` : ""}\n    ${where}`)
 }
 
