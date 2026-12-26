@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the macOS installer of OSNotepad: "OSNotepad_<version>_<arch>.pkg".
+# Builds the macOS installer of OSNotepad: "osnotepad_<version>_<arch>.pkg".
 #
 # Run on a Mac, from any folder:
 #
@@ -132,9 +132,11 @@ run codesign --verify --strict --verbose=1 "$app"
 step "Making the installer package"
 
 version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
-name=$(basename "$app" .app)
 mkdir -p dist
-out="$root/dist/${name}_${version}_${arch}.pkg"
+# In lowercase, like the Linux package. A Mac sees OSNotepad_... as the same file
+# and would keep that spelling, so an earlier build of this version goes first.
+out="$root/dist/osnotepad_${version}_${arch}.pkg"
+rm -f "$out"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

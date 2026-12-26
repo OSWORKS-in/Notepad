@@ -43,9 +43,6 @@ if [ -n "${GLIBC_MAX:-}" ]; then
   echo "glibc check: every binary runs on glibc $GLIBC_MAX"
 fi
 
-# Tauri names the file after the package (osnotepad_<version>_amd64.deb);
-# ship it under the same name as the other installers.
-name=$(basename "$deb")
-out="OSNotepad_${name#osnotepad_}"
-cp "$deb" "/out/$out"
-echo "built: $out"
+# Tauri names the file after the package: osnotepad_<version>_amd64.deb.
+cp "$deb" /out/
+echo "built: $(basename "$deb")"

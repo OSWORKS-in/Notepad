@@ -31,7 +31,7 @@ defmodule NotepadWeb.NotesLive do
   use NotepadWeb, :live_view
   require Logger
 
-  alias Notepad.{Authz, Drives, Export, Import, LocalTime, Notes}
+  alias Notepad.{Authz, Drives, Export, Import, LocalTime, Notes, Registration}
   alias Notepad.Notes.{Content, Note}
   alias NotepadWeb.NotesLive.{Editor, Panel}
 
@@ -210,8 +210,11 @@ defmodule NotepadWeb.NotesLive do
               <span class="note-row-preview">{preview(note.body)}</span>
               <span :if={@admin?} class="note-row-owner">
                 <.avatar user={note.owner} size="sm" />
-                {display_name(note.owner)}
-                <span :if={note.owner_id == @current_user.id} class="text-ink-4">(you)</span>
+                <span class="truncate">{display_name(note.owner)}</span>
+                <Layouts.verified_mark :if={Layouts.verified?(note.owner, @key_holder_id)} />
+                <span :if={note.owner_id == @current_user.id} class="shrink-0 text-ink-4">
+                  (you)
+                </span>
               </span>
             </.link>
           </div>
@@ -243,6 +246,7 @@ defmodule NotepadWeb.NotesLive do
                 panel_open={@panel_open}
                 uploads={@uploads}
                 can_delete={@can_delete}
+                key_holder_id={@key_holder_id}
               />
             </div>
             <button
@@ -258,6 +262,7 @@ defmodule NotepadWeb.NotesLive do
               tab={@panel_tab}
               open={@panel_open}
               versions={@streams.versions}
+              key_holder_id={@key_holder_id}
             />
           <% else %>
             <Editor.empty />
@@ -977,6 +982,7 @@ defmodule NotepadWeb.NotesLive do
     {:ok,
      socket
      |> assign(:admin?, Authz.admin?(user))
+     |> assign(:key_holder_id, Registration.key_holder_id())
      |> assign(:list_key, nil)
      |> assign(:rows, [])
      |> assign(:note_total, nil)

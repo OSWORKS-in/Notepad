@@ -103,12 +103,12 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 | Computer | File |
 | --- | --- |
-| Debian 12/13, Ubuntu (64-bit PC) | `OSNotepad_<version>_amd64.deb` |
-| Windows 10/11 (64-bit) | `OSNotepad_<version>_x64-setup.exe` |
-| Mac with Apple Silicon (M1 or later) | `OSNotepad_<version>_aarch64.pkg` |
-| Mac with an Intel chip | `OSNotepad_<version>_x64.pkg` |
+| Debian 12/13, Ubuntu (64-bit PC) | `osnotepad_<version>_amd64.deb` |
+| Windows 10/11 (64-bit) | `osnotepad_<version>_x64-setup.exe` |
+| Mac with Apple Silicon (M1 or later) | `osnotepad_<version>_aarch64.pkg` |
+| Mac with an Intel chip | `osnotepad_<version>_x64.pkg` |
 
-Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c OSNotepad_0.7.0_amd64.deb.sha256`.
+Each file has a `.sha256` file next to it for checking the download, for example `sha256sum -c osnotepad_0.7.0_amd64.deb.sha256`.
 
 ### Linux (`.deb`)
 
@@ -126,15 +126,15 @@ If nothing appears, the computer could not reach GitHub: check the internet conn
 With a `.deb` that is already on the computer, for example one you built, run the same script from this folder:
 
 ```sh
-bash scripts/install.sh dist/OSNotepad_0.7.0_amd64.deb
+bash scripts/install.sh dist/osnotepad_0.7.0_amd64.deb
 ```
 
 Or use apt yourself. The first line puts the file where apt can read it; give apt the full path, because a bare file name is
 read as a package name:
 
 ```sh
-install -m 644 ~/Downloads/OSNotepad_0.7.0_amd64.deb /tmp/
-sudo apt install /tmp/OSNotepad_0.7.0_amd64.deb
+install -m 644 ~/Downloads/osnotepad_0.7.0_amd64.deb /tmp/
+sudo apt install /tmp/osnotepad_0.7.0_amd64.deb
 ```
 
 **Open.** Use **OSNotepad** in the applications menu (Office), or a terminal:
@@ -190,20 +190,20 @@ sudo apt remove osnotepad
 **Build it yourself** (needs Docker):
 
 ```sh
-scripts/build-deb.sh            # → dist/OSNotepad_0.7.0_amd64.deb
+scripts/build-deb.sh            # → dist/osnotepad_0.7.0_amd64.deb
 ```
 
 ### Windows (`.exe`)
 
-**Install.** Run `OSNotepad_0.7.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
+**Install.** Run `osnotepad_0.7.0_x64-setup.exe` from the release. The installer is not yet code-signed, so Windows may show "Windows protected your PC": choose **More info → Run anyway**.
 
-**Build it yourself.** The installer, `OSNotepad_0.7.0_x64-setup.exe`, is built in either of two ways:
+**Build it yourself.** The installer, `osnotepad_0.7.0_x64-setup.exe`, is built in either of two ways:
 
 - **On GitHub, no Windows PC needed:** Actions tab → **Windows build** → **Run workflow**, then download the `notepad-windows` artifact.
 - **On a Windows PC** with Erlang/OTP 27, Elixir 1.19, Rust (MSVC), the Tauri CLI v2 and Visual Studio Build Tools (C++):
 
   ```powershell
-  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\OSNotepad_0.7.0_x64-setup.exe
+  powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # → dist\osnotepad_0.7.0_x64-setup.exe
   ```
 
 Notes are kept in `C:\ProgramData\OSNotepad`, one folder for the PC that only OSNotepad and administrators can open. Uninstalling closes OSNotepad and deletes them, and OSNotepad's folder of every Windows user; updating asks before it closes OSNotepad, and keeps them. See [docs/windows-build.md](docs/windows-build.md).
@@ -212,13 +212,13 @@ Notes are kept in `C:\ProgramData\OSNotepad`, one folder for the PC that only OS
 
 **Install.** Open the `.pkg` from the release: `…_aarch64.pkg` for Apple Silicon, `…_x64.pkg` for Intel.
 
-**Build it yourself.** The installer, `OSNotepad_0.7.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
+**Build it yourself.** The installer, `osnotepad_0.7.0_aarch64.pkg` (Apple Silicon) or `…_x64.pkg` (Intel), is built in either of two ways:
 
 - **On GitHub, no Mac needed:** Actions tab → **macOS build** → **Run workflow** (choose `apple-silicon` or `intel`), then download the `notepad-macos-…` artifact.
 - **On a Mac** with the Xcode Command Line Tools, Erlang/OTP 27, Elixir 1.19, Rust and the Tauri CLI v2:
 
   ```sh
-  scripts/build-macos.sh   # → dist/OSNotepad_0.7.0_aarch64.pkg
+  scripts/build-macos.sh   # → dist/osnotepad_0.7.0_aarch64.pkg
   ```
 
 The package is not yet signed with an Apple Developer ID, so macOS asks once to allow it (System Settings → Privacy & Security → Open Anyway). Notes are kept in `/Library/Application Support/OSNotepad`, one folder for the Mac that only OSNotepad and administrators can open. **To uninstall it,** run `sudo osnotepad uninstall` in Terminal: it asks first, then deletes the app and all of its data. Dragging the app to the Bin leaves the data. See [docs/macos-build.md](docs/macos-build.md).

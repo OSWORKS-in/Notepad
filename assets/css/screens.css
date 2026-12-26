@@ -1462,6 +1462,14 @@
     height: 20px;
   }
 
+  /* In a row of the notes list: smaller, like the name there, and a click on it
+     opens the note. */
+  .verified-tick.is-plain {
+    width: 14px;
+    height: 14px;
+    cursor: inherit;
+  }
+
   /* "Verified", shown above the tick when it is pointed at, focused or
      clicked. It fades in: the one motion in OSNotepad besides the spinners. */
   .verified-tip {

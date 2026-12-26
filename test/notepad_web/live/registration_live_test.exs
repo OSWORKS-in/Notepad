@@ -6,7 +6,9 @@ defmodule NotepadWeb.RegistrationLiveTest do
   use NotepadWeb.ConnCase
 
   import Phoenix.LiveViewTest
-  alias Notepad.{Registration, RegistrationStub}
+  import Notepad.Fixtures
+  alias Notepad.{Notes, Registration, RegistrationStub, Repo}
+  alias Notepad.Notes.Note
 
   @form %{"email" => "owner@example.com", "business_name" => "Ravi Stores", "consent" => "true"}
 
@@ -200,6 +202,94 @@ defmodule NotepadWeb.RegistrationLiveTest do
     view |> element("#registration-remove") |> render_click()
     view |> element("#unregister-confirm") |> render_click()
     refute has_element?(view, "#nav-account-verified")
+  end
+
+  describe "the verified tick on the Notes page" do
+    setup %{admin: admin} do
+      %{conn: other_conn, admin: other} = signed_in_admin(%{conn: build_conn()})
+      %{conn: user_conn, user: user} = signed_in_user(%{conn: build_conn()})
+
+      %{
+        other_conn: other_conn,
+        user_conn: user_conn,
+        mine: note_fixture(admin),
+        others: note_fixture(other),
+        users: note_fixture(user)
+      }
+    end
+
+    # The open note, with the Info tab of its panel.
+    defp open_note(conn, note) do
+      {:ok, view, _} = live(conn, ~p"/notes/#{note}")
+      view |> element("#panel-tab-info") |> render_click()
+      assert has_element?(view, "#info-created")
+      view
+    end
+
+    defp row_tick(note), do: "#notes-#{note.id} .note-row-owner .verified-tick"
+
+    test "only by the registered Admin's name, for every Admin", ctx do
+      register(open(ctx.conn))
+
+      for conn <- [ctx.conn, ctx.other_conn] do
+        view = open_note(conn, ctx.mine)
+        assert has_element?(view, row_tick(ctx.mine), "(verified)")
+        refute has_element?(view, row_tick(ctx.others))
+        refute has_element?(view, row_tick(ctx.users))
+        assert has_element?(view, "#note-owner-verified-tip[role=tooltip]", "Verified")
+        assert has_element?(view, "#info-created #info-created-verified")
+        assert has_element?(view, "#info-edited #info-edited-verified")
+        refute has_element?(view, "#note-editor-verified"), "nobody else edited it"
+      end
+
+      for note <- [ctx.others, ctx.users] do
+        view = open_note(ctx.conn, note)
+        refute has_element?(view, ".editor-meta .verified-tick")
+        refute has_element?(view, "#note-panel .verified-tick")
+      end
+    end
+
+    test "in a row it is no button, so a click opens the note", ctx do
+      register(open(ctx.conn))
+      {:ok, view, _} = live(ctx.conn, ~p"/")
+
+      assert has_element?(view, row_tick(ctx.mine))
+      refute has_element?(view, row_tick(ctx.mine) <> "[role=button]")
+      refute has_element?(view, row_tick(ctx.mine) <> "[tabindex]")
+      refute has_element?(view, row_tick(ctx.mine) <> "[phx-hook]")
+    end
+
+    test "by the name of the person who made the last edit", ctx do
+      register(open(ctx.conn))
+      attrs = %{"title" => "Checked"}
+      {:ok, _} = Notes.autosave(ctx.admin, ctx.users.id, attrs, ctx.users.lock_version)
+
+      # The User sees who edited their note too.
+      for conn <- [ctx.conn, ctx.user_conn] do
+        view = open_note(conn, ctx.users)
+        assert has_element?(view, "#note-editor-verified")
+        assert has_element?(view, "#info-edited-verified")
+        refute has_element?(view, "#note-owner-verified")
+        refute has_element?(view, "#info-created-verified")
+      end
+    end
+
+    test "nowhere when nobody is registered, and gone after unregistering", ctx do
+      # A note without a last editor must not match "no registered Admin".
+      Repo.update_all(Note, set: [updated_by_id: nil])
+      no_tick = "#notes .verified-tick, .editor-meta .verified-tick, #note-panel .verified-tick"
+
+      refute has_element?(open_note(ctx.conn, ctx.mine), no_tick)
+
+      view = open(ctx.conn)
+      register(view)
+      assert has_element?(open_note(ctx.conn, ctx.mine), "#note-owner-verified")
+      refute has_element?(open_note(ctx.conn, ctx.users), "#note-panel .verified-tick")
+
+      view |> element("#registration-remove") |> render_click()
+      view |> element("#unregister-confirm") |> render_click()
+      refute has_element?(open_note(ctx.conn, ctx.mine), no_tick)
+    end
   end
 
   test "the registering Admin's password help points to the key", %{conn: conn} do

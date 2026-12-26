@@ -119,7 +119,7 @@ defmodule NotepadWeb.Admin.UsersLive do
                     {display_name(user)}
                   </span>
                   <Layouts.verified_tick
-                    :if={user.id == @key_holder_id and user.role == :admin}
+                    :if={Layouts.verified?(user, @key_holder_id)}
                     id={"user-verified-#{user.id}"}
                   />
                 </span>
@@ -391,7 +391,7 @@ defmodule NotepadWeb.Admin.UsersLive do
        confirm_user: nil,
        query: "",
        search_form: to_form(%{"q" => ""}, as: :search),
-       key_holder_id: key_holder_id()
+       key_holder_id: Registration.key_holder_id()
      )
      |> load_users()}
   end
@@ -502,14 +502,6 @@ defmodule NotepadWeb.Admin.UsersLive do
 
       {:error, _} ->
         {:noreply, socket |> forbidden() |> load_users()}
-    end
-  end
-
-  # The Admin whose recovery key works gets a tick by their name.
-  defp key_holder_id do
-    case Registration.get() do
-      %{status: "verified", user_id: id} -> id
-      _ -> nil
     end
   end
 

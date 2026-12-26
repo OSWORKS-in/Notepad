@@ -50,6 +50,7 @@ defmodule NotepadWeb.NotesLive.Editor do
   attr :panel_open, :boolean, required: true
   attr :uploads, :map, required: true
   attr :can_delete, :boolean, default: false
+  attr :key_holder_id, :integer, default: nil, doc: "the Admin with the verified tick"
 
   def pane(assigns) do
     ~H"""
@@ -192,18 +193,29 @@ defmodule NotepadWeb.NotesLive.Editor do
               <div class="editor-meta">
                 <span :if={@note.id} class="meta-item">
                   <.avatar user={@note.owner} size="sm" />
-                  {display_name(@note.owner)}
+                  <span class="truncate">{display_name(@note.owner)}</span>
+                  <Layouts.verified_tick
+                    :if={Layouts.verified?(@note.owner, @key_holder_id)}
+                    id="note-owner-verified"
+                  />
                 </span>
-                <span
-                  :if={@note.id}
-                  class="meta-item"
-                  title={"Last changed " <> LocalTime.format(@note.updated_at)}
-                >
-                  <.icon name="hero-clock-mini" class="size-3.5" />
-                  Edited {LocalTime.short(@note.updated_at)}
-                  <span :if={editor_name(@note) != @note.owner.username}>
-                    by {editor_name(@note)}
+                <span :if={@note.id} class="meta-item">
+                  <span
+                    class="meta-item"
+                    title={"Last changed " <> LocalTime.format(@note.updated_at)}
+                  >
+                    <.icon name="hero-clock-mini" class="size-3.5" />
+                    <span class="truncate">
+                      Edited {LocalTime.short(@note.updated_at)}
+                      <span :if={edited_by_other?(@note)}>by {editor_name(@note)}</span>
+                    </span>
                   </span>
+                  <Layouts.verified_tick
+                    :if={
+                      edited_by_other?(@note) and Layouts.verified?(@note.updated_by, @key_holder_id)
+                    }
+                    id="note-editor-verified"
+                  />
                 </span>
                 <span :if={!@note.id} class="meta-item text-ink-4">
                   New note · saved as you type, or drag a note here to duplicate it
@@ -267,6 +279,8 @@ defmodule NotepadWeb.NotesLive.Editor do
 
   defp saved_label(%{id: nil}), do: "Not saved yet"
   defp saved_label(note), do: "Saved · " <> LocalTime.short(note.updated_at)
+
+  defp edited_by_other?(note), do: editor_name(note) != note.owner.username
 
   defp editor_name(%{updated_by: %{username: name}}), do: name
   defp editor_name(%{owner: %{username: name}}), do: name
