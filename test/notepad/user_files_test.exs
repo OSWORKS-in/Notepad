@@ -4,6 +4,7 @@ defmodule Notepad.UserFilesTest do
   @moduletag :capture_log
 
   alias Notepad.{Backup, Drives, Export, PretendWindow, UserFiles}
+  alias Notepad.Backup.Daily
 
   setup do
     File.rm_rf!(Backup.pre_restore_dir())
@@ -103,6 +104,23 @@ defmodule Notepad.UserFilesTest do
       assert {:ok, %{path: path}} = Backup.create(:system, Backup.auto_dir())
       assert {:ok, _} = Backup.inspect_file(path)
       assert {:ok, _} = Backup.restore(admin, path)
+      refute_received {:window, _}
+    end
+
+    # On Windows the data folder is C:\ProgramData/OSNotepad, and Path.expand/1
+    # makes c:/ProgramData/OSNotepad of it. Here "data/." stands for the first.
+    test "the app knows its own folders however the data folder is written" do
+      data = Application.fetch_env!(:notepad, :data_dir)
+      on_exit(fn -> Application.put_env(:notepad, :data_dir, data) end)
+      Application.put_env(:notepad, :data_dir, Path.join(data, "."))
+      refute Backup.auto_dir() == Path.expand(Backup.auto_dir())
+
+      PretendWindow.start()
+      admin = admin_fixture()
+      assert {:ok, path} = Daily.run()
+      assert {:ok, _} = Backup.inspect_file(path)
+      assert {:ok, %{pre_restore_path: pre}} = Backup.restore(admin, path)
+      assert File.exists?(pre)
       refute_received {:window, _}
     end
 
