@@ -632,16 +632,11 @@ defmodule NotepadWeb.NotesLive.Editor do
   end
 
   @doc "The empty editor pane, shown on wide windows when no note is open."
-  attr :new_path, :string, required: true
-
   def empty(assigns) do
     ~H"""
     <div id="editor-empty-wrap" class="editor-empty">
       <.empty_state id="editor-empty" icon="hero-pencil-square" title="No note open">
         Pick a note from the list, or start a new one.
-        <:actions>
-          <.button variant="primary" icon="hero-plus" patch={@new_path}>New note</.button>
-        </:actions>
       </.empty_state>
       <p class="editor-empty-keys">
         <.kbd>Ctrl</.kbd>

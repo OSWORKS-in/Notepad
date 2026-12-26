@@ -445,7 +445,7 @@ defmodule NotepadWeb.AdminLiveTest do
 
   describe "Admin pages for a User" do
     # The Admin pages share the signed-in live session with Notes and Account
-    # (so moving between them keeps the sidebar still); each page checks the
+    # (so moving between them keeps the top bar still); each page checks the
     # role itself.
     setup do
       %{conn: sign_in(Phoenix.ConnTest.build_conn(), Notepad.Fixtures.user_fixture())}

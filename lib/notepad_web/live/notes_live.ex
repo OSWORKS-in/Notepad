@@ -49,32 +49,60 @@ defmodule NotepadWeb.NotesLive do
       verified={@recovery_verified}
       active={:notes}
       title={screen_title(@admin?)}
-      note_count={@note_total}
       bare
     >
       <:actions>
-        <.button
-          id="import-toggle"
-          variant="ghost"
-          icon="hero-arrow-up-tray"
-          phx-click="toggle_import"
-          title="Make a new note from a PDF, Word, Excel or CSV file"
+        <%!-- Two plain buttons; on narrow windows, the More menu (.more-menu in osworks-ui.css). --%>
+        <div
+          id="more-area"
+          class="more-area"
+          phx-click-away={Layouts.close_menu("more-menu")}
+          phx-window-keydown={Layouts.close_menu("more-menu")}
+          phx-key="Escape"
         >
-          <span class="hidden sm:inline">Import</span>
-        </.button>
-        <.button
-          id="export-toggle"
-          variant="ghost"
-          icon="hero-arrow-down-tray"
-          phx-click="toggle_export"
-          title={
-            if @note && @note.id,
-              do: "Export the open note to PDF, Word, Excel or CSV",
-              else: "Export all notes to PDF, Word, Excel or CSV"
-          }
-        >
-          <span class="hidden sm:inline">Export</span>
-        </.button>
+          <button
+            type="button"
+            id="more-menu-toggle"
+            class="btn btn-ghost btn-icon more-toggle"
+            aria-label="More"
+            title="More"
+            aria-expanded="false"
+            aria-controls="more-menu"
+            phx-click={Layouts.toggle_menu("more-menu")}
+            phx-keydown={Layouts.leave_menu("more-menu")}
+            phx-key="Escape"
+          >
+            <.icon name="hero-ellipsis-horizontal" class="size-5" />
+          </button>
+          <div id="more-menu" class="more-menu">
+            <.button
+              id="import-toggle"
+              variant="ghost"
+              icon="hero-arrow-up-tray"
+              phx-click={Layouts.close_menu("more-menu") |> JS.push("toggle_import")}
+              phx-keydown={Layouts.leave_menu("more-menu")}
+              phx-key="Escape"
+              title="Make a new note from a PDF, Word, Excel or CSV file"
+            >
+              Import
+            </.button>
+            <.button
+              id="export-toggle"
+              variant="ghost"
+              icon="hero-arrow-down-tray"
+              phx-click={Layouts.close_menu("more-menu") |> JS.push("toggle_export")}
+              phx-keydown={Layouts.leave_menu("more-menu")}
+              phx-key="Escape"
+              title={
+                if @note && @note.id,
+                  do: "Export the open note to PDF, Word, Excel or CSV",
+                  else: "Export all notes to PDF, Word, Excel or CSV"
+              }
+            >
+              Export
+            </.button>
+          </div>
+        </div>
         <.button
           id="new-note"
           variant="primary"
@@ -202,14 +230,6 @@ defmodule NotepadWeb.NotesLive do
           </footer>
         </section>
 
-        <.link
-          :if={@note_key}
-          patch={list_path(@q, @sort, @page.page)}
-          class="scrim editor-scrim"
-          aria-label="Close the note"
-          tabindex="-1"
-        ></.link>
-
         <section class="editor-pane" aria-label="Note">
           <%= if @note_key do %>
             <div class="editor-main">
@@ -240,7 +260,7 @@ defmodule NotepadWeb.NotesLive do
               versions={@streams.versions}
             />
           <% else %>
-            <Editor.empty new_path={new_path(@q, @sort, @page.page)} />
+            <Editor.empty />
           <% end %>
         </section>
       </div>
@@ -390,7 +410,7 @@ defmodule NotepadWeb.NotesLive do
         // The shortcuts wait while a dialog, sheet or menu is on screen. Some
         // stay in the page while closed (the sign-out dialog sits in a hidden
         // parent), so this checks what is drawn, not only the hidden attribute.
-        const OVERLAYS = ".dialog-wrap, .sheet, .rt-menu, .rt-slash"
+        const OVERLAYS = ".dialog-wrap, .sheet, .rt-menu, .rt-slash, .is-open"
         const overlayShown = () =>
           Array.from(document.querySelectorAll(OVERLAYS)).some(
             (el) => !el.hidden && el.getClientRects().length > 0
@@ -407,9 +427,19 @@ defmodule NotepadWeb.NotesLive do
           return key
         }
 
+        // Puts the cursor in the search box. False while the box is not on screen.
+        const focusSearch = () => {
+          const q = document.getElementById("search-q")
+          if (getComputedStyle(q).visibility === "hidden") return false
+          q.focus()
+          q.select()
+          return true
+        }
+
         export default {
           mounted() {
             this.onKey = (e) => {
+              this.toSearch = false
               const mod = e.ctrlKey || e.metaKey
               const key = keyOf(e)
               const typing =
@@ -420,9 +450,9 @@ defmodule NotepadWeb.NotesLive do
               if ((mod && key === "k") || (key === "/" && !typing && !mod)) {
                 if (overlay) return
                 e.preventDefault()
-                const q = document.getElementById("search-q")
-                q.focus()
-                q.select()
+                // On a narrow window the open note covers the list: close it first.
+                this.toSearch = !focusSearch()
+                if (this.toSearch) document.getElementById("close-editor")?.click()
               } else if (mod && key === "n" && !e.shiftKey) {
                 if (overlay) return
                 e.preventDefault()
@@ -442,6 +472,9 @@ defmodule NotepadWeb.NotesLive do
               }
             }
             window.addEventListener("keydown", this.onKey)
+          },
+          updated() {
+            if (this.toSearch) this.toSearch = !focusSearch()
           },
           destroyed() {
             window.removeEventListener("keydown", this.onKey)
@@ -1073,8 +1106,7 @@ defmodule NotepadWeb.NotesLive do
     end
   end
 
-  # The number beside Notes in the sidebar: every note the user can see,
-  # whatever the search.
+  # Every note the user can see, whatever the search (the Export sheet says it).
   defp note_total(_socket, "", result), do: result.total_count
   defp note_total(%{assigns: %{note_total: n}}, _q, _result) when is_integer(n), do: n
 

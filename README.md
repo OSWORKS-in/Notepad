@@ -89,6 +89,7 @@ Several people share one computer, each with their own sign-in, notes, history a
 
 ### Desktop app
 
+- One bar at the top for everything: the pages (Users, Activity and Backup for Admins only), the buttons of the open page, and a menu under your name with **Account** and **Sign out**
 - Opens maximized above the panel or taskbar, and zooms out a step on smaller screens (90% around 1536×864, 80% at 1366×768), so a 14-inch laptop shows the whole app
 - No animations: screens, menus and dialogs appear at once; only the loading spinners and the loading bar move, and notes slide aside while you drag one (not with *reduce motion* on)
 - Fully offline, with bundled fonts. Only this computer can reach the app (other browsers get `403`), and the database is readable only through the app's own group (`osnotepad`)

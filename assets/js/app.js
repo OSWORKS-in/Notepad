@@ -54,6 +54,13 @@ const liveSocket = new LiveSocket("/live", Socket, {
   },
 })
 
+// The first page does not use the bold letters or the code letters, so they
+// used to load on the first page that did, and its text moved while they
+// arrived. Loading them at the start keeps every page still.
+for (const font of ['700 1em "Noto Sans"', '400 1em "Noto Sans Mono"']) {
+  document.fonts?.load(font).catch(() => {})
+}
+
 // The eye button on every password box (core_components input/1): shows or
 // hides what was typed. One listener for the whole page, so it also works on
 // the sign-in and set-up pages, which are not LiveViews.
@@ -110,7 +117,7 @@ window.addEventListener("phx:page-loading-start", _info => {
 })
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
-// Theme switch (sidebar): light, dark or system. The server reads the same
+// Theme switch (Account): light, dark or system. The server reads the same
 // cookie (NotepadWeb.Plugs.Theme) so the next page load starts in the right
 // colours. "system" follows the desktop through `color-scheme: light dark`.
 window.addEventListener("notepad:set-theme", e => {

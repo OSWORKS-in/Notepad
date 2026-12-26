@@ -585,7 +585,6 @@
   .acct-tab[aria-selected="true"] {
     background: color-mix(in oklab, var(--color-brand) 10%, var(--color-surface));
     color: var(--color-brand);
-    font-weight: 600;
   }
 
   .acct-tab[aria-selected="true"]::before {
@@ -1369,15 +1368,14 @@
     text-transform: none;
   }
 
-  /* The reminder to register (CR-B5), under the top bar. */
+  /* The reminder to register (CR-B5), a line under the top bar. */
   .reg-banner {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 10px 14px 0;
-    padding: 8px 10px 8px 14px;
-    border: 1px solid var(--color-brand-line);
-    border-radius: var(--ta-radius-md);
+    flex-shrink: 0;
+    padding: 7px 12px 7px 16px;
+    border-bottom: 1px solid var(--color-brand-line);
     background: var(--color-brand-soft);
     font-size: 13px;
     color: var(--color-ink-2);
@@ -1433,6 +1431,32 @@
     height: 100%;
   }
 
+  /* Over the account button, between the name and the arrow. */
+  .verified-tick.account-chip-tick {
+    position: absolute;
+    top: 10px;
+    right: 28px;
+  }
+
+  .is-verified .account-chip-arrow {
+    margin-left: 18px;
+  }
+
+  /* On narrow windows the button is only the photo, so the tick sits on the
+     photo's corner and leaves the middle of the button free to click. */
+  @media (max-width: 869.98px) {
+    .verified-tick.account-chip-tick {
+      top: 19px;
+      right: 21px;
+      border: 1.5px solid var(--color-surface);
+      background: var(--color-surface);
+    }
+
+    .is-verified .account-chip-arrow {
+      margin-left: 0;
+    }
+  }
+
   .verified-tick.size-5 {
     width: 20px;
     height: 20px;
@@ -1460,6 +1484,12 @@
     transform: translateX(-50%);
   }
 
+  /* In the top bar there is no room above the tick, so it opens downwards. */
+  .topbar .verified-tip {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+
   .verified-tip::after {
     content: "";
     position: absolute;
@@ -1468,6 +1498,13 @@
     margin-left: -5px;
     border: 5px solid transparent;
     border-top-color: #1f2937;
+  }
+
+  .topbar .verified-tip::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: #1f2937;
   }
 
   .verified-tick:hover > .verified-tip,
