@@ -236,6 +236,14 @@ defmodule NotepadWeb.Layouts do
     """
   end
 
+  @doc """
+  True when `user` is the one with the tick: the Admin with the id from
+  `Notepad.Registration.key_holder_id/0`. False when there is no such Admin,
+  and for a missing user.
+  """
+  def verified?(%{id: id, role: :admin}, id) when not is_nil(id), do: true
+  def verified?(_user, _key_holder_id), do: false
+
   attr :id, :string, required: true
   attr :class, :string, default: nil
 
@@ -286,6 +294,19 @@ defmodule NotepadWeb.Layouts do
         }
       }
     </script>
+    """
+  end
+
+  @doc """
+  The same tick inside a link, such as a row of the notes list: a click on it
+  opens the link, and Tab does not stop at it.
+  """
+  def verified_mark(assigns) do
+    ~H"""
+    <span class="verified-tick is-plain" title="Verified">
+      <.icon name="hero-check-badge-solid" />
+      <span class="sr-only">(verified)</span>
+    </span>
     """
   end
 

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the Windows installer of OSNotepad ("OSNotepad_<version>_x64-setup.exe").
+  Builds the Windows installer of OSNotepad ("osnotepad_<version>_x64-setup.exe").
 
 .DESCRIPTION
   Run on Windows 10 or 11 (x64), from any folder, in PowerShell 5.1 or 7:
@@ -159,7 +159,11 @@ $setup = Get-ChildItem "src-tauri\target\release\bundle\nsis\*-setup.exe" -Error
 if (-not $setup) { Fail "The build finished but no *-setup.exe was found in src-tauri\target\release\bundle\nsis." }
 
 New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-$out = Join-Path (Resolve-Path "dist") $setup.Name
+# Tauri names the file after the app (OSNotepad_...); all installers are shipped
+# in lowercase, like the Linux package. Windows sees both spellings as one file
+# and would keep the old one, so an earlier build of this version goes first.
+$out = Join-Path (Resolve-Path "dist") $setup.Name.ToLowerInvariant()
+if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
 Copy-Item $setup.FullName $out -Force
 
 $size = "{0:N1} MB" -f ((Get-Item $out).Length / 1MB)

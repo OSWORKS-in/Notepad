@@ -10,10 +10,10 @@ every installer on GitHub and publishes them; no Windows PC or Mac is needed.
 
 | File | For |
 | --- | --- |
-| `OSNotepad_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
-| `OSNotepad_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
-| `OSNotepad_<version>_aarch64.pkg` | Macs with Apple Silicon |
-| `OSNotepad_<version>_x64.pkg` | Intel Macs |
+| `osnotepad_<version>_amd64.deb` | Debian 12/13, Ubuntu (64-bit PC) |
+| `osnotepad_<version>_x64-setup.exe` | Windows 10/11 (64-bit) |
+| `osnotepad_<version>_aarch64.pkg` | Macs with Apple Silicon |
+| `osnotepad_<version>_x64.pkg` | Intel Macs |
 | `install.sh` | Linux: one command that downloads, checks and installs the `.deb` ([`scripts/install.sh`](../scripts/install.sh)) |
 
 Each installer also gets a `.sha256` checksum file. GitHub adds the source code

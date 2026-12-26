@@ -4,10 +4,10 @@ Choose the file for your computer under **Assets** below.
 
 | Computer | File |
 | --- | --- |
-| Debian 12/13, Ubuntu (64-bit PC) | `OSNotepad_{{VERSION}}_amd64.deb` |
-| Windows 10/11 (64-bit) | `OSNotepad_{{VERSION}}_x64-setup.exe` |
-| Mac with Apple Silicon (M1 or later) | `OSNotepad_{{VERSION}}_aarch64.pkg` |
-| Mac with an Intel chip | `OSNotepad_{{VERSION}}_x64.pkg` |
+| Debian 12/13, Ubuntu (64-bit PC) | `osnotepad_{{VERSION}}_amd64.deb` |
+| Windows 10/11 (64-bit) | `osnotepad_{{VERSION}}_x64-setup.exe` |
+| Mac with Apple Silicon (M1 or later) | `osnotepad_{{VERSION}}_aarch64.pkg` |
+| Mac with an Intel chip | `osnotepad_{{VERSION}}_x64.pkg` |
 
 ### Linux
 
@@ -22,8 +22,8 @@ If nothing appears, the computer could not reach GitHub: check the internet conn
 Or download the `.deb` below and install it yourself:
 
 ```sh
-install -m 644 ~/Downloads/OSNotepad_{{VERSION}}_amd64.deb /tmp/
-sudo apt install /tmp/OSNotepad_{{VERSION}}_amd64.deb
+install -m 644 ~/Downloads/osnotepad_{{VERSION}}_amd64.deb /tmp/
+sudo apt install /tmp/osnotepad_{{VERSION}}_amd64.deb
 ```
 
 The first line puts the file where apt can read it.
@@ -36,7 +36,7 @@ Versions up to 0.5.0 were called "OSWORKS Notepad" (`osworks-notepad`). Installi
 
 ### Windows
 
-Run `OSNotepad_{{VERSION}}_x64-setup.exe`. The installer is not yet code-signed, so Windows may show **"Windows protected your PC"**: choose **More info → Run anyway**.
+Run `osnotepad_{{VERSION}}_x64-setup.exe`. The installer is not yet code-signed, so Windows may show **"Windows protected your PC"**: choose **More info → Run anyway**.
 
 To update later, run the newer setup file. If OSNotepad is open, it asks once, then saves and closes it. Notes, users and backups are kept.
 
@@ -65,8 +65,8 @@ An Admin can give a backup a password when saving it (**Backup** page). Keep the
 Every file has a `.sha256` file next to it. Download both into the same folder, then:
 
 ```sh
-sha256sum -c OSNotepad_{{VERSION}}_amd64.deb.sha256               # Linux
-shasum -a 256 -c OSNotepad_{{VERSION}}_aarch64.pkg.sha256     # macOS
+sha256sum -c osnotepad_{{VERSION}}_amd64.deb.sha256               # Linux
+shasum -a 256 -c osnotepad_{{VERSION}}_aarch64.pkg.sha256     # macOS
 ```
 
-On Windows, run `Get-FileHash .\OSNotepad_{{VERSION}}_x64-setup.exe` in PowerShell and compare it with the `.sha256` file.
+On Windows, run `Get-FileHash .\osnotepad_{{VERSION}}_x64-setup.exe` in PowerShell and compare it with the `.sha256` file.

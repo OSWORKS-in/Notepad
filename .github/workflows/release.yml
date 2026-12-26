@@ -272,10 +272,10 @@ jobs:
         working-directory: dist
         run: |
           expected=(
-            "OSNotepad_${VERSION}_amd64.deb"
-            "OSNotepad_${VERSION}_x64-setup.exe"
-            "OSNotepad_${VERSION}_aarch64.pkg"
-            "OSNotepad_${VERSION}_x64.pkg"
+            "osnotepad_${VERSION}_amd64.deb"
+            "osnotepad_${VERSION}_x64-setup.exe"
+            "osnotepad_${VERSION}_aarch64.pkg"
+            "osnotepad_${VERSION}_x64.pkg"
           )
           for f in "${expected[@]}"; do
             if [ ! -f "$f" ]; then

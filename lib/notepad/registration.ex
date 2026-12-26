@@ -61,6 +61,22 @@ defmodule Notepad.Registration do
   def key_holder?(_user), do: false
 
   @doc """
+  The id of that Admin, for screens that show many people and give this one a
+  tick, or nil when there is none.
+  """
+  @spec key_holder_id() :: integer() | nil
+  def key_holder_id do
+    Repo.one(
+      from(r in Record,
+        join: u in assoc(r, :user),
+        where: r.status == "verified" and u.role == :admin,
+        select: u.id,
+        limit: 1
+      )
+    )
+  end
+
+  @doc """
   The registered email for the sign-in screen, masked: `ra•••@g•••.com`
   (CR-C3). Nil when the install is not registered.
   """

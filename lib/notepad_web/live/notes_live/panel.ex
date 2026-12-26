@@ -28,6 +28,7 @@ defmodule NotepadWeb.NotesLive.Panel do
   attr :tab, :string, required: true
   attr :open, :boolean, required: true
   attr :versions, :any, required: true, doc: "the versions stream"
+  attr :key_holder_id, :integer, default: nil, doc: "the Admin with the verified tick"
 
   def panel(assigns) do
     assigns = assign(assigns, :tabs, @tabs)
@@ -104,7 +105,7 @@ defmodule NotepadWeb.NotesLive.Panel do
           <% "outline" -> %>
             <.outline note={@note} />
           <% "info" -> %>
-            <.info note={@note} />
+            <.info note={@note} key_holder_id={@key_holder_id} />
           <% "history" -> %>
             <.history note={@note} versions={@versions} />
         <% end %>
@@ -146,6 +147,7 @@ defmodule NotepadWeb.NotesLive.Panel do
   end
 
   attr :note, :any, required: true
+  attr :key_holder_id, :integer, default: nil
 
   defp info(assigns) do
     assigns =
@@ -180,13 +182,23 @@ defmodule NotepadWeb.NotesLive.Panel do
         <div id="fact-created">
           <dt>Created</dt>
           <dd>
-            <.person user={@note.owner} at={@note.inserted_at} />
+            <.person
+              id="info-created"
+              user={@note.owner}
+              at={@note.inserted_at}
+              verified={Layouts.verified?(@note.owner, @key_holder_id)}
+            />
           </dd>
         </div>
         <div id="fact-edited">
           <dt>Last edited</dt>
           <dd>
-            <.person user={@editor} at={@note.updated_at} />
+            <.person
+              id="info-edited"
+              user={@editor}
+              at={@note.updated_at}
+              verified={Layouts.verified?(@editor, @key_holder_id)}
+            />
           </dd>
         </div>
       </dl>
@@ -196,15 +208,20 @@ defmodule NotepadWeb.NotesLive.Panel do
     """
   end
 
+  attr :id, :string, required: true
   attr :user, :any, required: true
   attr :at, :any, required: true
+  attr :verified, :boolean, required: true
 
   # Who and when, right-aligned in an Info row.
   defp person(assigns) do
     ~H"""
-    <span class="info-person">
+    <span id={@id} class="info-person">
       <span class="min-w-0 text-right">
-        <span class="block truncate">{(@user && display_name(@user)) || "—"}</span>
+        <span class="flex items-center justify-end gap-1">
+          <span class="truncate">{(@user && display_name(@user)) || "—"}</span>
+          <Layouts.verified_tick :if={@verified} id={"#{@id}-verified"} />
+        </span>
         <span class="info-sub" title={LocalTime.format(@at)}>{LocalTime.friendly(@at)}</span>
       </span>
       <.avatar :if={@user} user={@user} size="sm" />

@@ -7,7 +7,7 @@
 #
 # With a .deb that is already on this computer:
 #
-#   bash scripts/install.sh dist/OSNotepad_0.7.0_amd64.deb
+#   bash scripts/install.sh dist/osnotepad_0.7.0_amd64.deb
 #
 # apt reads a .deb as its own limited user, _apt, which cannot look inside a
 # private home folder; apt then ends with a notice that looks like an error. So
@@ -73,9 +73,9 @@ main() {
     cp -- "$1" "$deb"
   else
     case "$VERSION" in
-      *[!0-9.]*) fail "Give the .deb to install: bash scripts/install.sh dist/OSNotepad_<version>_amd64.deb" ;;
+      *[!0-9.]*) fail "Give the .deb to install: bash scripts/install.sh dist/osnotepad_<version>_amd64.deb" ;;
     esac
-    name="OSNotepad_${VERSION}_amd64.deb"
+    name="osnotepad_${VERSION}_amd64.deb"
     deb="$work/$name"
     echo "Downloading OSNotepad $VERSION..."
     download "$RELEASES/download/v$VERSION/$name" "$deb" &&

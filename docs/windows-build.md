@@ -1,7 +1,7 @@
 # OSNotepad on Windows
 
 OSNotepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a Windows
-installer, `OSNotepad_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to
+installer, `osnotepad_<version>_x64-setup.exe`, for Windows 10 and 11 on 64-bit PCs. This page explains how to
 build it, how to install it, where it keeps its data, and how it differs from the Linux package.
 
 ## 1. Build the installer
@@ -61,7 +61,7 @@ runtime, and the installer changes nothing else on the PC. If the files are not 
 
 ## 2. Install
 
-1. Double-click `OSNotepad_<version>_x64-setup.exe`. Windows asks once for administrator rights, because OSNotepad is
+1. Double-click `osnotepad_<version>_x64-setup.exe`. Windows asks once for administrator rights, because OSNotepad is
    installed for every user of the PC (in `C:\Program Files\OSNotepad`).
 2. If the PC has no Microsoft Edge WebView2 Runtime (Windows 11 and up-to-date Windows 10 already have it), the
    installer adds it. This needs the internet once.

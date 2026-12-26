@@ -229,7 +229,7 @@ function Assert-Service {
   Check ($service.StartName -eq 'NT SERVICE\OSNotepad') 'it has its own account'
 }
 
-$installers = @(Get-ChildItem -Path (Join-Path $Root 'dist') -Filter 'OSNotepad_*_x64-setup.exe')
+$installers = @(Get-ChildItem -Path (Join-Path $Root 'dist') -Filter 'osnotepad_*_x64-setup.exe')
 if ($installers.Count -ne 1) { Fail "Expected one installer in dist, found $($installers.Count)." }
 $Installer = $installers[0].FullName
 

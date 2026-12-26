@@ -1,6 +1,6 @@
 name: macOS build
 
-# Builds the macOS installer ("OSNotepad_<version>_<arch>.pkg") on a
+# Builds the macOS installer ("osnotepad_<version>_<arch>.pkg") on a
 # GitHub-hosted Mac. Runs only when started by hand: Actions tab → "macOS build"
 # → Run workflow, choosing Apple Silicon or Intel. The package is attached to
 # the run as the "notepad-macos-<arch>" artifact. See docs/macos-build.md.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds dist/OSNotepad_<version>_amd64.deb in a Debian 12 (bookworm) container.
-# The file name matches the Windows and macOS installers; the package inside is
-# called osnotepad (apt install / remove osnotepad). It replaces the
-# packages called osworks-notepad and notepad-poc in earlier versions.
+# Builds dist/osnotepad_<version>_amd64.deb in a Debian 12 (bookworm) container.
+# The file is named after the package inside, osnotepad (apt install / remove
+# osnotepad), like the Windows and macOS installers. It replaces the packages
+# called osworks-notepad and notepad-poc in earlier versions.
 # The package starts on Debian 12 and on Debian 13 / aBCOS (see
 # packaging/Dockerfile.build).
 #
@@ -38,4 +38,4 @@ docker run --rm \
 
 # Files made in the container belong to root; hand them to the caller.
 docker run --rm -v "$root/dist":/out "$image" chown -R "$(id -u):$(id -g)" /out
-ls -l "$root/dist"/OSNotepad_*_amd64.deb
+ls -l "$root/dist"/osnotepad_*_amd64.deb

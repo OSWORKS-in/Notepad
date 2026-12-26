@@ -1,7 +1,7 @@
 # OSNotepad on macOS
 
 OSNotepad's main target is aBCOS (Debian 13 with Xfce), shipped as a `.deb`. The same app is also built as a macOS
-installer package, `OSNotepad_<version>_<chip>.pkg`, where `<chip>` is `aarch64` for Apple Silicon Macs (M1
+installer package, `osnotepad_<version>_<chip>.pkg`, where `<chip>` is `aarch64` for Apple Silicon Macs (M1
 and later) or `x64` for Intel Macs. This page explains how to build it, how to install it, where it keeps its data,
 and how it differs from the Linux package.
 
@@ -39,7 +39,7 @@ Install these once:
 Then, in Terminal, from the project folder:
 
 ```sh
-scripts/build-macos.sh          # → dist/OSNotepad_0.6.1_aarch64.pkg
+scripts/build-macos.sh          # → dist/osnotepad_0.6.1_aarch64.pkg
 ```
 
 The script (`scripts/build-macos.sh`):
@@ -61,7 +61,7 @@ give to other people, build on GitHub, or install Erlang/OTP from <https://githu
 
 ## 2. Install
 
-1. Double-click `OSNotepad_<version>_<chip>.pkg`.
+1. Double-click `osnotepad_<version>_<chip>.pkg`.
 2. macOS refuses to open it the first time, because the package is not signed with an Apple Developer ID (see
    section 5). Open **System Settings → Privacy & Security**, scroll down to the message about the package, and click
    **Open Anyway**. Confirm, then follow the installer. It asks once for an administrator's password, because OSNotepad
